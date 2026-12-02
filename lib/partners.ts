@@ -36,8 +36,8 @@ const raw = (file: string) => CDN + encodeURIComponent(file);
 export const PARTNER_GROUPS: { id: Partner["group"]; title: string; lead: string }[] = [
   {
     id: "platform",
-    title: "منصات نبني عليها",
-    lead: "المنصات التي نبني عليها متاجر عملائنا وحملاتهم، وفيها اعتماد رسمي.",
+    title: "المنصات",
+    lead: "المنصات التي نبني عليها متاجر عملائنا.",
   },
   {
     id: "solution",
@@ -56,46 +56,12 @@ export const PARTNER_LIST: Partner[] = [
     logo: raw("3b25776d-f286-4bb7-b501-71afc67553bb.shopify.svg"),
     site: "https://www.shopify.com/",
     intro:
-      "Shopify هي المنصة التي نبني عليها أغلب متاجر عملائنا. اعتمادنا كشريك يعني أننا نعمل على المنصة بشكل يومي، ونعرف حدودها وإمكاناتها.",
+      "كامبين شريك موثّق ومعتمد من Shopify بتصنيف Select Partner، وهي المنصة التي نبني عليها أغلب متاجر عملائنا ونعمل عليها بشكل يومي.",
     offers: [
       "تأسيس المتجر وتصميم الثيم وتطويره بما يناسب هوية العلامة.",
       "نقل المتاجر من منصات أخرى دون فقدان الطلبات أو ترتيب البحث.",
       "تخصيص المتجر بالبيانات المخصصة (Metafields / Metaobjects) والتطبيقات والإضافات.",
       "ربط المتجر بالشحن والدفع وأنظمة الشركة الداخلية.",
-    ],
-  },
-  {
-    slug: "meta",
-    name: "Meta",
-    group: "platform",
-    vertical: "إعلانات فيسبوك وإنستغرام وواتساب",
-    tier: "Expert",
-    logo: raw("4cf60e78-99a0-40bb-995a-89ce230e8481.Meta_Platforms_Inc._logo.svg"),
-    site: "https://www.facebook.com/business",
-    intro:
-      "ننفّذ ونُدير حملات Meta لعملائنا كجزء من منظومة النمو، وليس كحملات منفصلة عن المتجر والمحتوى.",
-    offers: [
-      "إدارة الحملات الإعلانية على فيسبوك وإنستغرام بميزانيات مدروسة.",
-      "إعداد وتوثيق Business Manager والبيكسل وتتبع الأحداث بشكل صحيح.",
-      "ربط واتساب للأعمال بالمتجر والحملات.",
-      "تقارير أداء واضحة تربط الإنفاق بالمبيعات الفعلية.",
-    ],
-  },
-  {
-    slug: "google-ads",
-    name: "Google Ads",
-    group: "platform",
-    vertical: "إعلانات البحث والتسوق",
-    tier: "Partner",
-    logo: raw("0a4fcd3c-a934-4ad1-8d37-b938165753ab.Google_Ads_logo.svg"),
-    site: "https://ads.google.com/",
-    intro:
-      "نصل بعملائنا لمن يبحث عنهم فعلًا، عبر حملات البحث والتسوق التي تُبنى على بيانات المتجر وتُقاس بالمبيعات.",
-    offers: [
-      "حملات البحث وحملات Shopping وPerformance Max.",
-      "تجهيز خلاصة المنتجات (Merchant Center) وتحسين جودتها.",
-      "إعداد التتبع عبر GA4 وGoogle Tag Manager.",
-      "تحسين مستمر لتكلفة الاكتساب وعائد الإنفاق.",
     ],
   },
   {
@@ -219,14 +185,3 @@ export const PARTNER_LIST: Partner[] = [
   },
 ];
 
-export function getPartner(slug: string) {
-  return PARTNER_LIST.find((p) => p.slug === slug);
-}
-
-export function otherPartners(slug: string, count = 3) {
-  const me = getPartner(slug);
-  const rest = PARTNER_LIST.filter((p) => p.slug !== slug);
-  // Same group first, so a platform page suggests platforms.
-  rest.sort((a, b) => Number(b.group === me?.group) - Number(a.group === me?.group));
-  return rest.slice(0, count);
-}

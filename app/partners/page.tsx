@@ -1,19 +1,62 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CtaSection } from "@/components/CtaSection";
 import { PartnerLogo } from "@/components/partners/PartnerLogo";
-import { PARTNER_GROUPS, PARTNER_LIST } from "@/lib/partners";
+import { PARTNER_GROUPS, PARTNER_LIST, type Partner } from "@/lib/partners";
 
 export const metadata: Metadata = {
   title: "شركاؤنا · كامبين",
   description:
-    "المنصات والشركات التي نعمل معها لنبني لعملائنا منظومة نمو متكاملة: Shopify وMeta وGoogle Ads وسلة وشركاء الحلول.",
+    "كامبين شريك موثّق ومعتمد من Shopify بتصنيف Select، ونعمل مع شركاء حلول متخصصين لنبني لعملائنا منظومة نمو متكاملة.",
   alternates: { canonical: "/partners" },
 };
 
+function PartnerCard({ p }: { p: Partner }) {
+  return (
+    <article
+      style={{
+        display: "grid",
+        gap: 14,
+        padding: 20,
+        border: "1px solid var(--card-border)",
+        borderRadius: 20,
+        background: "var(--bg)",
+        alignContent: "start",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <PartnerLogo partner={p} />
+        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+          <strong dir="auto" className="num" style={{ fontSize: 18 }}>
+            {p.name}
+          </strong>
+          <span style={{ fontSize: 13.5, color: "var(--muted)" }}>{p.vertical}</span>
+        </div>
+      </div>
+      <p style={{ fontSize: 14.5, lineHeight: 1.85, color: "var(--fg2)" }}>{p.intro}</p>
+      {p.caseStudy && (
+        <p
+          style={{
+            fontSize: 14,
+            lineHeight: 1.8,
+            paddingTop: 12,
+            borderTop: "1px solid var(--card-border)",
+          }}
+        >
+          <strong style={{ color: "var(--accent)" }}>عملنا معًا: </strong>
+          {p.caseStudy}
+        </p>
+      )}
+    </article>
+  );
+}
+
 export default function PartnersPage() {
+  const shopify = PARTNER_LIST.find((p) => p.slug === "shopify")!;
+  const platforms = PARTNER_LIST.filter((p) => p.group === "platform" && p.slug !== "shopify");
+  const solutions = PARTNER_LIST.filter((p) => p.group === "solution");
+
   return (
     <div className="page">
       <Header />
@@ -60,72 +103,98 @@ export default function PartnersPage() {
         </div>
 
         <div className="container">
-          {PARTNER_GROUPS.map((g) => {
-            const items = PARTNER_LIST.filter((p) => p.group === g.id);
-            return (
-              <section
-                key={g.id}
+          {/* ------------------------------------ Shopify, featured ---- */}
+          <section style={{ padding: "clamp(28px, 4vw, 48px) 0 0" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+                gap: "20px clamp(24px, 4vw, 48px)",
+                padding: "clamp(22px, 3.5vw, 36px)",
+                border: "1px solid var(--card-border)",
+                borderRadius: 24,
+                background: "var(--bg)",
+                alignItems: "center",
+              }}
+            >
+              <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                  <PartnerLogo partner={shopify} size={72} />
+                  <div style={{ display: "grid", gap: 6 }}>
+                    <strong className="num" style={{ fontSize: "clamp(24px, 3vw, 32px)" }}>
+                      {shopify.name}
+                    </strong>
+                    <span className="pill" dir="ltr" style={{ justifySelf: "start" }}>
+                      <span className="dot" />
+                      {shopify.tier}
+                    </span>
+                  </div>
+                </div>
+                <p style={{ lineHeight: 1.9, color: "var(--fg2)" }}>{shopify.intro}</p>
+              </div>
+              <ul
                 style={{
-                  padding: "clamp(28px, 4vw, 48px) 0 clamp(20px, 3vw, 36px)",
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
                   display: "grid",
-                  gap: 20,
+                  gap: 10,
+                  color: "var(--fg2)",
+                  fontSize: 14.5,
                 }}
               >
-                <div style={{ display: "grid", gap: 6 }}>
-                  <h2 style={{ fontSize: "clamp(22px, 2.6vw, 30px)", fontWeight: 700 }}>
-                    {g.title}
-                  </h2>
-                  <p style={{ color: "var(--fg2)", lineHeight: 1.8, maxWidth: 640 }}>
-                    {g.lead}
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
-                    gap: 14,
-                  }}
-                >
-                  {items.map((p) => (
-                    <Link
-                      key={p.slug}
-                      href={`/partners/${p.slug}`}
+                {shopify.offers.map((o) => (
+                  <li key={o} style={{ display: "flex", gap: 10, lineHeight: 1.75 }}>
+                    <span
+                      aria-hidden="true"
                       style={{
-                        display: "grid",
-                        gap: 14,
-                        padding: 20,
-                        border: "1px solid var(--card-border)",
-                        borderRadius: 20,
-                        background: "var(--bg)",
-                        alignContent: "start",
+                        width: 7,
+                        height: 7,
+                        borderRadius: "50%",
+                        background: "var(--accent)",
+                        flex: "none",
+                        marginTop: 10,
                       }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                        <PartnerLogo partner={p} />
-                        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-                          <strong dir="auto" className="num" style={{ fontSize: 18 }}>
-                            {p.name}
-                          </strong>
-                          {p.tier && (
-                            <span dir="ltr" style={{ fontSize: 13, color: "var(--accent)", justifySelf: "start" }}>
-                              {p.tier}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p style={{ fontSize: 14.5, lineHeight: 1.8, color: "var(--fg2)" }}>
-                        {p.vertical}
-                      </p>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: "var(--accent)" }}>
-                        تفاصيل الشراكة ←
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+                    />
+                    {o}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          {/* ------------------------------------------- the rest ---- */}
+          {[
+            { g: PARTNER_GROUPS[0], items: platforms },
+            { g: PARTNER_GROUPS[1], items: solutions },
+          ].map(({ g, items }) => (
+            <section
+              key={g.id}
+              style={{
+                padding: "clamp(28px, 4vw, 48px) 0 clamp(8px, 2vw, 20px)",
+                display: "grid",
+                gap: 20,
+              }}
+            >
+              <div style={{ display: "grid", gap: 6 }}>
+                <h2 style={{ fontSize: "clamp(22px, 2.6vw, 30px)", fontWeight: 700 }}>
+                  {g.title}
+                </h2>
+                <p style={{ color: "var(--fg2)", lineHeight: 1.8, maxWidth: 640 }}>{g.lead}</p>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
+                  gap: 14,
+                }}
+              >
+                {items.map((p) => (
+                  <PartnerCard key={p.slug} p={p} />
+                ))}
+              </div>
+            </section>
+          ))}
 
           <CtaSection />
         </div>
