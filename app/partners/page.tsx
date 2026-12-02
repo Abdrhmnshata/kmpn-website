@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CtaSection } from "@/components/CtaSection";
 import { PartnerLogo } from "@/components/partners/PartnerLogo";
-import { PARTNER_GROUPS, PARTNER_LIST, type Partner } from "@/lib/partners";
+import { PARTNER_GROUPS, PARTNER_LIST, PROGRAM_STEPS, PROGRAM_TRACKS, type Partner } from "@/lib/partners";
 
 export const metadata: Metadata = {
   title: "شركاؤنا · كامبين",
@@ -195,6 +196,88 @@ export default function PartnersPage() {
               </div>
             </section>
           ))}
+
+          {/* ------------------------------------ Partnership program ---- */}
+          <section
+            id="program"
+            className="sec-line-t"
+            style={{
+              padding: "clamp(40px, 5vw, 64px) 0",
+              display: "grid",
+              gap: 24,
+              scrollMarginTop: 80,
+            }}
+          >
+            <div style={{ display: "grid", gap: 8, maxWidth: 680 }}>
+              <span className="pill" style={{ justifySelf: "start" }}>
+                <span className="dot" />
+                برنامج الشراكة
+              </span>
+              <h2 style={{ fontSize: "clamp(24px, 3vw, 36px)", fontWeight: 700, lineHeight: 1.4 }}>
+                انضم كشريك لكامبين
+              </h2>
+              <p style={{ color: "var(--fg2)", lineHeight: 1.9 }}>
+                نفتح باب الشراكة لشركات الحلول والاستشاريين الذين يخدمون التجار، بصيغتين
+                حسب طبيعة عملك.
+              </p>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+                gap: 14,
+              }}
+            >
+              {PROGRAM_TRACKS.map((t) => (
+                <article
+                  key={t.title}
+                  style={{
+                    display: "grid",
+                    gap: 10,
+                    padding: 22,
+                    border: "1px solid var(--card-border)",
+                    borderRadius: 20,
+                    background: "var(--bg)",
+                    alignContent: "start",
+                  }}
+                >
+                  <h3 style={{ fontSize: 19, fontWeight: 700 }}>{t.title}</h3>
+                  <p style={{ fontSize: 14.5, lineHeight: 1.85, color: "var(--fg2)" }}>{t.text}</p>
+                </article>
+              ))}
+            </div>
+
+            <ol
+              style={{
+                margin: 0,
+                padding: 0,
+                listStyle: "none",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+                gap: 12,
+              }}
+            >
+              {PROGRAM_STEPS.map((s, i) => (
+                <li key={s} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                  <span
+                    className="num"
+                    dir="ltr"
+                    style={{ fontSize: 22, fontWeight: 800, color: "var(--accent)", lineHeight: 1.2 }}
+                  >
+                    {"0" + (i + 1)}
+                  </span>
+                  <span style={{ lineHeight: 1.8, color: "var(--fg2)" }}>{s}</span>
+                </li>
+              ))}
+            </ol>
+
+            <div>
+              <Link href="/contact" className="btn-primary" style={{ display: "inline-flex" }}>
+                قدّم طلب الشراكة
+              </Link>
+            </div>
+          </section>
 
           <CtaSection />
         </div>
