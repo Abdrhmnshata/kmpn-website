@@ -16,6 +16,7 @@ Next.js 15 (App Router) · TypeScript · Tailwind v4 · Supabase · Vercel.
 | `/contact` | `Kmpn Contact.dc.html` |
 | `/success-stories` | `Success Stories.dc.html` |
 | `/success-stories/tawheed` | `Tawheed Case Study v3.dc.html` |
+| `/success-stories/gilnarosa` | The KMPN case-study page (`D:ClaudeGRcase-study`), converted by its `to-site.js`: `body.html` + `gilnarosa.css` scoped under `.gr-case`, fonts in `public/assets/gilnarosa/fonts/` |
 | `/portfolio` (أعمالنا) and `/portfolio/studio`, `/portfolio/studio/[slug]`, `/portfolio/commerce`, `/portfolio/digital` | No design file; built on the site's tokens, data from Notion (see below) |
 
 ## Local development
@@ -104,6 +105,8 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 Without them the site still works: `/success-stories` renders the seed list
 and the contact form tells visitors to email instead.
 
+The live list comes from the `success_stories` table, not from `SEED_STORIES`. A new story needs its row there too: run its file from `supabase/stories/` (e.g. `gilnarosa.sql`) once in the SQL editor, and add the same entry to `SEED_STORIES` and `seed.sql`.
+
 ## Client portal (بوابة العملاء)
 
 `/signup`, `/login` (password or a one-time code by email),
@@ -159,4 +162,4 @@ Root directory is `kmpn-web` if the repo contains the whole working folder.
   no cover images.
 - The 6M EGP/month hero figure is unverified (Shopify peak was 3.14M, Jan 2026).
 - No GA4 / Meta Pixel yet.
-- Only the Tawheed case study has a detail page; the rest show «قريباً».
+- Only Tawheed and Gilnarosa have a detail page; the rest show «قريباً».
