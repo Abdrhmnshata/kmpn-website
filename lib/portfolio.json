@@ -493,6 +493,28 @@
   ],
   "commerce": [
     {
+      "id": "3e9c45aa-cc37-805f-83cd-fd1410c4ca25",
+      "slug": "gilnarosa",
+      "name": "Gilnarosa",
+      "url": "https://gilnarosa.com/",
+      "year": "2026",
+      "country": "Egypt",
+      "migratedFrom": null,
+      "image": {
+        "src": "/portfolio/commerce/gilnarosa.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011722"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/gilnarosa-logo.webp",
+        "width": 192,
+        "height": 192,
+        "color": null,
+        "ink": "dark"
+      }
+    },
+    {
       "id": "3e1c45aa-cc37-80a7-81c5-c5282345e902",
       "slug": "corner-watches",
       "name": "Corner Watches",
