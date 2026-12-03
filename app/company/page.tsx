@@ -505,7 +505,7 @@ export default function CompanyPage() {
                     loading="lazy"
                     style={{
                       position: "absolute",
-                      bottom: 0,
+                      top: 0,
                       left: "50%",
                       width: "115%",
                       maxWidth: "none",
@@ -514,8 +514,8 @@ export default function CompanyPage() {
                       transform: "translateX(-50%)",
                       objectFit: "cover",
                       filter: "grayscale(1) contrast(1.05)",
-                      maskImage: "linear-gradient(180deg, transparent 0%, #000 18%)",
-                      WebkitMaskImage: "linear-gradient(180deg, transparent 0%, #000 18%)",
+                      maskImage: "linear-gradient(180deg, #000 80%, transparent 100%)",
+                      WebkitMaskImage: "linear-gradient(180deg, #000 80%, transparent 100%)",
                     }}
                   />
                   <span
