@@ -67,23 +67,27 @@ const TEAM = [
     role: "المؤسس والمدير التنفيذي",
     photo:
       "https://assets.lightfunnels.com/account-7766/images_library/ccfc296e-dd5f-4abb-a9f8-1210b6f424d5.ak93GsWsX1xTHlZZ5sHcY.webp",
+    linkedin: "https://www.linkedin.com/in/abdrhmnshta/",
   },
   {
     name: "محمد الجاويش",
     role: "مدير المحتوى",
     photo:
       "https://assets.lightfunnels.com/cdn-cgi/image/width=1080,quality=80,format=auto/https://assets.lightfunnels.com/account-7766/images_library/65f8ab68-2fed-42c6-a5e0-c4594c2489e0.Gawish.png",
+    linkedin: "https://www.linkedin.com/in/mohamedelgawish/",
   },
   {
     name: "عمر حسين",
     role: "مدير فريق التصميم",
     photo:
       "https://assets.lightfunnels.com/cdn-cgi/image/width=1080,quality=80,format=auto/https://assets.lightfunnels.com/account-7766/images_library/0e988725-52f3-4c34-82c7-8899b952e55b.Omar.png",
+    linkedin: "https://www.linkedin.com/in/omar-elkashef/",
   },
   {
     name: "معاذ حمدي",
     role: "مدير تسويق",
     photo: "/assets/team-moaaz.png",
+    linkedin: "https://www.linkedin.com/in/moaazhamdy/",
   },
 ];
 
@@ -549,6 +553,28 @@ export default function CompanyPage() {
                     >
                       {m.role}
                     </span>
+                    <a
+                      href={m.linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${m.name} على LinkedIn`}
+                      style={{
+                        justifySelf: "center",
+                        marginTop: 6,
+                        display: "inline-grid",
+                        placeItems: "center",
+                        width: 30,
+                        height: 30,
+                        borderRadius: 8,
+                        color: "#FAF7F2",
+                        background: "rgba(250,247,242,.12)",
+                        border: "1px solid rgba(250,247,242,.22)",
+                      }}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.83v1.5h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13v5.43h-4v-4.81c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.89h-4v-11Z" />
+                      </svg>
+                    </a>
                   </div>
                 </article>
               ))}
