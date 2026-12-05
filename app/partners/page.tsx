@@ -103,10 +103,28 @@ export default function PartnersPage() {
                 </svg>
               </a>
             </div>
-            <div className="p-logos" aria-label="شركاؤنا">
-              {PARTNER_LIST.map((p) => (
-                <Logo key={p.slug} p={p} size={64} radius={18} />
-              ))}
+            {/* Three columns of partner logos drifting up and down; each list is drawn
+                twice so the loop has no seam (the copy is hidden from screen readers). */}
+            <div className="p-marquee" aria-label="شركاؤنا">
+              {[0, 1, 2].map((c) => {
+                const col = PARTNER_LIST.filter((_, i) => i % 3 === c);
+                return (
+                  <div key={c} className="p-marquee-col">
+                    <div className={c === 1 ? "p-marquee-track down" : "p-marquee-track"} style={{ animationDuration: `${[34, 40, 30][c]}s` }}>
+                      {[0, 1].map((copy) => (
+                        <div key={copy} className="p-marquee-set" aria-hidden={copy === 1 || undefined}>
+                          {col.map((p) => (
+                            <div key={p.slug} className="p-marquee-cell">
+                              <Logo p={p} size={68} radius={18} />
+                              <span dir="ltr" className="num">{p.name}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
 
