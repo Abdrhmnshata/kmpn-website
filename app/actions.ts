@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { getSupabase } from "@/lib/supabase/server";
 
 export type ContactState = {
@@ -105,6 +106,9 @@ export async function submitPartner(
     console.error("[partners] insert failed:", error.message);
     return { ok: false, error: "حصلت مشكلة أثناء الإرسال. حاول مرة أخرى." };
   }
+
+  // Show it on the director's dashboard at once.
+  revalidateTag("admin-partners");
 
   return { ok: true };
 }

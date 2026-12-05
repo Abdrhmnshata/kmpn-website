@@ -7,11 +7,13 @@ import { TICKET_STATUS, formatDate } from "@/lib/portal/format";
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
-  const { clients, signups, tickets, errors, clientsOf, clientById } = await adminSnapshot();
+  const { clients, signups, tickets, partners, errors, clientsOf, clientById } = await adminSnapshot({ partners: true });
   const waiting = signups?.filter((s) => s.verified && !clientsOf(s.email).length) ?? [];
   const unconfirmed = signups?.filter((s) => !s.verified) ?? [];
   const open = tickets.filter((t) => t.status === "new" || t.status === "progress");
   const onPortal = clients.filter((c) => c.emails.length);
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const newPartners = partners?.filter((p) => new Date(p.created).getTime() > weekAgo) ?? [];
 
   return (
     <>
@@ -41,6 +43,13 @@ export default async function AdminHome() {
           alert={open.some((t) => t.status === "new")}
         />
         <Stat label="عملاء على البوابة" value={onPortal.length} sub={`من ${clients.length} عميل في KC`} href="/admin/clients" />
+        <Stat
+          label="طلبات الشراكة"
+          value={partners ? partners.length : "—"}
+          sub={partners ? `${newPartners.length} في آخر 7 أيام` : undefined}
+          href="/admin/partners"
+          alert={newPartners.length > 0}
+        />
       </div>
 
       <div className="p-grid">
