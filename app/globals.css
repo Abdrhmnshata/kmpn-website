@@ -1249,14 +1249,54 @@ a.work-card:hover .work-media img {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: clamp(28px, 5vw, 56px);
-  align-items: end;
+  align-items: center;
 }
 
-.p-logos {
-  display: flex;
-  flex-wrap: wrap;
+.p-marquee {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  height: 460px;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+  mask: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+
+.p-marquee-col { overflow: hidden; }
+
+.p-marquee-track {
+  animation: p-up 34s linear infinite;
+}
+
+.p-marquee-track.down { animation-name: p-down; }
+
+.p-marquee:hover .p-marquee-track { animation-play-state: paused; }
+
+.p-marquee-set {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 14px;
+}
+
+.p-marquee-cell {
+  background: #f5f5f5;
+  border-radius: 22px;
+  padding: 22px 12px 18px;
+  display: grid;
+  justify-items: center;
   gap: 10px;
-  justify-content: flex-end;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+[data-tw="dark"] .p-marquee-cell { background: #171717; }
+
+@keyframes p-up { to { transform: translateY(-50%); } }
+@keyframes p-down { from { transform: translateY(-50%); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .p-marquee-track { animation: none; }
 }
 
 .p-logo {
@@ -1375,7 +1415,7 @@ a.work-card:hover .work-media img {
 
 /* Application: one question at a time. */
 .p-apply {
-  background: var(--sunk);
+  background: #f5f5f5;
   border-radius: clamp(24px, 3vw, 36px);
   padding: clamp(24px, 5vw, 56px) clamp(20px, 5vw, 64px);
   display: grid;
@@ -1407,12 +1447,15 @@ a.work-card:hover .work-media img {
   height: 30px;
   border-radius: 50%;
   border: 1.5px solid var(--line2);
+  background: var(--hdr);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   flex: none;
 }
+
+[data-tw="dark"] .p-apply { background: #171717; }
 
 .p-prog li.on { color: var(--fg); }
 .p-prog li.on b { border-color: var(--accent); color: var(--accent); }
@@ -1497,7 +1540,7 @@ a.work-card:hover .work-media img {
 
 @media (max-width: 899px) {
   .p-hero { grid-template-columns: 1fr; }
-  .p-logos { justify-content: flex-start; }
+  .p-marquee { height: 340px; }
   .p-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .p-apply { grid-template-columns: 1fr; }
   .p-prog { display: flex; gap: 8px; }
