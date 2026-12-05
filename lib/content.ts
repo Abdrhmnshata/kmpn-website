@@ -27,6 +27,7 @@ export const NAV = [
   { label: "أعمالنا", href: "/portfolio" },
   { label: "الخدمات", href: "/services" },
   { label: "الشركة", href: "/company" },
+  { label: "الشركاء", href: "/partners" },
   { label: "المدونة", href: BLOG_URL },
 ];
 
@@ -35,6 +36,7 @@ export const FOOTER_NAV = [
   { label: "القيم", href: "/values" },
   { label: "الخدمات", href: "/services" },
   { label: "أعمالنا", href: "/portfolio" },
+  { label: "الشركاء", href: "/partners" },
   { label: "المدونة", href: BLOG_URL },
   { label: "التواصل", href: "/contact" },
 ];
