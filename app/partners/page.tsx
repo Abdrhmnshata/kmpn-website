@@ -1,285 +1,184 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { CtaSection } from "@/components/CtaSection";
-import { PartnerLogo } from "@/components/partners/PartnerLogo";
-import { PARTNER_GROUPS, PARTNER_LIST, PROGRAM_STEPS, PROGRAM_TRACKS, type Partner } from "@/lib/partners";
+import { PartnerForm } from "@/components/partners/PartnerForm";
+import { PARTNER_LIST, PROGRAM_STEPS, PROGRAM_TRACKS, SHOPIFY_SERVICES, type Partner } from "@/lib/partners";
 
 export const metadata: Metadata = {
-  title: "شركاؤنا · كامبين",
+  title: "برنامج الشركاء · كامبين",
   description:
-    "كامبين شريك موثّق ومعتمد من Shopify بتصنيف Select، ونعمل مع شركاء حلول متخصصين لنبني لعملائنا منظومة نمو متكاملة.",
+    "انضمّ إلى شبكة شركاء كامبين. كامبين شريك معتمد وموثّق لدى Shopify بتصنيف Select، ونعمل مع شركاء حلول متخصصين لخدمة التجّار.",
   alternates: { canonical: "/partners" },
 };
 
-function PartnerCard({ p }: { p: Partner }) {
+/** Logos drawn inside a padded white square; the rest fill their tile. */
+const CONTAINED = new Set(["shopify", "salla", "arba7"]);
+
+function Logo({ p, size, radius }: { p: Partner; size: number; radius: number }) {
+  const contained = CONTAINED.has(p.slug);
   return (
-    <article
+    <span
+      role="img"
+      aria-label={p.name}
+      className="p-logo"
       style={{
-        display: "grid",
-        gap: 14,
-        padding: 20,
-        border: "1px solid var(--card-border)",
-        borderRadius: 20,
-        background: "var(--bg)",
-        alignContent: "start",
+        width: size,
+        height: size,
+        borderRadius: radius,
+        backgroundImage: `url("${p.logo}")`,
+        backgroundSize: contained ? "contain" : "cover",
+        padding: contained ? Math.round(size * 0.16) : 0,
       }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <PartnerLogo partner={p} />
-        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-          <strong dir="auto" className="num" style={{ fontSize: 18 }}>
-            {p.name}
-          </strong>
-          <span style={{ fontSize: 13.5, color: "var(--muted)" }}>{p.vertical}</span>
-        </div>
-      </div>
-      <p style={{ fontSize: 14.5, lineHeight: 1.85, color: "var(--fg2)" }}>{p.intro}</p>
-      {p.caseStudy && (
-        <p
-          style={{
-            fontSize: 14,
-            lineHeight: 1.8,
-            paddingTop: 12,
-            borderTop: "1px solid var(--card-border)",
-          }}
-        >
-          <strong style={{ color: "var(--accent)" }}>عملنا معًا: </strong>
-          {p.caseStudy}
-        </p>
-      )}
-    </article>
+    />
   );
 }
 
+const TrackIcon = ({ kind }: { kind: string }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {kind === "referral" ? (
+      <path d="M17 7L7 17M8 7h9v9" />
+    ) : (
+      <>
+        <rect x="3" y="3" width="11" height="11" rx="2" />
+        <rect x="10" y="10" width="11" height="11" rx="2" />
+      </>
+    )}
+  </svg>
+);
+
+const H = ({ children }: { children: React.ReactNode }) => <h2 className="p-kick">{children}</h2>;
+
 export default function PartnersPage() {
   const shopify = PARTNER_LIST.find((p) => p.slug === "shopify")!;
-  const platforms = PARTNER_LIST.filter((p) => p.group === "platform" && p.slug !== "shopify");
-  const solutions = PARTNER_LIST.filter((p) => p.group === "solution");
 
   return (
     <div className="page">
       <Header />
 
       <main id="top">
-        <div className="hero-zone" data-tone="sky">
-          <div className="container">
-            <section
-              style={{
-                padding: "clamp(40px, 6vw, 80px) 0 clamp(32px, 4vw, 48px)",
-                display: "grid",
-                gap: 18,
-                maxWidth: 760,
-              }}
-            >
-              <span className="pill" style={{ justifySelf: "start" }}>
-                <span className="dot" />
-                الشركاء
-              </span>
+        <div className="container">
+          {/* ------------------------------------------------------ hero ---- */}
+          <section className="p-hero" style={{ padding: "clamp(28px, 5vw, 56px) 0 clamp(20px, 3vw, 32px)" }}>
+            <div>
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 14,
+                  padding: "10px 18px 10px 10px",
+                  borderRadius: 18,
+                  background: "var(--hdr)",
+                  boxShadow: "0 0 0 1px var(--line)",
+                }}
+              >
+                <Logo p={shopify} size={46} radius={12} />
+                <div dir="ltr" className="num" style={{ display: "grid", gap: 2, textAlign: "left" }}>
+                  <b style={{ fontSize: 17 }}>KMPN Commerce</b>
+                  <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
+                    Shopify · <b style={{ color: "#5e8e3e" }}>Select Partner</b>
+                  </span>
+                </div>
+              </div>
               <h1
                 style={{
-                  fontSize: "clamp(34px, 5.2vw, 60px)",
-                  lineHeight: 1.3,
+                  fontSize: "clamp(40px, 6vw, 70px)",
+                  lineHeight: 1.25,
                   fontWeight: 700,
+                  marginTop: 28,
                   textWrap: "balance",
                 }}
               >
-                نكبر <span style={{ color: "var(--accent)" }}>مع شركائنا</span>، ويكبر
-                عملاؤنا معنا.
+                شركاء نثق بهم،
+                <br />
+                ونموّ معهم.
               </h1>
-              <p
-                style={{
-                  fontSize: 17,
-                  lineHeight: 1.9,
-                  color: "var(--fg2)",
-                  textWrap: "pretty",
-                }}
-              >
-                لا نبني كل شيء وحدنا. نختار شركاء نثق بهم، ونضم خبرتهم لمشاريعنا حين
-                يحتاج العميل ما هو أبعد من المتجر والإعلان.
+              <p style={{ fontSize: "clamp(16px, 1.6vw, 19px)", lineHeight: 1.85, color: "var(--fg2)", maxWidth: 620, marginTop: 16 }}>
+                إن كانت شركتك تقدّم خدمة يحتاجها التجّار، فبإمكانك أن تكون شريكًا لنا: تُحيل إلينا
+                عملاءك، أو تُكمل بخدمتك مشاريعنا معهم.
               </p>
-            </section>
-          </div>
-        </div>
-
-        <div className="container">
-          {/* ------------------------------------ Shopify, featured ---- */}
-          <section style={{ padding: "clamp(28px, 4vw, 48px) 0 0" }}>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-                gap: "20px clamp(24px, 4vw, 48px)",
-                padding: "clamp(22px, 3.5vw, 36px)",
-                border: "1px solid var(--card-border)",
-                borderRadius: 24,
-                background: "var(--bg)",
-                alignItems: "center",
-              }}
-            >
-              <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                  <PartnerLogo partner={shopify} size={72} />
-                  <div style={{ display: "grid", gap: 6 }}>
-                    <strong className="num" style={{ fontSize: "clamp(24px, 3vw, 32px)" }}>
-                      {shopify.name}
-                    </strong>
-                    <span className="pill" dir="ltr" style={{ justifySelf: "start" }}>
-                      <span className="dot" />
-                      {shopify.tier}
-                    </span>
-                  </div>
-                </div>
-                <p style={{ lineHeight: 1.9, color: "var(--fg2)" }}>{shopify.intro}</p>
-              </div>
-              <ul
-                style={{
-                  margin: 0,
-                  padding: 0,
-                  listStyle: "none",
-                  display: "grid",
-                  gap: 10,
-                  color: "var(--fg2)",
-                  fontSize: 14.5,
-                }}
-              >
-                {shopify.offers.map((o) => (
-                  <li key={o} style={{ display: "flex", gap: 10, lineHeight: 1.75 }}>
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        width: 7,
-                        height: 7,
-                        borderRadius: "50%",
-                        background: "var(--accent)",
-                        flex: "none",
-                        marginTop: 10,
-                      }}
-                    />
-                    {o}
-                  </li>
-                ))}
-              </ul>
+              <a href="#apply" className="btn-primary" style={{ height: 56, padding: "0 30px", gap: 10, fontSize: 16.5, marginTop: 26 }}>
+                قدّم طلب الانضمام
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M19 12H5M11 6l-6 6 6 6" />
+                </svg>
+              </a>
+            </div>
+            <div className="p-logos" aria-label="شركاؤنا">
+              {PARTNER_LIST.map((p) => (
+                <Logo key={p.slug} p={p} size={64} radius={18} />
+              ))}
             </div>
           </section>
 
-          {/* ------------------------------------------- the rest ---- */}
-          {[
-            { g: PARTNER_GROUPS[0], items: platforms },
-            { g: PARTNER_GROUPS[1], items: solutions },
-          ].map(({ g, items }) => (
-            <section
-              key={g.id}
-              style={{
-                padding: "clamp(28px, 4vw, 48px) 0 clamp(8px, 2vw, 20px)",
-                display: "grid",
-                gap: 20,
-              }}
-            >
-              <div style={{ display: "grid", gap: 6 }}>
-                <h2 style={{ fontSize: "clamp(22px, 2.6vw, 30px)", fontWeight: 700 }}>
-                  {g.title}
-                </h2>
-                <p style={{ color: "var(--fg2)", lineHeight: 1.8, maxWidth: 640 }}>{g.lead}</p>
-              </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
-                  gap: 14,
-                }}
-              >
-                {items.map((p) => (
-                  <PartnerCard key={p.slug} p={p} />
-                ))}
-              </div>
-            </section>
-          ))}
-
-          {/* ------------------------------------ Partnership program ---- */}
-          <section
-            id="program"
-            className="sec-line-t"
-            style={{
-              padding: "clamp(40px, 5vw, 64px) 0",
-              display: "grid",
-              gap: 24,
-              scrollMarginTop: 80,
-            }}
-          >
-            <div style={{ display: "grid", gap: 8, maxWidth: 680 }}>
-              <span className="pill" style={{ justifySelf: "start" }}>
-                <span className="dot" />
-                برنامج الشراكة
-              </span>
-              <h2 style={{ fontSize: "clamp(24px, 3vw, 36px)", fontWeight: 700, lineHeight: 1.4 }}>
-                انضم كشريك لكامبين
-              </h2>
-              <p style={{ color: "var(--fg2)", lineHeight: 1.9 }}>
-                نفتح باب الشراكة لشركات الحلول والاستشاريين الذين يخدمون التجار، بصيغتين
-                حسب طبيعة عملك.
-              </p>
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
-                gap: 14,
-              }}
-            >
-              {PROGRAM_TRACKS.map((t) => (
-                <article
-                  key={t.title}
+          {/* ---------------------------------------------------- tracks ---- */}
+          <section className="p-tracks" style={{ paddingTop: "clamp(20px, 3vw, 40px)" }}>
+            {PROGRAM_TRACKS.map((t) => (
+              <div key={t.value} className={`p-track ${t.value}`}>
+                <span
                   style={{
-                    display: "grid",
-                    gap: 10,
-                    padding: 22,
-                    border: "1px solid var(--card-border)",
-                    borderRadius: 20,
-                    background: "var(--bg)",
-                    alignContent: "start",
+                    width: 48,
+                    height: 48,
+                    borderRadius: 14,
+                    background: "var(--hdr)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  <h3 style={{ fontSize: 19, fontWeight: 700 }}>{t.title}</h3>
-                  <p style={{ fontSize: 14.5, lineHeight: 1.85, color: "var(--fg2)" }}>{t.text}</p>
-                </article>
-              ))}
-            </div>
+                  <TrackIcon kind={t.value} />
+                </span>
+                <h3 style={{ fontSize: "clamp(22px, 2.4vw, 26px)", fontWeight: 700 }}>{t.label}</h3>
+                <p style={{ color: "var(--fg2)", fontSize: 16.5, lineHeight: 1.85 }}>{t.text}</p>
+              </div>
+            ))}
+          </section>
 
-            <ol
-              style={{
-                margin: 0,
-                padding: 0,
-                listStyle: "none",
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
-                gap: 12,
-              }}
-            >
+          {/* ----------------------------------------------------- steps ---- */}
+          <section style={{ paddingTop: "clamp(44px, 5vw, 64px)" }}>
+            <H>الخطوات</H>
+            <ol className="p-steps">
               {PROGRAM_STEPS.map((s, i) => (
-                <li key={s} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                  <span
-                    className="num"
-                    dir="ltr"
-                    style={{ fontSize: 22, fontWeight: 800, color: "var(--accent)", lineHeight: 1.2 }}
-                  >
-                    {"0" + (i + 1)}
-                  </span>
-                  <span style={{ lineHeight: 1.8, color: "var(--fg2)" }}>{s}</span>
+                <li key={s.title}>
+                  <span className="n num">{i + 1}</span>
+                  <h3 style={{ fontSize: 22, fontWeight: 700 }}>{s.title}</h3>
+                  <p style={{ color: "var(--fg2)", lineHeight: 1.8 }}>{s.text}</p>
                 </li>
               ))}
             </ol>
-
-            <div>
-              <Link href="/contact" className="btn-primary" style={{ display: "inline-flex" }}>
-                قدّم طلب الشراكة
-              </Link>
-            </div>
           </section>
 
-          <CtaSection />
+          {/* --------------------------------------------------- Shopify ---- */}
+          <section style={{ paddingTop: "clamp(44px, 5vw, 64px)" }}>
+            <H>تخصصاتنا في Shopify</H>
+            <ul className="p-tags">
+              {SHOPIFY_SERVICES.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </section>
+
+          {/* -------------------------------------------------- partners ---- */}
+          <section style={{ paddingTop: "clamp(44px, 5vw, 64px)" }}>
+            <H>شركاؤنا الحاليون</H>
+            <ul className="p-list">
+              {PARTNER_LIST.map((p) => (
+                <li key={p.slug}>
+                  <Logo p={p} size={52} radius={13} />
+                  <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+                    <b dir="ltr" className="num" style={{ fontSize: 15, textAlign: "right" }}>
+                      {p.name}
+                    </b>
+                    <small style={{ color: "var(--muted)", fontSize: 13.5 }}>{p.vertical}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* ------------------------------------------------------ form ---- */}
+          <section id="apply" style={{ padding: "clamp(56px, 7vw, 80px) 0 clamp(56px, 7vw, 90px)", scrollMarginTop: 90 }}>
+            <PartnerForm />
+          </section>
         </div>
       </main>
 

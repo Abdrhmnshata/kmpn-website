@@ -84,16 +84,6 @@ export const PARTNERS = [
     src: raw("3b25776d-f286-4bb7-b501-71afc67553bb.shopify.svg"),
   },
   {
-    name: "Meta",
-    tier: "Expert",
-    src: raw("4cf60e78-99a0-40bb-995a-89ce230e8481.Meta_Platforms_Inc._logo.svg"),
-  },
-  {
-    name: "Google Ads",
-    tier: "Partner",
-    src: raw("0a4fcd3c-a934-4ad1-8d37-b938165753ab.Google_Ads_logo.svg"),
-  },
-  {
     name: "Salla",
     tier: "Partner",
     src: raw("b1243934-e4f3-4fd3-9569-14981eeef24e.Salla2-01.svg"),
