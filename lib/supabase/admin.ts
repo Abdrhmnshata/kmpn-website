@@ -53,3 +53,45 @@ export async function listSignups(): Promise<Signup[] | null> {
   }
   return users.sort((a, b) => b.created.localeCompare(a.created));
 }
+
+export type PartnerRequest = {
+  id: string;
+  name: string;
+  company: string;
+  phone: string;
+  /** "شراكة إحالة" / "شراكة حلول". */
+  track: string;
+  service: string;
+  created: string;
+};
+
+/**
+ * Partner program applications from /partners, newest first; null when the
+ * key is not set. They sit in contact_leads with source "website-partners";
+ * the form writes the partnership type and the service into `message`.
+ */
+export async function listPartnerRequests(): Promise<PartnerRequest[] | null> {
+  const supabase = adminClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("contact_leads")
+    .select("id, name, phone, company, message, created_at")
+    .eq("source", "website-partners")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const field = (msg: string, label: string) =>
+    msg.match(new RegExp(`${label}:\s*(.+)`))?.[1]?.trim() ?? "";
+  return (data ?? []).map((r) => {
+    const msg = r.message ?? "";
+    return {
+      id: r.id,
+      name: r.name ?? "",
+      company: r.company ?? "",
+      phone: r.phone ?? "",
+      track: field(msg, "نوع الشراكة"),
+      service: field(msg, "مجال الخدمة"),
+      created: r.created_at,
+    };
+  });
+}

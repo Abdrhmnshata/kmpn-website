@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { listAllTickets, listClients, type AdminClient, type AdminTicket } from "@/lib/portal/notion";
-import { listSignups, type Signup } from "@/lib/supabase/admin";
+import { listPartnerRequests, listSignups, type PartnerRequest, type Signup } from "@/lib/supabase/admin";
 
 /**
  * What the director's dashboard reads. Each source is kept for 30 seconds and
@@ -25,13 +25,18 @@ function kept<T>(key: string, tag: string, load: () => Promise<T>): Promise<T> {
 const clientsSource = () => kept("admin-clients-v1", "admin-clients", listClients);
 const signupsSource = () => kept("admin-signups-v1", "admin-signups", listSignups);
 const ticketsSource = () => kept("admin-tickets-v1", "admin-tickets", listAllTickets);
+const partnersSource = () => kept("admin-partners-v1", "admin-partners", listPartnerRequests);
 
 /**
  * Everything an admin page needs; pass only the sources it shows (the client
  * list is always read). A source that fails comes back empty with its error,
  * so the rest still shows.
  */
-export async function adminSnapshot({ signups: withSignups = true, tickets: withTickets = true } = {}) {
+export async function adminSnapshot({
+  signups: withSignups = true,
+  tickets: withTickets = true,
+  partners: withPartners = false,
+} = {}) {
   const errors: string[] = [];
   const guard = async <T,>(label: string, fallback: T, run: () => Promise<T>) => {
     try {
@@ -42,10 +47,11 @@ export async function adminSnapshot({ signups: withSignups = true, tickets: with
       return fallback;
     }
   };
-  const [all, signups, tickets] = await Promise.all([
+  const [all, signups, tickets, partners] = await Promise.all([
     guard("العملاء من نوشن", [] as AdminClient[], clientsSource),
     withSignups ? guard("الحسابات من Supabase", null as Signup[] | null, signupsSource) : null,
     withTickets ? guard("التذاكر من نوشن", [] as AdminTicket[], ticketsSource) : ([] as AdminTicket[]),
+    withPartners ? guard("طلبات الشراكة من Supabase", null as PartnerRequest[] | null, partnersSource) : null,
   ]);
 
   const byEmail = new Map<string, AdminClient[]>();
@@ -59,6 +65,8 @@ export async function adminSnapshot({ signups: withSignups = true, tickets: with
     /** null when SUPABASE_SERVICE_ROLE_KEY is not set (or not read on this page). */
     signups,
     tickets,
+    /** Partner applications; null when not read on this page or the key is not set. */
+    partners,
     errors,
     clientsOf: (email: string) => byEmail.get(email.toLowerCase()) ?? [],
     clientById: (id: string) => byId.get(id.replace(/-/g, "")) ?? null,
