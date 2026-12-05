@@ -1,7 +1,7 @@
 import { CDN } from "./content";
 
 /**
- * Partners shown on /partners and /partners/<slug>.
+ * Partners shown on /partners (logo wall) and the partnership program copy.
  *
  * Source: the "Partners" tables in Notion (internal commissions and contract
  * status are deliberately NOT copied here — this data is public). Platform
@@ -83,6 +83,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "splendapp",
     name: "SplendApp",
+    logo: "/partners/splendapp.png",
     group: "solution",
     vertical: "تطبيقات الموبايل لمتاجر Shopify",
     intro:
@@ -97,6 +98,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "2b-business-solutions",
     name: "2B Business Solutions",
+    logo: "/partners/2b.png",
     group: "solution",
     vertical: "شريك Odoo لأنظمة إدارة الأعمال",
     intro:
@@ -111,6 +113,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "edara-erp",
     name: "Edara ERP",
+    logo: "/partners/edara.png",
     group: "solution",
     vertical: "نظام إدارة موارد المؤسسات",
     intro:
@@ -123,21 +126,9 @@ export const PARTNER_LIST: Partner[] = [
       "تحول رقمي كامل للتوحيد والنور، وتحويل النظام الداخلي التقليدي لشركة كواي إلى نظام إدارة.",
   },
   {
-    slug: "megman-studio",
-    name: "Megman Studio",
-    group: "solution",
-    vertical: "حلول Meta للأعمال",
-    intro:
-      "Megman Studio متخصصة في حلول Meta للأعمال وربط واتساب بأنظمة الشركات، ونستعين بها في الجوانب التقنية لحسابات Meta.",
-    offers: [
-      "توثيق حساب Business Manager.",
-      "ربط واتساب للأعمال بنظام الشركة الداخلي.",
-    ],
-    caseStudy: "توثيق Business Manager وعمل تكامل مع واتساب من خلال نظام الشركة الداخلي.",
-  },
-  {
     slug: "hired-hr",
     name: "Hired HR",
+    logo: "/partners/hired.png",
     group: "solution",
     vertical: "التوظيف وخدمات الموارد البشرية",
     intro:
@@ -151,6 +142,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "optimizers",
     name: "Optimizers",
+    logo: "/partners/optimizers.webp",
     group: "solution",
     vertical: "تحسين معدل التحويل (CRO)",
     intro:
@@ -164,6 +156,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "arba7",
     name: "Arba7",
+    logo: "/partners/arba7.png",
     group: "solution",
     vertical: "التحول الرقمي",
     intro:
@@ -174,6 +167,7 @@ export const PARTNER_LIST: Partner[] = [
   {
     slug: "gameball",
     name: "Gameball",
+    logo: "/partners/gameball.png",
     group: "solution",
     vertical: "برامج الولاء والمكافآت",
     intro:
@@ -185,20 +179,32 @@ export const PARTNER_LIST: Partner[] = [
   },
 ];
 
-
+/** Partnership types offered in the application form. */
 export const PROGRAM_TRACKS = [
   {
-    title: "شراكة إحالة",
-    text: "تحيل إلينا عملاءك الذين يحتاجون متجرًا أو حملات أو هوية، ونتولى التنفيذ بالكامل، ويكون لك اتفاق واضح ومكتوب على الإحالة.",
+    value: "referral",
+    label: "شراكة إحالة",
+    text: "تُحيل إلينا عملاءك الذين يحتاجون متجرًا أو حملات، ونتولى التنفيذ كاملًا باتفاق مكتوب وواضح.",
   },
   {
-    title: "حلول مشتركة",
-    text: "تضم خدمتك لمشاريعنا حين يحتاجها العميل، مثل الأنظمة والتطبيقات والتوظيف وبرامج الولاء، ونعرضها معًا كمنظومة واحدة.",
+    value: "solution",
+    label: "شراكة حلول",
+    text: "تُكمل بخدمتك مشاريعنا حين يحتاجها العميل، فنقدّم له منظومة واحدة متكاملة.",
   },
-];
+] as const;
 
 export const PROGRAM_STEPS = [
-  "قدّم طلبك وعرّفنا بشركتك وخدماتك.",
-  "نتعرف على عملك ونتأكد أنه يتوافق مع قيمنا ومعايير الجودة عندنا.",
-  "نتفق على صيغة الشراكة ونبدأ العمل على أول مشروع.",
+  { title: "أرسل طلبك", text: "عرّفنا بشركتك والخدمات التي تقدّمها." },
+  { title: "نراجع الطلب", text: "نتأكد من توافق عملك مع قيمنا ومعايير الجودة لدينا." },
+  { title: "نبدأ العمل", text: "نتّفق على صيغة الشراكة، ونبدأ أول مشروع مشترك." },
+];
+
+/** KMPN's top services as listed in Shopify's partner directory. */
+export const SHOPIFY_SERVICES = [
+  "تخصيص واجهة المتجر والثيم",
+  "التوسّع الدولي والأسواق",
+  "تأسيس متجر جديد",
+  "البيع المباشر ونقاط البيع (POS)",
+  "إدارة المنتجات والبيانات المخصصة",
+  "النقل من منصة أخرى",
 ];
