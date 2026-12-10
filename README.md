@@ -161,5 +161,7 @@ Root directory is `kmpn-web` if the repo contains the whole working folder.
 - Ottroja card content is placeholder; Kandil Tires and Cairo Insulation have
   no cover images.
 - The 6M EGP/month hero figure is unverified (Shopify peak was 3.14M, Jan 2026).
-- No GA4 / Meta Pixel yet.
+- Google Tag Manager is on (container `GTM-WD8J5PQS`, see `components/GoogleTagManager.tsx`;
+  every page and the portal, not `/admin`). GA4 and the Meta Pixel are set up
+  inside GTM, not in the code.
 - Only Tawheed and Gilnarosa have a detail page; the rest show «قريباً».

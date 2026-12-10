@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, Sora, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { GtmNoScript, GtmScript } from "@/components/GoogleTagManager";
 import "./globals.css";
 import "./portal.css";
 
@@ -75,8 +76,10 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+        <GtmScript />
       </head>
       <body>
+        <GtmNoScript />
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
