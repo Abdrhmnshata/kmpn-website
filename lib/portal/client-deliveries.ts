@@ -240,6 +240,14 @@ function artifactId(key: string) {
 /** Can this deliverable's files be served? Under next dev they come from .data. */
 const hasSource = (key: string) => process.env.NODE_ENV !== "production" || artifactId(key) !== null;
 
+/*
+ * claude.ai puts its own runtime at the top of every page it serves, between
+ * these two comments: its bridge to comments, storage and the claude.ai
+ * frame. A page shown in the portal has none of those, so the runtime is
+ * taken out and the client gets the page exactly as the team made it.
+ */
+const FRAME_RUNTIME = /<!-- frame-runtime -->[\s\S]*?<!-- \/frame-runtime -->/;
+
 /** One file of a served deliverable: from its artifact, or (next dev) the local copy. */
 export async function readDeliveryFile(key: string, file: string): Promise<Response | null> {
   const id = artifactId(key);
@@ -247,7 +255,9 @@ export async function readDeliveryFile(key: string, file: string): Promise<Respo
     const res = await fetch(`https://${id}.frame.claudeusercontent.com/_f/latest/${file}`, {
       next: { revalidate: 300, tags: [`delivery-${key}`] },
     });
-    return res.ok ? res : null;
+    if (!res.ok) return null;
+    if (!/\.html?$/i.test(file)) return res;
+    return new Response((await res.text()).replace(FRAME_RUNTIME, ""));
   }
   if (process.env.NODE_ENV === "production") return null;
   try {
