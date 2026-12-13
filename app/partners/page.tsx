@@ -90,7 +90,7 @@ export default function PartnersPage() {
               >
                 شركاء نثق بهم،
                 <br />
-                ونموّ معهم.
+                وننمو معهم.
               </h1>
               <p style={{ fontSize: "clamp(16px, 1.6vw, 19px)", lineHeight: 1.85, color: "var(--fg2)", maxWidth: 620, marginTop: 16 }}>
                 إن كانت شركتك تقدّم خدمة يحتاجها التجّار، فبإمكانك أن تكون شريكًا لنا: تُحيل إلينا
