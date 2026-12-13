@@ -917,14 +917,18 @@ async function readTickets(filter: Record<string, unknown>): Promise<Ticket[]> {
     filter,
     sorts: [{ timestamp: "created_time", direction: "descending" }],
   });
-  return rows.map((row) => ({
-    id: row.id,
-    subject: text(prop(row, "Subject")),
-    message: text(prop(row, "Message")),
-    reply: text(prop(row, "Reply")),
-    status: TICKET_STATUS[choice(prop(row, "Status"))] ?? "new",
-    created: row.created_time,
-  }));
+  // Comments on deliverables are tickets too ("تعليق على «…»"); they show
+  // under their deliverable in «التسليمات», not in «الدعم الفني».
+  return rows
+    .filter((row) => !text(prop(row, "Subject")).startsWith("تعليق على «"))
+    .map((row) => ({
+      id: row.id,
+      subject: text(prop(row, "Subject")),
+      message: text(prop(row, "Message")),
+      reply: text(prop(row, "Reply")),
+      status: TICKET_STATUS[choice(prop(row, "Status"))] ?? "new",
+      created: row.created_time,
+    }));
 }
 
 /**
@@ -1362,3 +1366,6 @@ export async function saveTicket(id: string, input: { status: TicketStatus; repl
 // The director's HR pages (lib/hr) use the same token, retries and paging.
 export { notion as notionCall, query as notionQuery };
 export type { NotionPage, NotionProp };
+
+/** "Portal - Support Tickets": comments on deliverables go there too (lib/portal/client-deliveries.ts). */
+export const ticketsSource = () => DS.tickets;

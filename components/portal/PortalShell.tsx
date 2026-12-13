@@ -20,7 +20,7 @@ import "@/app/portal-shell.css";
  * to their ?tab= addresses and the current page given as `current`.
  */
 
-const PHONE_BAR = ["dashboard", "work", "deliver", "support"];
+const PHONE_BAR = ["dashboard", "work", "deliverables", "support"];
 
 function SubLink({
   item,

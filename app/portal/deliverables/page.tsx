@@ -1,8 +1,8 @@
-import { DeliveriesPage } from "@/components/portal/DeliveriesPage";
+import { DeliveriesPage, type DeliveriesSearch } from "@/components/portal/DeliveriesPage";
 
 export const metadata = { title: "التسليمات · بوابة العملاء" };
 
-/** The first open tab of «التسليمات»: the ad performance report, else the content library. */
-export default function Page({ searchParams }: { searchParams: Promise<{ tab?: string; type?: string; range?: string; report?: string }> }) {
+/** The client's first tab of «التسليمات» (whatever they have), or the one in ?d=. */
+export default function Page({ searchParams }: { searchParams: Promise<DeliveriesSearch> }) {
   return <DeliveriesPage searchParams={searchParams} />;
 }

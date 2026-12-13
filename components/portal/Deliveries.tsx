@@ -3,59 +3,53 @@ import { getEditThreads, type PortalData } from "@/lib/portal/notion";
 import { PortalReport } from "@/components/report/PortalReport";
 import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
+import { deliveriesFor, listDeliveryComments } from "@/lib/portal/client-deliveries";
+import { reportForCustomers } from "@/lib/reports/clients";
 import { ReportFrame } from "./ReportFrame";
+import { ClientDeliveries } from "./ClientDeliveries";
 import { PageHead } from "./Bits";
 import { ComingSoon, DeliverablesView } from "./V1Views";
 
 /**
- * «التسليمات»: what KMPN hands over to the client, in tabs.
+ * «التسليمات»: what KMPN hands over to the client, a tab per kind of
+ * deliverable the client actually has. None is fixed:
  *
- *   تقارير الإعلانات          section "reports", two reports:
+ *   تقارير الإعلانات          section "reports", when the client has a performance sheet:
  *     تقارير أداء الإعلانات         the live performance sheet (lib/reports)
  *     تقارير أداء المحتوى الإعلاني  how each creative performs (the creative-report artifact)
  *   تقارير التشغيل            section "reports": the team's operations reports, shown as is
- *                             (Notion "Portal - Reports"); only for clients that have one
- *   مكتبة المحتوى الإعلاني     section "deliverables": the content library
+ *                             (Notion "Portal - Reports")
+ *   one tab per kind in lib/portal/client-deliveries.ts (a timeline, ready files, a
+ *   landing page, a blog…), each deliverable with its comments
+ *   مكتبة المحتوى الإعلاني     section "deliverables": the content library, when it has pieces
  *
  * Shared by /portal/deliverables/* and the director's "view as client".
  */
 
-export type DeliveryView = "ads" | "content" | "ops" | "library";
+/** "ads", "content", "ops", "library", or a tab key of lib/portal/client-deliveries.ts. */
+export type DeliveryView = string;
 
 const REPORTS: { key: DeliveryView; label: string }[] = [
   { key: "ads", label: "تقارير أداء الإعلانات" },
   { key: "content", label: "تقارير أداء المحتوى الإعلاني" },
 ];
 
-const sectionOf = (view: DeliveryView) => (view === "library" ? "deliverables" : "reports");
-
-/** The view asked for, else the first tab open for the client. */
-export function deliveryView(raw: string | undefined, open: readonly string[]): DeliveryView {
-  if (raw === "ads" || raw === "content" || raw === "ops" || raw === "library") return raw;
-  return open.includes("reports") || !open.includes("deliverables") ? "ads" : "library";
+/** The view asked for in the address; which tab it lands on is settled by <Deliveries>. */
+export function deliveryView(raw: string | undefined): DeliveryView | undefined {
+  return raw && /^[a-z0-9-]{1,40}$/.test(raw) ? raw : undefined;
 }
 
 function Tab({
   href,
   label,
   current,
-  closed,
   className,
 }: {
   href: string;
   label: string;
   current: boolean;
-  closed: boolean;
   className: string;
 }) {
-  if (closed) {
-    return (
-      <span className={`${className} is-soon`} aria-disabled="true">
-        {label}
-        <small>قريبًا</small>
-      </span>
-    );
-  }
   return (
     <Link href={href} className={className} aria-current={current ? "page" : undefined} scroll={false}>
       {label}
@@ -65,7 +59,7 @@ function Tab({
 
 export async function Deliveries({
   data,
-  view,
+  view: asked,
   href,
   sheet,
   sheetHref,
@@ -78,7 +72,8 @@ export async function Deliveries({
   canRequest,
 }: {
   data: PortalData;
-  view: DeliveryView;
+  /** The tab asked for; unknown or missing: the client's first tab. */
+  view?: DeliveryView;
   href: (view: DeliveryView) => string;
   /** The report's sheet tab (a month, …) and the link to another one. */
   sheet?: string;
@@ -96,62 +91,58 @@ export async function Deliveries({
 }) {
   const reportsOpen = data.open.includes("reports");
   const libraryOpen = data.open.includes("deliverables");
-  const closed = !data.open.includes(sectionOf(view));
-  const [threads, opsReports] = await Promise.all([
-    view === "library" && !closed ? getEditThreads(data.deliverables.map((d) => d.id)) : {},
-    data.linked ? listClientReports(data.customers.map((c) => c.id), "Operations") : [],
+  const customerIds = data.customers.map((c) => c.id);
+
+  // What this client has, kind by kind.
+  const hasAds = reportsOpen && data.linked && reportForCustomers(customerIds) !== null;
+  const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesFor(customerIds) : [];
+  const hasLibrary = libraryOpen && data.library.length + data.deliverables.length > 0;
+  const [opsReports, comments] = await Promise.all([
+    reportsOpen && data.linked ? listClientReports(customerIds, "Operations") : [],
+    custom.length ? listDeliveryComments(customerIds, custom) : {},
   ]);
+
+  const tabs: { key: DeliveryView; label: string }[] = [];
+  if (hasAds) tabs.push({ key: "ads", label: "تقارير الإعلانات" });
+  if (opsReports.length) tabs.push({ key: "ops", label: "تقارير التشغيل" });
+  for (const d of custom) if (!tabs.some((t) => t.key === d.tab.key)) tabs.push(d.tab);
+  if (hasLibrary) tabs.push({ key: "library", label: "مكتبة المحتوى الإعلاني" });
+
+  // "content" is the ad tab's second report.
+  const wanted = asked === "content" && hasAds ? "content" : asked;
+  const view = wanted === "content" || tabs.some((t) => t.key === wanted) ? wanted! : tabs[0]?.key;
+  const tabOf = view === "content" ? "ads" : view;
   const ops = opsReports.find((r) => r.id === report) ?? opsReports[0] ?? null;
-  const adsView = view === "ads" || view === "content";
+  const threads = view === "library" ? await getEditThreads(data.deliverables.map((d) => d.id)) : {};
+  const items = custom.filter((d) => d.tab.key === view);
 
   return (
     <>
       <PageHead
         title="التسليمات"
-        lead={`كل ما سلّمناه لك: تقارير أداء إعلاناتك ومحتواها، ${opsReports.length ? "وتقارير التشغيل، " : ""}ومكتبة المحتوى الإعلاني من الفكرة حتى النسخة النهائية.`}
+        lead={
+          custom.length
+            ? "كل ما سلّمناه لك في مكان واحد. اكتب ملاحظاتك على أي تسليم في خانة التعليقات، وتصل لفريق كامبين مباشرة."
+            : "كل ما سلّمناه لك في مكان واحد."
+        }
       />
-      <nav className="dl-tabs" aria-label="أقسام التسليمات">
-        <Tab
-          href={href("ads")}
-          label="تقارير الإعلانات"
-          current={adsView}
-          closed={!reportsOpen}
-          className="dl-tab"
-        />
-        {opsReports.length ? (
-          <Tab
-            href={href("ops")}
-            label="تقارير التشغيل"
-            current={view === "ops"}
-            closed={!reportsOpen}
-            className="dl-tab"
-          />
-        ) : null}
-        <Tab
-          href={href("library")}
-          label="مكتبة المحتوى الإعلاني"
-          current={view === "library"}
-          closed={!libraryOpen}
-          className="dl-tab"
-        />
-      </nav>
-
-      {adsView && reportsOpen ? (
-        <nav className="dl-seg" aria-label="تقارير الإعلانات">
-          {REPORTS.map((r) => (
-            <Tab
-              key={r.key}
-              href={href(r.key)}
-              label={r.label}
-              current={view === r.key}
-              closed={false}
-              className="dl-seg-item"
-            />
+      {tabs.length > 1 ? (
+        <nav className="dl-tabs" aria-label="أقسام التسليمات">
+          {tabs.map((t) => (
+            <Tab key={t.key} href={href(t.key)} label={t.label} current={t.key === tabOf} className="dl-tab" />
           ))}
         </nav>
       ) : null}
 
-      {view === "ops" && reportsOpen && opsReports.length > 1 ? (
+      {tabOf === "ads" ? (
+        <nav className="dl-seg" aria-label="تقارير الإعلانات">
+          {REPORTS.map((r) => (
+            <Tab key={r.key} href={href(r.key)} label={r.label} current={view === r.key} className="dl-seg-item" />
+          ))}
+        </nav>
+      ) : null}
+
+      {view === "ops" && opsReports.length > 1 ? (
         <nav className="dl-seg" aria-label="تقارير التشغيل">
           {opsReports.map((r) => (
             <Tab
@@ -159,31 +150,24 @@ export async function Deliveries({
               href={reportHref(r.id)}
               label={r.name}
               current={r.id === ops?.id}
-              closed={false}
               className="dl-seg-item"
             />
           ))}
         </nav>
       ) : null}
 
-      {closed ? (
-        <ComingSoon />
+      {!view ? (
+        <ComingSoon>لا توجد تسليمات لحسابك حتى الآن. أول ما نسلّمك شيئًا سيظهر هنا.</ComingSoon>
       ) : view === "ads" ? (
-        data.linked ? (
-          <PortalReport customerIds={data.customers.map((c) => c.id)} tab={sheet} hrefFor={sheetHref} />
-        ) : null
-      ) : view === "ops" ? (
-        ops ? (
-          <ReportFrame src={`/api/report-page/${ops.id}`} title={ops.name} />
-        ) : (
-          <ComingSoon>لا توجد تقارير تشغيل لحسابك حتى الآن.</ComingSoon>
-        )
+        <PortalReport customerIds={customerIds} tab={sheet} hrefFor={sheetHref} />
       ) : view === "content" ? (
-        data.linked ? (
-          <CreativeReport customerIds={data.customers.map((c) => c.id)} range={range} hrefFor={rangeHref} />
-        ) : null
-      ) : (
+        <CreativeReport customerIds={customerIds} range={range} hrefFor={rangeHref} />
+      ) : view === "ops" ? (
+        ops ? <ReportFrame src={`/api/report-page/${ops.id}`} title={ops.name} /> : null
+      ) : view === "library" ? (
         <DeliverablesView data={data} threads={threads} type={type} hrefFor={typeHref} canRequest={canRequest} />
+      ) : (
+        <ClientDeliveries items={items} comments={comments} canComment={canRequest} />
       )}
     </>
   );
