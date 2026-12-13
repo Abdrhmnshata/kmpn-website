@@ -155,7 +155,23 @@ export function PortalShell({
                 <span className="ps-lab">{item.label}</span>
               </>
             );
-            return item.children ? (
+            // A group with something open is a link to its first open page; its panel opens on hover.
+            const first = item.children?.find((c) => pageOpen(c.key, open));
+            return first ? (
+              <Link
+                key={item.key}
+                href={linkFor(first.href)}
+                className="ps-item"
+                data-current={current || undefined}
+                aria-current={current ? "page" : undefined}
+                aria-haspopup="true"
+                aria-expanded={flyout === item.key}
+                onMouseEnter={() => hoverOpen(item.key)}
+                onFocus={() => hoverOpen(item.key)}
+              >
+                {body}
+              </Link>
+            ) : item.children ? (
               <button
                 key={item.key}
                 type="button"

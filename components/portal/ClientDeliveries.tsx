@@ -1,4 +1,5 @@
 import {
+  deliveriesFor,
   deliveryLink,
   readTimeline,
   type ClientDelivery,
@@ -53,6 +54,28 @@ export async function ClientDeliveries({
         </article>
       ))}
     </div>
+  );
+}
+
+/**
+ * The plan's timeline on «المشاريع», above the project cards, for a client
+ * whose deliverables include one. Nothing for anyone else. The chart only:
+ * the project cards under it are the stages' details.
+ */
+export async function ProjectsTimeline({ customerIds }: { customerIds: string[] }) {
+  const item = deliveriesFor(customerIds).find((d) => d.kind === "timeline");
+  if (item?.kind !== "timeline") return null;
+  const stages = await readTimeline(item.dataSource).catch(() => null);
+  return (
+    <section className="card cd-item" aria-labelledby="projects-timeline">
+      <header className="cd-head">
+        <div className="cd-title">
+          <h2 id="projects-timeline">الخطة الزمنية</h2>
+        </div>
+        <p>{item.lead}</p>
+      </header>
+      <Timeline stages={stages} details={false} />
+    </section>
   );
 }
 
@@ -164,7 +187,8 @@ function when(s: TimelineStage) {
   return isOpen(s) ? `من ${from}` : from;
 }
 
-function Timeline({ stages }: { stages: TimelineStage[] | null }) {
+/** The chart, then (unless `details` is false) a card per stage. */
+function Timeline({ stages, details = true }: { stages: TimelineStage[] | null; details?: boolean }) {
   if (!stages) return <p className="cd-muted">تعذّر تحميل الخطة الزمنية الآن. حاول بعد قليل.</p>;
   if (!stages.length) return <p className="cd-muted">لم تُضف مراحل للخطة بعد.</p>;
 
@@ -262,6 +286,15 @@ function Timeline({ stages }: { stages: TimelineStage[] | null }) {
         </div>
       </div>
 
+      {details ? <StageDetails stages={stages} /> : null}
+    </div>
+  );
+}
+
+/** A card per stage, under the chart: its dates, scope and what it waits on. */
+function StageDetails({ stages }: { stages: TimelineStage[] }) {
+  return (
+    <>
       <h3 className="tl-list-title">تفاصيل المراحل</h3>
       <ol className="tl-list">
         {stages.map((s, i) => {
@@ -315,7 +348,7 @@ function Timeline({ stages }: { stages: TimelineStage[] | null }) {
           );
         })}
       </ol>
-    </div>
+    </>
   );
 }
 

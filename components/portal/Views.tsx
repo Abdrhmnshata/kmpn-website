@@ -22,6 +22,7 @@ import type { Section } from "@/lib/portal/layer";
 import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
+import { ProjectsTimeline } from "./ClientDeliveries";
 import { Icon } from "./ShellIcons";
 import { AdsSnapshot, AdsSnapshotSkeleton } from "@/components/report/AdsSnapshot";
 import { hasCreativeReport } from "@/lib/reports/creative";
@@ -349,6 +350,8 @@ export function ProjectsView({ data }: { data: PortalData }) {
           ))}
         </div>
       ) : null}
+
+      <ProjectsTimeline customerIds={data.customers.map((c) => c.id)} />
 
       {top.length ? (
         <div className="p-list">
