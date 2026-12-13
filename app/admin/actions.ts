@@ -34,11 +34,17 @@ function failure(err: unknown): AdminState {
   return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
 }
 
-/** Clients see a change on their next visit, and /admin shows it at once. */
+/**
+ * Clients see a change on their next visit, and /admin shows it at once.
+ * Saving also walks the clients' Notion pages again, so a database the team
+ * just added (a resources list, say) shows now, not when the six-hour walk
+ * in lib/portal/notion.ts runs out.
+ */
 function refresh() {
   revalidateTag("admin");
   revalidateTag("portal-access");
   revalidateTag("portal-data");
+  revalidateTag("portal-sources");
   revalidatePath("/admin", "layout");
 }
 
