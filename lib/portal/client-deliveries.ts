@@ -1,0 +1,384 @@
+import "server-only";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { unstable_cache } from "next/cache";
+import { isNotionConfigured, notionQuery, ticketsSource, type NotionPage, type NotionProp } from "./notion";
+
+/**
+ * What KMPN handed a client outside Notion, for now: each client's
+ * «التسليمات» shows a tab per kind of deliverable it actually received
+ * (a timeline, ready files, a landing page, a blog…), next to the ad
+ * reports and the content library when it has those.
+ *
+ * This repository is public, so nothing here may be private. The entries
+ * hold only titles, public addresses and Notion ids. A page or file the
+ * team made (a blog, a map, a PDF) is served by /api/delivery from where it
+ * really lives:
+ *   production  a claude.ai artifact shared by link, its id in the
+ *               server-only DELIVERY_ARTIFACT_<KEY> (e.g. ..._ARBAH_BLOG);
+ *   next dev    a local copy in .data/deliveries/<key>/ (git-ignored).
+ * A link that opens a client's file (a published Adobe link) is private
+ * too: it sits in the server-only variable its option names (linkEnv).
+ * Until its source is set, a deliverable, or that option, is not shown.
+ *
+ * Every deliverable takes comments: rows of "Portal - Support Tickets"
+ * titled «تعليق على «…»», which the team answers in Reply as usual.
+ */
+
+export type DeliveryOption = {
+  /** "الخيار الأول" */
+  label: string;
+  title: string;
+  text: string;
+  /** A public link, opened in a new tab. */
+  href?: string;
+  /** Or a private one, kept in this server-only variable (https only). */
+  linkEnv?: string;
+  /** A file of this deliverable, served by /api/delivery. */
+  file?: { path: string; name: string; type: "pdf" };
+  action: string;
+};
+
+type Base = {
+  /** Unique, URL-safe: the comment thread, the files' source. */
+  key: string;
+  /** The tab it sits in; deliverables of one kind share a tab. */
+  tab: { key: string; label: string };
+  title: string;
+  lead: string;
+  /** Shown beside the title ("المسودة الأولى"). */
+  badge?: string;
+  /** When it was handed over (YYYY-MM-DD). */
+  date?: string;
+};
+
+export type ClientDelivery = Base &
+  (
+    | { kind: "timeline"; /** The Notion data source with the stages. */ dataSource: string }
+    | { kind: "files"; options: DeliveryOption[] }
+    | {
+        kind: "site";
+        /** A live public address; else the page is served from its source. */
+        url?: string;
+        /** First page of a served site. */
+        entry?: string;
+        /** What the frame's address bar shows. */
+        label: string;
+      }
+  );
+
+const ARBAH = "41bc45aa-cc37-808c-98fb-cece1ecc3048"; // Arbah - KC
+
+const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
+  {
+    customerIds: [ARBAH],
+    items: [
+      {
+        key: "arbah-timeline",
+        tab: { key: "timeline", label: "المشاريع والخطة الزمنية" },
+        kind: "timeline",
+        title: "المشاريع الحالية والخطة الزمنية",
+        lead: "مراحل العمل مع أرباح بترتيبها ومواعيدها، ويحدّثها فريق كامبين أولًا بأول.",
+        dataSource: "435c45aa-cc37-8153-835e-000b43a8f0d8", // Arbah Projects, under Arbah - KC
+      },
+      {
+        key: "arbah-profile",
+        tab: { key: "files", label: "الملفات الجاهزة" },
+        kind: "files",
+        title: "الملف التعريفي لأرباح",
+        badge: "المسودة الأولى",
+        date: "2026-12-13",
+        lead: "الملف نفسه في صيغتين: رابط مباشر تتصفّحه أونلاين، وملف PDF للتحميل والإرسال.",
+        options: [
+          {
+            label: "الخيار الأول",
+            title: "رابط مباشر",
+            text: "نسخة تفاعلية على Adobe تتصفّحها في المتصفح مباشرة، بدون تحميل.",
+            linkEnv: "DELIVERY_URL_ARBAH_PROFILE",
+            action: "افتح الرابط المباشر",
+          },
+          {
+            label: "الخيار الثاني",
+            title: "ملف PDF",
+            text: "23 صفحة، 2.9 ميجابايت. معاينته تحت، أو حمّله وأرسله لفريقك.",
+            file: { path: "profile.pdf", name: "Arbah-Profile-1st-Draft.pdf", type: "pdf" },
+            action: "تحميل PDF",
+          },
+        ],
+      },
+      {
+        key: "arbah-landing",
+        tab: { key: "landing", label: "صفحة الهبوط" },
+        kind: "site",
+        title: "صفحة الهبوط",
+        lead: "الصفحة على رابطها المباشر. جرّبها على الكمبيوتر والموبايل، واكتب ملاحظاتك في خانة التعليقات تحتها.",
+        url: "https://arbah-landing-ivory.vercel.app/",
+        label: "arbah-landing-ivory.vercel.app",
+      },
+      {
+        key: "arbah-blog",
+        tab: { key: "blog", label: "المدونة" },
+        kind: "site",
+        title: "مدونة أرباح",
+        lead: "مقالات عن ضريبة القيمة المضافة والفوترة الإلكترونية والزكاة والرواتب والقوائم المالية، مع حاسبات جاهزة.",
+        entry: "index.html",
+        label: "مدونة أرباح",
+      },
+      {
+        key: "arbah-map",
+        tab: { key: "map", label: "خريطة استقطاب العملاء" },
+        kind: "site",
+        title: "خريطة استقطاب عملاء أرباح",
+        lead: "عشرة مسارات لجذب عملاء جدد: خمسة تقليدية وخمسة مبنية على Lead magnet، مع مقارنة بينها وخطة إطلاق على مراحل.",
+        entry: "index.html",
+        label: "خريطة استقطاب عملاء أرباح",
+      },
+    ],
+  },
+];
+
+const bare = (id: string) => id.replace(/-/g, "").toLowerCase();
+
+/** A client's deliverables from this file that can be shown now, in order. */
+export function deliveriesFor(customerIds: string[]): ClientDelivery[] {
+  const wanted = new Set(customerIds.map(bare));
+  return DELIVERIES.filter((d) => d.customerIds.some((id) => wanted.has(bare(id))))
+    .flatMap((d) => d.items)
+    .flatMap((item) => {
+      const ready = readyToShow(item);
+      return ready ? [ready] : [];
+    });
+}
+
+/**
+ * The deliverable with its private links filled in, without the options
+ * whose source is not set; null when nothing of it is left to show.
+ */
+function readyToShow(item: ClientDelivery): ClientDelivery | null {
+  if (item.kind === "site") return item.url || hasSource(item.key) ? item : null;
+  if (item.kind !== "files") return item;
+  const options = item.options.flatMap((o) => {
+    if (o.linkEnv) {
+      const href = process.env[o.linkEnv]?.trim();
+      return href && /^https:\/\//.test(href) ? [{ ...o, href }] : [];
+    }
+    return o.file && !hasSource(item.key) ? [] : [o];
+  });
+  return options.length ? { ...item, options } : null;
+}
+
+function deliveryByKey(key: string) {
+  for (const d of DELIVERIES) {
+    const item = d.items.find((i) => i.key === key);
+    if (item) return { item, customerIds: d.customerIds };
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------- links ---- */
+
+/*
+ * A served page runs in a sandbox (an opaque origin, apart from the portal),
+ * where the browser sends no cookies with its own requests: its stylesheet,
+ * pictures and links would all fail a sign-in check. So the portal hands out
+ * signed links instead, made for the signed-in client (or the director) and
+ * good for half a day: /api/delivery/<key>.<expiry>.<signature>/<path>.
+ */
+
+const LINK_HOURS = 12;
+
+function linkSecret(): Buffer | null {
+  const seed = process.env.DELIVERY_LINK_SECRET?.trim() || process.env.NOTION_PORTAL_TOKEN?.trim();
+  return seed ? createHash("sha256").update(`kmpn-delivery-links:${seed}`).digest() : null;
+}
+
+const sign = (secret: Buffer, payload: string) =>
+  createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 32);
+
+/** The served address of a deliverable's file, or null when links cannot be signed. */
+export function deliveryLink(key: string, file: string): string | null {
+  const secret = linkSecret();
+  if (!secret) return null;
+  // On the hour, so a page shows the same address all hour and its frame is not reloaded.
+  const expires = (Math.ceil(Date.now() / 3_600_000) + LINK_HOURS) * 3600;
+  const payload = `${key}.${expires.toString(36)}`;
+  return `/api/delivery/${payload}.${sign(secret, payload)}/${file}`;
+}
+
+/** The deliverable a link stands for, when its signature holds and it has not expired. */
+export function openDeliveryLink(token: string) {
+  const m = /^([a-z0-9-]{1,60})\.([0-9a-z]{1,10})\.([\w-]{32})$/.exec(token);
+  const secret = linkSecret();
+  if (!m || !secret) return null;
+  const expected = Buffer.from(sign(secret, `${m[1]}.${m[2]}`));
+  const given = Buffer.from(m[3]);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  if (parseInt(m[2], 36) * 1000 < Date.now()) return null;
+  return deliveryByKey(m[1]);
+}
+
+/* ------------------------------------------------------------ source ---- */
+
+const ARTIFACT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SAFE_PATH = /^(?!.*\.\.)[\w-]+(\/[\w.-]+)*\.[a-z0-9]{2,5}$/i;
+
+/** May this file of the deliverable be served? Sites: any of their files; files: only those listed. */
+export function servable(item: ClientDelivery, file: string) {
+  if (!SAFE_PATH.test(file)) return false;
+  if (item.kind === "site") return !item.url;
+  if (item.kind === "files") return item.options.some((o) => o.file?.path === file);
+  return false;
+}
+
+/** The artifact a deliverable's files are served from, when its variable is set. */
+function artifactId(key: string) {
+  const id = process.env[`DELIVERY_ARTIFACT_${key.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`]?.trim().toLowerCase();
+  return id && ARTIFACT_ID.test(id) ? id : null;
+}
+
+/** Can this deliverable's files be served? Under next dev they come from .data. */
+const hasSource = (key: string) => process.env.NODE_ENV !== "production" || artifactId(key) !== null;
+
+/*
+ * claude.ai puts its own runtime at the top of every page it serves, between
+ * these two comments: its bridge to comments, storage and the claude.ai
+ * frame. A page shown in the portal has none of those, so the runtime is
+ * taken out and the client gets the page exactly as the team made it.
+ */
+const FRAME_RUNTIME = /<!-- frame-runtime -->[\s\S]*?<!-- \/frame-runtime -->/;
+
+/** One file of a served deliverable: from its artifact, or (next dev) the local copy. */
+export async function readDeliveryFile(key: string, file: string): Promise<Response | null> {
+  const id = artifactId(key);
+  if (id) {
+    const res = await fetch(`https://${id}.frame.claudeusercontent.com/_f/latest/${file}`, {
+      next: { revalidate: 300, tags: [`delivery-${key}`] },
+    });
+    if (!res.ok) return null;
+    if (!/\.html?$/i.test(file)) return res;
+    return new Response((await res.text()).replace(FRAME_RUNTIME, ""));
+  }
+  if (process.env.NODE_ENV === "production") return null;
+  try {
+    const body = await readFile(path.join(process.cwd(), ".data", "deliveries", key, ...file.split("/")));
+    return new Response(new Uint8Array(body));
+  } catch {
+    return null;
+  }
+}
+
+/* ---------------------------------------------------------- timeline ---- */
+
+export type StageStatus = "todo" | "doing" | "done";
+
+export type TimelineStage = {
+  id: string;
+  name: string;
+  status: StageStatus;
+  start: string | null;
+  end: string | null;
+  /** As written in Notion ("45 days", "Up to situation"). */
+  duration: string;
+  scope: string[];
+  needs: string[];
+  /** The next stage waits for this one. */
+  blocking: boolean;
+  /** What it waits for ("Ads copies"). */
+  waitingOn: string;
+};
+
+const plain = (p: NotionProp | undefined) =>
+  (p?.title ?? p?.rich_text ?? []).map((t) => t.plain_text).join("").trim();
+const choice = (p: NotionProp | undefined) => (p?.status?.name ?? p?.select?.name ?? "").trim();
+
+function stageStatus(raw: string): StageStatus {
+  const s = raw.toLowerCase();
+  if (s === "done" || s === "delivered") return "done";
+  if (s === "in progress" || s === "active") return "doing";
+  return "todo";
+}
+
+/**
+ * The stages of a client's timeline database, in order. Only these fields
+ * leave Notion: not the team's "Note" column or the page bodies.
+ */
+export function readTimeline(dataSource: string): Promise<TimelineStage[]> {
+  return unstable_cache(
+    async () => {
+      if (!isNotionConfigured()) return [];
+      const rows: NotionPage[] = await notionQuery(dataSource, {
+        sorts: [{ property: "Order", direction: "ascending" }],
+      });
+      return rows
+        .map((row) => {
+          const p = row.properties;
+          const dates = p.Dates?.date ?? null;
+          return {
+            id: row.id,
+            name: plain(p.Stage),
+            status: stageStatus(choice(p.Status)),
+            start: dates?.start ?? null,
+            end: dates?.end ?? null,
+            duration: plain(p.Duration),
+            scope: plain(p["Scope of work"])
+              .split(/\s+·\s+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+            needs: (p["Required resources"]?.multi_select ?? []).map((o) => o.name),
+            blocking: choice(p.Blocking).toLowerCase() === "yes",
+            waitingOn: plain(p["Blocking note"]),
+          };
+        })
+        .filter((s) => s.name);
+    },
+    ["delivery-timeline-v1", dataSource],
+    { revalidate: 60, tags: ["portal-data"] },
+  )();
+}
+
+/* ---------------------------------------------------------- comments ---- */
+
+export type DeliveryComment = { id: string; message: string; reply: string; created: string };
+
+/** The ticket title of a comment on this deliverable; comments are matched on it. */
+export const commentSubject = (item: { title: string }) => `تعليق على «${item.title}»`;
+export const COMMENT_PREFIX = "تعليق على «";
+
+/** The client's comments on their deliverables, by deliverable key, oldest first. */
+export function listDeliveryComments(customerIds: string[], items: ClientDelivery[]) {
+  const ids = [...new Set(customerIds.map(bare))].sort();
+  return unstable_cache(
+    async (): Promise<Record<string, DeliveryComment[]>> => {
+      const source = ticketsSource();
+      if (!isNotionConfigured() || !source || !ids.length || !items.length) return {};
+      const rows: NotionPage[] = await notionQuery(source, {
+        filter: {
+          and: [
+            { property: "Subject", title: { starts_with: COMMENT_PREFIX } },
+            { or: ids.map((id) => ({ property: "Customer", relation: { contains: id } })) },
+          ],
+        },
+        sorts: [{ timestamp: "created_time", direction: "ascending" }],
+      });
+      const bySubject = new Map(items.map((i) => [commentSubject(i), i.key]));
+      const out: Record<string, DeliveryComment[]> = {};
+      for (const row of rows) {
+        const key = bySubject.get(plain(row.properties.Subject));
+        if (!key) continue;
+        (out[key] ??= []).push({
+          id: row.id,
+          message: plain(row.properties.Message),
+          reply: plain(row.properties.Reply),
+          created: row.created_time,
+        });
+      }
+      return out;
+    },
+    ["delivery-comments-v1", ...ids],
+    { revalidate: 60, tags: ["delivery-comments"] },
+  )().catch((err) => {
+    console.error("[delivery-comments]", err instanceof Error ? err.message : err);
+    return {} as Record<string, DeliveryComment[]>;
+  });
+}

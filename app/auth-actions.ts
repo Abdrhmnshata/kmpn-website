@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAuthClient, getUser, profileOf, GREETING_COOKIE } from "@/lib/supabase/auth";
 import { addEditRequest, createTicket, getPortalData, threadsTag } from "@/lib/portal/notion";
+import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
   ok?: boolean;
@@ -254,4 +255,33 @@ export async function requestEdit(_: FormState, form: FormData): Promise<FormSta
   revalidateTag(threadsTag(deliverableId));
   revalidatePath("/portal/deliverables", "layout");
   return { ok: true, message: "وصل طلبك لفريق كامبين، وسيظهر ردهم هنا." };
+}
+
+/** A comment on one of the client's deliverables (lib/portal/client-deliveries.ts): a support ticket the team answers. */
+export async function commentOnDelivery(_: FormState, form: FormData): Promise<FormState> {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/portal/deliverables");
+  const profile = profileOf(user);
+
+  const key = clean(form.get("delivery"), 64);
+  const message = clean(form.get("message"), 1800);
+  const fail = (error: string): FormState => ({ error, values: { message } });
+  if (!message) return fail("اكتب تعليقك أولًا.");
+  if (!profile.verified) return fail("أكّد بريدك الإلكتروني أولًا.");
+
+  // Only one of this client's own deliverables can take a comment.
+  const data = await getPortalData(profile.email);
+  const item = deliveriesFor(data.customers.map((c) => c.id)).find((d) => d.key === key);
+  if (!item) return fail("هذا التسليم غير متاح لحسابك.");
+
+  const ok = await createTicket({
+    email: profile.email,
+    name: profile.name,
+    subject: commentSubject(item),
+    message,
+  });
+  if (!ok) return fail("تعذّر إرسال التعليق الآن. راسلنا على a@kmpn.agency.");
+  revalidateTag("delivery-comments");
+  revalidatePath("/portal/deliverables", "layout");
+  return { ok: true, message: "وصل تعليقك لفريق كامبين، وسيظهر ردهم هنا." };
 }

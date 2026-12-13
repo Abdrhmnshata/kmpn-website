@@ -89,17 +89,8 @@ export const PORTAL_RAIL: RailItem[] = [
       { key: "meetings", href: "/portal/meetings", label: "الاجتماعات" },
     ],
   },
-  {
-    key: "deliver",
-    label: "التسليمات",
-    icon: "deliverables",
-    href: "/portal/deliverables",
-    children: [
-      { key: "reports", href: "/portal/deliverables", label: "تقارير أداء الإعلانات" },
-      { key: "reports", href: "/portal/deliverables/content", label: "تقارير أداء المحتوى الإعلاني" },
-      { key: "deliverables", href: "/portal/deliverables/library", label: "مكتبة المحتوى الإعلاني" },
-    ],
-  },
+  // One link: the page's tabs follow what each client was handed (components/portal/Deliveries.tsx).
+  { key: "deliverables", label: "التسليمات", icon: "deliverables", href: "/portal/deliverables" },
   {
     key: "money",
     label: "المالية",

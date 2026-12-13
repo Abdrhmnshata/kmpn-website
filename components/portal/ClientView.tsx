@@ -58,10 +58,7 @@ export async function ClientView({
   const label = TABS.find((t) => t.key === tab)?.label ?? "";
   const closed = !pageOpen(tab, data.open);
   const deliveries = `${base}?tab=deliverables`;
-  const delivery = deliveryView(
-    view ?? (asked === "reports" ? "ads" : undefined),
-    data.open,
-  );
+  const delivery = deliveryView(view ?? (asked === "reports" ? "ads" : undefined));
 
   return (
     <div className="page ps-page">

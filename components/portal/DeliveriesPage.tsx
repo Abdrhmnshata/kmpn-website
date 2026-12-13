@@ -6,20 +6,28 @@ import { ComingSoon } from "./V1Views";
 
 const BASE = "/portal/deliverables";
 
-/** /portal/deliverables (its first open tab), …/content and …/library. */
+/** Tabs with their own address; any other tab is /portal/deliverables?d=<tab>. */
+const PATHS: Record<string, string> = {
+  content: `${BASE}/content`,
+  library: `${BASE}/library`,
+  ops: `${BASE}/operations`,
+};
+
+export type DeliveriesSearch = { tab?: string; type?: string; range?: string; report?: string; d?: string };
+
+/** /portal/deliverables (the client's first tab, or ?d=<tab>), …/content, …/library and …/operations. */
 export async function DeliveriesPage({
   view: asked,
   searchParams,
 }: {
   view?: DeliveryView;
-  searchParams: Promise<{ tab?: string; type?: string; range?: string; report?: string }>;
+  searchParams: Promise<DeliveriesSearch>;
 }) {
   const { open } = await portalAccess();
   if (!pageOpen("deliverables", open)) return <ComingSoon title="التسليمات" />;
-  const [client, data, { tab, type, range, report }] = await Promise.all([currentClient(), portalData(), searchParams]);
-  const view = deliveryView(asked, open);
-  // The page itself opens its first open tab (the ad report, else the library).
-  const href = (v: DeliveryView) => (v === "ads" ? BASE : v === "ops" ? `${BASE}/operations` : `${BASE}/${v}`);
+  const [client, data, { tab, type, range, report, d }] = await Promise.all([currentClient(), portalData(), searchParams]);
+  const view = asked ?? deliveryView(d);
+  const href = (v: DeliveryView) => PATHS[v] ?? (v === "ads" ? BASE : `${BASE}?d=${encodeURIComponent(v)}`);
 
   return (
     <>

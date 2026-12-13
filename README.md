@@ -127,6 +127,16 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
     *Draft*;
   - tickets: *Portal - Support Tickets*, matched on email; the support form
     creates a row with status *New*. The team answers in *Reply*.
+  - deliverables (التسليمات): a tab per kind a client received — ad reports
+    and the content library when it has them, then what
+    `lib/portal/client-deliveries.ts` lists for it (a timeline read from a
+    Notion database, ready files, a landing page, a blog…). Pages and files
+    the team made are served by `/api/delivery` from a claude.ai artifact
+    shared by link, its id in `DELIVERY_ARTIFACT_<KEY>`; private links sit
+    in `DELIVERY_URL_…` (see `.env.example`). Under `next dev` they come from
+    `.data/deliveries/<key>/` (git-ignored). Each deliverable takes
+    comments: *Portal - Support Tickets* rows titled «تعليق على «…»», kept
+    out of الدعم الفني; the team answers in *Reply*.
   *Portal - Invoices* lives on the Notion page *Client Portal - بوابة
   العملاء*, private to the agency director (invoices and amounts), which
   also explains the workflow. *Portal - Support Tickets* sits on *Operation
