@@ -91,6 +91,10 @@ export type Resource = {
   status: string;
   due: string | null;
   company: string;
+  /** What is asked for, from the row's "Description" text column (any name starting "Desc"). */
+  description: string;
+  /** What is on the row's Files column: what the client sent, or the team put there. */
+  files: { name: string; url: string }[];
 };
 
 /**
@@ -621,6 +625,10 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }
 
+/** The first column of this type whose name passes `test` (names vary: "Descripton", "Description "…). */
+const propLike = (row: NotionPage, type: string, test: (name: string) => boolean = () => true) =>
+  Object.entries(row.properties).find(([k, p]) => p.type === type && test(k.trim()))?.[1];
+
 async function readResources(ids: string[], company: string): Promise<Resource[]> {
   const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
   return rows
@@ -630,6 +638,8 @@ async function readResources(ids: string[], company: string): Promise<Resource[]
       status: choice(prop(row, "Status")),
       due: prop(row, "Due Date")?.date?.start ?? null,
       company,
+      description: text(propLike(row, "rich_text", (k) => /^desc/i.test(k))),
+      files: filesOf(propLike(row, "files")),
     }))
     .filter((r) => r.name && !hidden("resources", r.status));
 }
@@ -1023,7 +1033,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v10", key],
+    ["portal-data-v11", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
@@ -1273,8 +1283,12 @@ export async function addEditRequest(input: {
 /** First line of the comment the portal posts on a resource row. */
 const SENT_HEADER = "ملفات من بوابة العملاء";
 
-/** The status a row moves to once the client sends something. */
+/** The status a row moves to once the client sends something, or changes what they sent. */
 const REVIEW_STATUS = "In reviewing";
+/** The status the team's «تم الاستلام» sets. */
+const RECEIVED_STATUS = "Client delivered";
+/** The status a row goes back to when the client takes off every file. */
+const AWAITING_STATUS = "Awaiting From Client";
 
 /** Notion keeps any Unicode name; only path and control characters go, and the length is capped. */
 function safeFilename(raw: string) {
@@ -1323,12 +1337,12 @@ function linkName(url: string) {
   }
 }
 
-/** The row's Status change to "In reviewing", if its database has that option and it is not there yet. */
-async function reviewStatus(page: NotionPage): Promise<Record<string, unknown> | null> {
+/** The row's Status change to `target`, if its database has that option and the row is not there yet. */
+async function statusChange(page: NotionPage, target: string): Promise<Record<string, unknown> | null> {
   const key = Object.keys(page.properties).find((k) => k.trim() === "Status");
   if (!key) return null;
   const current = page.properties[key];
-  if (choice(current).trim().toLowerCase() === REVIEW_STATUS.toLowerCase()) return null;
+  if (choice(current).trim().toLowerCase() === target.toLowerCase()) return null;
   const source = page.parent?.data_source_id;
   if (!source || (current.type !== "status" && current.type !== "select")) return null;
   const schema = await notion<{
@@ -1336,7 +1350,7 @@ async function reviewStatus(page: NotionPage): Promise<Record<string, unknown> |
   }>(`data_sources/${source}`);
   const def = schema.properties[key];
   const options = (def?.status ?? def?.select)?.options ?? [];
-  const option = options.find((o) => o.name.trim().toLowerCase() === REVIEW_STATUS.toLowerCase());
+  const option = options.find((o) => o.name.trim().toLowerCase() === target.toLowerCase());
   if (!option) return null;
   return { [key]: current.type === "status" ? { status: { name: option.name } } : { select: { name: option.name } } };
 }
@@ -1362,7 +1376,7 @@ export async function sendResource(input: {
   if (!isNotionConfigured()) return false;
   try {
     const page = await notion<NotionPage>(`pages/${input.resourceId}`);
-    const status = await safely("resource status", null, () => reviewStatus(page));
+    const status = await safely("resource status", null, () => statusChange(page, REVIEW_STATUS));
     const added: FileValue[] = [
       ...input.uploads.map((u) => ({ name: u.name, type: "file_upload" as const, file_upload: { id: u.id } })),
       ...(input.link ? [{ name: linkName(input.link), type: "external" as const, external: { url: input.link } }] : []),
@@ -1371,12 +1385,7 @@ export async function sendResource(input: {
     const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
     let onProperty = false;
     if (filesKey) {
-      const kept: FileValue[] = (page.properties[filesKey].files ?? []).flatMap((f): FileValue[] => {
-        const name = f.name || "file";
-        if (f.type === "external" && f.external) return [{ name, type: "external", external: { url: f.external.url } }];
-        if (f.type === "file" && f.file) return [{ name, type: "file", file: { url: f.file.url } }];
-        return [];
-      });
+      const kept = keptFiles(page, filesKey);
       try {
         await notion(
           `pages/${page.id}`,
@@ -1447,6 +1456,56 @@ export async function sendResource(input: {
     console.error("[portal] resource send:", err instanceof Error ? err.message : err);
     return false;
   }
+}
+
+/** A row's Files column as Notion takes it back: hosted files stay hosted, links stay links. */
+function keptFiles(page: NotionPage, filesKey: string): FileValue[] {
+  return (page.properties[filesKey].files ?? []).flatMap((f): FileValue[] => {
+    const name = f.name || "file";
+    if (f.type === "external" && f.external) return [{ name, type: "external", external: { url: f.external.url } }];
+    if (f.type === "file" && f.file) return [{ name, type: "file", file: { url: f.file.url } }];
+    return [];
+  });
+}
+
+/**
+ * Takes one file off a client's resource row: the one at `index` in the Files
+ * column, if it still has that name (else the first with that name). The row
+ * goes back to "In reviewing", or to "Awaiting From Client" when nothing is
+ * left. The caller must check the row is one of this client's and open.
+ * Notion keeps the file in the page's history.
+ */
+export async function removeResourceFile(input: { resourceId: string; index: number; name: string }): Promise<"ok" | "gone" | "failed"> {
+  if (!isNotionConfigured()) return "failed";
+  try {
+    const page = await notion<NotionPage>(`pages/${input.resourceId}`);
+    const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
+    if (!filesKey) return "gone";
+    const files = keptFiles(page, filesKey);
+    const at = files[input.index]?.name === input.name ? input.index : files.findIndex((f) => f.name === input.name);
+    if (at < 0) return "gone";
+    const left = files.filter((_, i) => i !== at);
+    const status = await safely("resource status", null, () =>
+      statusChange(page, left.length ? REVIEW_STATUS : AWAITING_STATUS),
+    );
+    await notion(`pages/${page.id}`, { properties: { [filesKey]: { files: left }, ...(status ?? {}) } }, "PATCH");
+    return "ok";
+  } catch (err) {
+    console.error("[portal] resource file remove:", err instanceof Error ? err.message : err);
+    return "failed";
+  }
+}
+
+/**
+ * The team's «تم الاستلام»: the row moves to "Client delivered". Throws when
+ * Notion refuses; false when the row's database has no such status.
+ */
+export async function markResourceReceived(resourceId: string): Promise<boolean> {
+  const page = await notion<NotionPage>(`pages/${resourceId}`);
+  const status = await statusChange(page, RECEIVED_STATUS);
+  if (!status) return choice(prop(page, "Status")).trim().toLowerCase() === RECEIVED_STATUS.toLowerCase();
+  await notion(`pages/${page.id}`, { properties: status }, "PATCH");
+  return true;
 }
 
 /* --------------------------------------------------------------- admin ---- */

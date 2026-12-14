@@ -28,6 +28,14 @@ const ticketsSource = () => kept("admin-tickets-v1", "admin-tickets", listAllTic
 const partnersSource = () => kept("admin-partners-v1", "admin-partners", listPartnerRequests);
 
 /**
+ * The clients whose portal KMPN's team may open from /team: real clients
+ * (not KMPN's own projects) with a dashboard in KC. Same 30-second cache.
+ */
+export async function teamClients(): Promise<AdminClient[]> {
+  return (await clientsSource()).filter((c) => !c.internal && c.hasDashboard);
+}
+
+/**
  * Everything an admin page needs; pass only the sources it shows (the client
  * list is always read). A source that fails comes back empty with its error,
  * so the rest still shows.

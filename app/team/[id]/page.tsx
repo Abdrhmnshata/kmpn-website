@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ClientView } from "@/components/portal/ClientView";
+import { requireTeam } from "@/lib/admin/auth";
+import { teamClients } from "@/lib/admin/data";
+import { getPortalDataForCustomer } from "@/lib/portal/notion";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * One client's portal as the client sees it, for KMPN's team: read-only,
+ * except the «تم الاستلام» button on resources the client sent.
+ */
+export default async function TeamClientView({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string }>;
+}) {
+  const [{ id }, { tab, view, sheet, type, range, report }] = await Promise.all([params, searchParams]);
+  await requireTeam(`/team/${id}`);
+  const same = (a: string) => a.replace(/-/g, "") === id.replace(/-/g, "");
+  if (!(await teamClients()).some((c) => same(c.id))) notFound();
+  const data = await getPortalDataForCustomer(id);
+  if (!data.linked) notFound();
+  const company = data.customers[0]?.company ?? "";
+
+  return (
+    <ClientView
+      data={data}
+      base={`/team/${id}`}
+      tab={tab}
+      view={view}
+      sheet={sheet}
+      type={type}
+      range={range}
+      report={report}
+      receive={id}
+      banner={
+        <div className="container">
+          <p className="p-preview">
+            إنت شايف البوابة زي ما <strong>{company}</strong> بيشوفها بالظبط (للقراءة بس).{" "}
+            <Link href="/team" prefetch={false} className="p-link">
+              كل العملاء
+            </Link>
+          </p>
+        </div>
+      }
+    />
+  );
+}

@@ -29,6 +29,7 @@ export default async function ViewAsClient({
       type={type}
       range={range}
       report={report}
+      receive={id}
       banner={
         <div className="container">
           <p className="p-preview">

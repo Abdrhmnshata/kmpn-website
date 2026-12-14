@@ -99,11 +99,24 @@ export const resourceStatus = (raw: string) => lookup(RESOURCE, raw);
 export const isAwaiting = (raw: string) => raw.trim().toLowerCase() === "awaiting from client";
 
 /**
- * Resources the client can still send files to from the portal: what we
- * asked for, and what they sent part of or we are still reviewing.
+ * Resources the client can send files to, or change what they sent, from the
+ * portal: what we asked for, what they sent part of, what we are reviewing,
+ * and what we received (a change sends it back to review).
  */
 export const canSendResource = (raw: string) =>
-  ["awaiting from client", "partially delivered", "in reviewing"].includes(raw.trim().toLowerCase());
+  ["awaiting from client", "partially delivered", "in reviewing", "client delivered"].includes(raw.trim().toLowerCase());
+
+/** «لم يسلّم بعد»: what is still wanted from the client, whole or in part. */
+export const isPendingResource = (raw: string) =>
+  ["awaiting from client", "partially delivered"].includes(raw.trim().toLowerCase());
+
+/** «سلّمته»: what the client sent, being reviewed or received. */
+export const isSentResource = (raw: string) =>
+  ["in reviewing", "client delivered", "fully delivered"].includes(raw.trim().toLowerCase());
+
+/** Where the team's «تم الاستلام» shows: the client sent something we have not confirmed yet. */
+export const canReceiveResource = (raw: string) =>
+  ["in reviewing", "partially delivered"].includes(raw.trim().toLowerCase());
 
 /**
  * Largest file the portal takes, per file. Vercel accepts at most 4.5 MB in

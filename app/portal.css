@@ -988,6 +988,47 @@
   color: var(--fg);
 }
 
+/* What a resource row asks for (Notion's Description column). */
+.ru-desc {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+/* The files already on a row: smaller than the ones in the send form. */
+.ru-sent {
+  margin-top: 12px;
+  gap: 6px;
+}
+
+.ru-sent .ru-file {
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+
+.ru-sent .ru-file-name {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.ru-sent .ru-remove {
+  width: 26px;
+  height: 26px;
+  font-size: 18px;
+}
+
+.ru-receive {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+
+.ru-error {
+  color: var(--accent2);
+}
+
 /* Portal page loading (app/portal/loading.tsx) */
 .p-loading {
   display: flex;

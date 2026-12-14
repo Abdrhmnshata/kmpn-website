@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useId, useRef, useState } from "react";
-import { sendResourceFiles, type FormState } from "@/app/auth-actions";
+import { removeResourceFileAction, sendResourceFiles, type FormState } from "@/app/auth-actions";
+import { receiveResource, type TeamState } from "@/app/team/actions";
 import { RESOURCE_FILE_MAX, RESOURCE_FILES_PER_SEND } from "@/lib/portal/format";
 import { Notice } from "./FormBits";
 
@@ -48,15 +49,73 @@ function sendFile(resourceId: string, file: File, onProgress: (share: number) =>
   });
 }
 
+/** One file already on the row, with «حذف» for the client. */
+function SentFile({ resourceId, index, file, canRemove }: {
+  resourceId: string;
+  index: number;
+  file: { name: string; url: string };
+  canRemove: boolean;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(removeResourceFileAction, {});
+  const label = file.name || "ملف";
+  return (
+    <li className={state.error ? "ru-file ru-file-err" : "ru-file"}>
+      <div className="ru-file-main">
+        <a className="ru-file-name p-link" href={file.url} target="_blank" rel="noopener noreferrer" dir="auto">
+          {label}
+        </a>
+        {state.error ? <span className="ru-file-meta">{state.error}</span> : null}
+      </div>
+      {canRemove ? (
+        <form
+          action={action}
+          onSubmit={(e) => {
+            if (!window.confirm(`حذف «${label}»؟ سيرجع الطلب للمراجعة.`)) e.preventDefault();
+          }}
+        >
+          <input type="hidden" name="resource" value={resourceId} />
+          <input type="hidden" name="index" value={index} />
+          <input type="hidden" name="name" value={file.name} />
+          <button type="submit" className="ru-remove" disabled={pending} aria-label={`حذف ${label}`}>
+            {pending ? "…" : "×"}
+          </button>
+        </form>
+      ) : null}
+    </li>
+  );
+}
+
+/** «تم الاستلام», for KMPN's team in a client's portal (/team, /admin/view). */
+export function ReceiveResource({ customer, resourceId }: { customer: string; resourceId: string }) {
+  const [state, action, pending] = useActionState<TeamState, FormData>(receiveResource, {});
+  if (state.ok) return <span className="p-meta">{state.message}</span>;
+  return (
+    <form action={action} className="ru-receive">
+      <input type="hidden" name="customer" value={customer} />
+      <input type="hidden" name="resource" value={resourceId} />
+      <button type="submit" className="btn-primary p-small-btn" disabled={pending}>
+        {pending ? "…" : "تم الاستلام"}
+      </button>
+      {state.error ? <span className="ru-file-meta ru-error">{state.error}</span> : null}
+    </form>
+  );
+}
+
 export function ResourceRow({
   resourceId,
   title,
+  description,
+  files,
   side,
   canUpload,
   waiting,
 }: {
   resourceId: string;
   title: React.ReactNode;
+  /** What is asked for, from Notion. */
+  description: string;
+  /** What is on the row already (what the client sent). */
+  files: { name: string; url: string }[];
   /** The due date and status, rendered by the server. */
   side: React.ReactNode;
   canUpload: boolean;
@@ -71,6 +130,9 @@ export function ResourceRow({
   const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState("");
   const [state, action, sending] = useActionState<FormState, FormData>(sendResourceFiles, {});
+  // After a send the row shows «وصل…»; «إضافة ملفات» opens a fresh form again.
+  const [reopenedAfter, setReopenedAfter] = useState<FormState | null>(null);
+  const sent = Boolean(state.ok) && reopenedAfter !== state;
   const busy = uploading || sending;
 
   const patch = (key: string, change: Partial<Item>) =>
@@ -262,24 +324,41 @@ export function ResourceRow({
   );
 
   const button =
-    canUpload && !open && !state.ok ? (
+    canUpload && (!open || sent) ? (
       <button
         type="button"
-        className={`${waiting ? "btn-primary" : "btn-outline"} p-small-btn`}
-        onClick={() => setOpen(true)}
+        className={`${waiting && !sent ? "btn-primary" : "btn-outline"} p-small-btn`}
+        onClick={() => {
+          if (state.ok) {
+            setReopenedAfter(state);
+            setItems([]);
+          }
+          setProblem("");
+          setOpen(true);
+        }}
       >
-        {waiting ? "رفع الملفات" : "إضافة ملفات"}
+        {waiting && !files.length && !sent ? "رفع الملفات" : "إضافة ملفات"}
       </button>
     ) : null;
 
   return (
-    <article className={open && !state.ok ? "card p-row ru-row ru-row-open" : "card p-row ru-row"}>
-      <div className="p-row-main">{title}</div>
+    <article className={open && !sent ? "card p-row ru-row ru-row-open" : "card p-row ru-row"}>
+      <div className="p-row-main">
+        {title}
+        {description ? <p className="ru-desc">{description}</p> : null}
+        {files.length ? (
+          <ul className="ru-files ru-sent" aria-label="ما أرسلته">
+            {files.map((f, i) => (
+              <SentFile key={`${i}-${f.name}`} resourceId={resourceId} index={i} file={f} canRemove={canUpload} />
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <div className="p-row-side">
         {side}
         {button}
       </div>
-      {state.ok ? (
+      {sent ? (
         <div className="ru-wrap">
           <Notice message={state.message} />
         </div>

@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
+import { listSignups, setTeamMember } from "@/lib/supabase/admin";
 import { isSection } from "@/lib/portal/layer";
 import {
   getClient,
@@ -83,6 +84,30 @@ export async function unlinkEmail(_: AdminState, form: FormData): Promise<AdminS
     return { ok: true, message: `اتشال من ${client.company}.` };
   } catch (err) {
     return failure(err);
+  }
+}
+
+/**
+ * Marks a signed-up account as on KMPN's team, or takes the mark off. Only a
+ * confirmed address may get it: it opens every client's portal. Taking it off
+ * works at once (the team pages ask Supabase on every visit).
+ */
+export async function setTeam(_: AdminState, form: FormData): Promise<AdminState> {
+  await requireAdmin({ strict: true });
+  const id = field(form, "id");
+  const on = field(form, "team") === "1";
+  if (!id) return { error: "الحساب مش موجود." };
+  try {
+    const account = (await listSignups())?.find((s) => s.id === id);
+    if (!account) return { error: "الحساب مش موجود، أو مفتاح Supabase مش متضاف." };
+    if (on && !account.verified) return { error: "لازم يأكد إيميله الأول." };
+    await setTeamMember(id, on);
+    revalidateTag("admin-signups");
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: on ? "بقى من فريق كامبين." : "اتشال من الفريق." };
+  } catch (err) {
+    console.error("[admin] team:", err instanceof Error ? err.message : err);
+    return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
   }
 }
 

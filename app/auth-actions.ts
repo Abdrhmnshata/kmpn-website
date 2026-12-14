@@ -4,7 +4,14 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAuthClient, getUser, profileOf, GREETING_COOKIE } from "@/lib/supabase/auth";
-import { addEditRequest, createTicket, getPortalData, sendResource, threadsTag } from "@/lib/portal/notion";
+import {
+  addEditRequest,
+  createTicket,
+  getPortalData,
+  removeResourceFile,
+  sendResource,
+  threadsTag,
+} from "@/lib/portal/notion";
 import { RESOURCE_FILES_PER_SEND, canSendResource } from "@/lib/portal/format";
 import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
 
@@ -30,7 +37,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Only same-site portal paths are allowed as a post-login destination. */
 const safeNext = (v: FormDataEntryValue | null) => {
   const next = clean(v, 300);
-  return next.startsWith("/portal") || next.startsWith("/admin") ? next : "/portal";
+  return next.startsWith("/portal") || next.startsWith("/admin") || next.startsWith("/team") ? next : "/portal";
 };
 
 async function origin() {
@@ -324,6 +331,29 @@ export async function sendResourceFiles(_: FormState, form: FormData): Promise<F
   revalidateTag("portal-data");
   revalidatePath("/portal", "layout");
   return { ok: true, message: "وصل ما أرسلته لفريق كامبين، وسنراجعه ونحدّث حالة الطلب." };
+}
+
+/** The client takes one file off one of their resource rows; the row goes back to review. */
+export async function removeResourceFileAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/portal/resources");
+  const profile = profileOf(user);
+  if (!profile.verified) return { error: "أكّد بريدك الإلكتروني أولًا." };
+
+  const resourceId = clean(form.get("resource"), 64);
+  const name = clean(form.get("name"), 300);
+  const index = Number(clean(form.get("index"), 4));
+  if (!name || !Number.isInteger(index) || index < 0) return { error: "تعذّر تحديد الملف. حدّث الصفحة وحاول مرة أخرى." };
+
+  const data = await getPortalData(profile.email);
+  const row = data.resources.find((r) => r.id === resourceId);
+  if (!row || !canSendResource(row.status)) return { error: "هذا الطلب غير متاح لحسابك." };
+
+  const result = await removeResourceFile({ resourceId, index, name });
+  if (result === "failed") return { error: "تعذّر حذف الملف الآن. حاول مرة أخرى." };
+  revalidateTag("portal-data");
+  revalidatePath("/portal", "layout");
+  return { ok: true, message: result === "gone" ? "الملف محذوف بالفعل." : "حُذف الملف، وأُبلغ فريقنا بالتعديل." };
 }
 
 /** A comment on one of the client's deliverables (lib/portal/client-deliveries.ts): a support ticket the team answers. */
