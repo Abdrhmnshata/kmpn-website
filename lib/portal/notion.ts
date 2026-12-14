@@ -1243,7 +1243,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v11", key],
+    ["portal-data-v10", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
