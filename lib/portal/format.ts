@@ -36,6 +36,8 @@ const MEETING: Record<string, Label> = {
   active: ["جارٍ", "warn"],
   "closed & noted": ["تم", "ok"],
   "closed & draft": ["تم", "ok"],
+  // Took place; the team is still writing the notes (the meeting opens once "Closed & Noted").
+  "closed & notes in progress": ["المحضر قيد الكتابة", "warn"],
 };
 
 const RESOURCE: Record<string, Label> = {
