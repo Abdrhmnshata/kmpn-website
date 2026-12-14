@@ -733,6 +733,19 @@
   font-weight: 600;
 }
 
+/* A line under the label (the resources tile: why they matter). */
+.home-stat-text .home-stat-note {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.home-stat.is-alert .home-stat-note {
+  color: var(--accent2);
+}
+
 @media (max-width: 560px) {
   .home-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

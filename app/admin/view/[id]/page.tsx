@@ -29,6 +29,7 @@ export default async function ViewAsClient({
       type={type}
       range={range}
       report={report}
+      receive={id}
       meeting={meeting}
       banner={
         <div className="container">

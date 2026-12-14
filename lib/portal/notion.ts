@@ -95,6 +95,10 @@ export type Resource = {
   status: string;
   due: string | null;
   company: string;
+  /** What is asked for, from the row's "Description" text column (any name starting "Desc"). */
+  description: string;
+  /** What is on the row's Files column: what the client sent, or the team put there. */
+  files: { name: string; url: string }[];
 };
 
 /**
@@ -625,6 +629,10 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }
 
+/** The first column of this type whose name passes `test` (names vary: "Descripton", "Description "…). */
+const propLike = (row: NotionPage, type: string, test: (name: string) => boolean = () => true) =>
+  Object.entries(row.properties).find(([k, p]) => p.type === type && test(k.trim()))?.[1];
+
 /* ------------------------------------------------------- meeting notes ---- */
 
 /** Text with the only marks kept: no link targets, no colours. */
@@ -821,6 +829,8 @@ async function readResources(ids: string[], company: string): Promise<Resource[]
       status: choice(prop(row, "Status")),
       due: prop(row, "Due Date")?.date?.start ?? null,
       company,
+      description: text(propLike(row, "rich_text", (k) => /^desc/i.test(k))),
+      files: filesOf(propLike(row, "files")),
     }))
     .filter((r) => r.name && !hidden("resources", r.status));
 }
@@ -1214,7 +1224,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v10", key],
+    ["portal-data-v11", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
@@ -1450,6 +1460,243 @@ export async function addEditRequest(input: {
     console.error("[portal] edit request:", err instanceof Error ? err.message : err);
     return false;
   }
+}
+
+/* ---------------------------------------------------- resource uploads ---- */
+
+// A client sends what a resource row asks for from «الموارد المطلوبة»
+// (/portal/resources). Files go into Notion's own storage (File Upload API)
+// and onto the row's Files property, a link goes there as an external file,
+// the row moves to "In reviewing", and a comment on the row says who sent
+// what, so the team sees it where it already works. Needs the "Update
+// content" capability (KC rows are already edited) and "Insert comments".
+
+/** First line of the comment the portal posts on a resource row. */
+const SENT_HEADER = "ملفات من بوابة العملاء";
+
+/** The status a row moves to once the client sends something, or changes what they sent. */
+const REVIEW_STATUS = "In reviewing";
+/** The status the team's «تم الاستلام» sets. */
+const RECEIVED_STATUS = "Client delivered";
+/** The status a row goes back to when the client takes off every file. */
+const AWAITING_STATUS = "Awaiting From Client";
+
+/** Notion keeps any Unicode name; only path and control characters go, and the length is capped. */
+function safeFilename(raw: string) {
+  const name = raw.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "file";
+  if (name.length <= 180) return name;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 10 ? name.slice(dot) : "";
+  return name.slice(0, 180 - ext.length) + ext;
+}
+
+/**
+ * Puts one file in Notion's storage and returns its upload id, which must be
+ * attached to a page within the hour (else Notion drops it). The type is left
+ * to Notion, from the file's extension: browsers name some types in ways
+ * Notion refuses (Windows sends .zip as application/x-zip-compressed).
+ */
+export async function uploadFileToNotion(file: File): Promise<{ id: string; name: string }> {
+  const name = safeFilename(file.name);
+  const created = await notion<{ id: string }>("file_uploads", { mode: "single_part", filename: name });
+  const form = new FormData();
+  form.append("file", file.slice(0, file.size, "application/octet-stream"), name);
+  const res = await fetch(`https://api.notion.com/v1/file_uploads/${created.id}/send`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token()}`, "Notion-Version": NOTION_VERSION },
+    body: form,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const message = `Notion ${res.status} on file_uploads/send: ${(await res.text()).slice(0, 200)}`;
+    throw Object.assign(new Error(message), { status: res.status });
+  }
+  return { id: created.id, name };
+}
+
+type FileValue =
+  | { name: string; type: "external"; external: { url: string } }
+  | { name: string; type: "file"; file: { url: string } }
+  | { name: string; type: "file_upload"; file_upload: { id: string } };
+
+/** "رابط · drive.google.com" for a link the client sent. */
+function linkName(url: string) {
+  try {
+    return `رابط · ${new URL(url).hostname.replace(/^www\./, "")}`;
+  } catch {
+    return "رابط";
+  }
+}
+
+/** The row's Status change to `target`, if its database has that option and the row is not there yet. */
+async function statusChange(page: NotionPage, target: string): Promise<Record<string, unknown> | null> {
+  const key = Object.keys(page.properties).find((k) => k.trim() === "Status");
+  if (!key) return null;
+  const current = page.properties[key];
+  if (choice(current).trim().toLowerCase() === target.toLowerCase()) return null;
+  const source = page.parent?.data_source_id;
+  if (!source || (current.type !== "status" && current.type !== "select")) return null;
+  const schema = await notion<{
+    properties: Record<string, { type: string; status?: { options: { name: string }[] }; select?: { options: { name: string }[] } }>;
+  }>(`data_sources/${source}`);
+  const def = schema.properties[key];
+  const options = (def?.status ?? def?.select)?.options ?? [];
+  const option = options.find((o) => o.name.trim().toLowerCase() === target.toLowerCase());
+  if (!option) return null;
+  return { [key]: current.type === "status" ? { status: { name: option.name } } : { select: { name: option.name } } };
+}
+
+/**
+ * Attaches what a client sent to one of their resource rows. The caller
+ * must check the row is one of this client's and still open (see
+ * canSendResource in ./format.ts).
+ *
+ * Notion replaces a Files property as a whole, so the files already on the
+ * row are sent back with the new ones. Should Notion refuse that, the new
+ * files go into the row's page body instead, and nothing already there is
+ * touched.
+ */
+export async function sendResource(input: {
+  resourceId: string;
+  uploads: { id: string; name: string }[];
+  link: string | null;
+  note: string;
+  name: string;
+  email: string;
+}): Promise<boolean> {
+  if (!isNotionConfigured()) return false;
+  try {
+    const page = await notion<NotionPage>(`pages/${input.resourceId}`);
+    const status = await safely("resource status", null, () => statusChange(page, REVIEW_STATUS));
+    const added: FileValue[] = [
+      ...input.uploads.map((u) => ({ name: u.name, type: "file_upload" as const, file_upload: { id: u.id } })),
+      ...(input.link ? [{ name: linkName(input.link), type: "external" as const, external: { url: input.link } }] : []),
+    ];
+
+    const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
+    let onProperty = false;
+    if (filesKey) {
+      const kept = keptFiles(page, filesKey);
+      try {
+        await notion(
+          `pages/${page.id}`,
+          { properties: { [filesKey]: { files: [...kept, ...added] }, ...(status ?? {}) } },
+          "PATCH",
+        );
+        onProperty = true;
+      } catch (err) {
+        if ((err as { status?: number }).status !== 400) throw err;
+        console.error("[portal] resource files property refused, using the page body:", (err as Error).message);
+      }
+    }
+    if (!onProperty) {
+      const when = new Date().toISOString().slice(0, 10);
+      await notion(
+        `blocks/${page.id}/children`,
+        {
+          children: [
+            {
+              type: "paragraph",
+              paragraph: {
+                rich_text: [
+                  { type: "text", text: { content: `${SENT_HEADER} · ${input.name} · ${when}` }, annotations: { bold: true } },
+                ],
+              },
+            },
+            ...input.uploads.map((u) => ({
+              type: "file",
+              file: { type: "file_upload", file_upload: { id: u.id }, name: u.name },
+            })),
+            ...(input.link ? [{ type: "bookmark", bookmark: { url: input.link } }] : []),
+          ],
+        },
+        "PATCH",
+      );
+      if (status) await notion(`pages/${page.id}`, { properties: status }, "PATCH");
+    }
+
+    // The comment tells the team. The files are already in, so a refused
+    // comment (the integration lacks "Insert comments") does not fail the
+    // send; the client's note then goes into the page body, so it is kept.
+    const lines = [
+      `${SENT_HEADER} · ${input.name} (${input.email})`,
+      input.note,
+      ...input.uploads.map((u) => `• ${u.name}`),
+      ...(input.link ? [`• ${input.link}`] : []),
+      onProperty ? "" : "(الملفات في محتوى الصفحة)",
+    ].filter(Boolean);
+    const text = lines.join("\n").slice(0, 2000);
+    let commented = true;
+    try {
+      await notion("comments", { parent: { page_id: page.id }, rich_text: [{ type: "text", text: { content: text } }] });
+    } catch (err) {
+      commented = false;
+      console.error("[portal] resource comment:", err instanceof Error ? err.message : err);
+    }
+    if (!commented && input.note) {
+      await safely("resource note", null, () =>
+        notion(
+          `blocks/${page.id}/children`,
+          { children: [{ type: "callout", callout: { icon: { type: "emoji", emoji: "📎" }, rich_text: [{ type: "text", text: { content: text } }] } }] },
+          "PATCH",
+        ),
+      );
+    }
+    return true;
+  } catch (err) {
+    console.error("[portal] resource send:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** A row's Files column as Notion takes it back: hosted files stay hosted, links stay links. */
+function keptFiles(page: NotionPage, filesKey: string): FileValue[] {
+  return (page.properties[filesKey].files ?? []).flatMap((f): FileValue[] => {
+    const name = f.name || "file";
+    if (f.type === "external" && f.external) return [{ name, type: "external", external: { url: f.external.url } }];
+    if (f.type === "file" && f.file) return [{ name, type: "file", file: { url: f.file.url } }];
+    return [];
+  });
+}
+
+/**
+ * Takes one file off a client's resource row: the one at `index` in the Files
+ * column, if it still has that name (else the first with that name). The row
+ * goes back to "In reviewing", or to "Awaiting From Client" when nothing is
+ * left. The caller must check the row is one of this client's and open.
+ * Notion keeps the file in the page's history.
+ */
+export async function removeResourceFile(input: { resourceId: string; index: number; name: string }): Promise<"ok" | "gone" | "failed"> {
+  if (!isNotionConfigured()) return "failed";
+  try {
+    const page = await notion<NotionPage>(`pages/${input.resourceId}`);
+    const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
+    if (!filesKey) return "gone";
+    const files = keptFiles(page, filesKey);
+    const at = files[input.index]?.name === input.name ? input.index : files.findIndex((f) => f.name === input.name);
+    if (at < 0) return "gone";
+    const left = files.filter((_, i) => i !== at);
+    const status = await safely("resource status", null, () =>
+      statusChange(page, left.length ? REVIEW_STATUS : AWAITING_STATUS),
+    );
+    await notion(`pages/${page.id}`, { properties: { [filesKey]: { files: left }, ...(status ?? {}) } }, "PATCH");
+    return "ok";
+  } catch (err) {
+    console.error("[portal] resource file remove:", err instanceof Error ? err.message : err);
+    return "failed";
+  }
+}
+
+/**
+ * The team's «تم الاستلام»: the row moves to "Client delivered". Throws when
+ * Notion refuses; false when the row's database has no such status.
+ */
+export async function markResourceReceived(resourceId: string): Promise<boolean> {
+  const page = await notion<NotionPage>(`pages/${resourceId}`);
+  const status = await statusChange(page, RECEIVED_STATUS);
+  if (!status) return choice(prop(page, "Status")).trim().toLowerCase() === RECEIVED_STATUS.toLowerCase();
+  await notion(`pages/${page.id}`, { properties: status }, "PATCH");
+  return true;
 }
 
 /* --------------------------------------------------------------- admin ---- */

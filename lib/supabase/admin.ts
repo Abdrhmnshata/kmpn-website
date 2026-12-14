@@ -25,7 +25,23 @@ export type Signup = {
   verified: boolean;
   created: string;
   lastSignIn: string | null;
+  /** On KMPN's team: may open every client's portal, read-only (see lib/admin/auth.ts). */
+  team: boolean;
 };
+
+/**
+ * The team mark lives in app_metadata, which only the service role can write:
+ * an account cannot give itself the mark the way it can edit its own name.
+ */
+export const TEAM_FLAG = "kmpn_team";
+
+/** Marks or unmarks one account as on KMPN's team. */
+export async function setTeamMember(id: string, on: boolean): Promise<void> {
+  const supabase = adminClient();
+  if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  const { error } = await supabase.auth.admin.updateUserById(id, { app_metadata: { [TEAM_FLAG]: on } });
+  if (error) throw error;
+}
 
 /** Every portal account, newest first; null when the key is not set. */
 export async function listSignups(): Promise<Signup[] | null> {
@@ -47,6 +63,7 @@ export async function listSignups(): Promise<Signup[] | null> {
         verified: Boolean(u.email_confirmed_at),
         created: u.created_at,
         lastSignIn: u.last_sign_in_at ?? null,
+        team: (u.app_metadata as Record<string, unknown> | undefined)?.[TEAM_FLAG] === true,
       });
     }
     if (data.users.length < 200) break;

@@ -4,6 +4,8 @@ import type { PortalData, Project, Ticket } from "@/lib/portal/notion";
 import {
   INVOICE_STATUS,
   TICKET_STATUS,
+  canReceiveResource,
+  canSendResource,
   contractKind,
   contractStatus,
   customerStatus,
@@ -13,6 +15,8 @@ import {
   formatRange,
   isAwaiting,
   isDoneProject,
+  isPendingResource,
+  isSentResource,
   meetingLabel,
   projectStatus,
   resourceStatus,
@@ -23,6 +27,7 @@ import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
 import { ProjectsTimeline } from "./ClientDeliveries";
+import { ReceiveResource, ResourceRow } from "./ResourceUpload";
 import { Icon } from "./ShellIcons";
 import { AdsSnapshot, AdsSnapshotSkeleton } from "@/components/report/AdsSnapshot";
 import { hasCreativeReport } from "@/lib/reports/creative";
@@ -122,7 +127,16 @@ export function DashboardView({
   const openTickets = data.tickets.filter((t) => t.status === "new" || t.status === "progress");
   const stats = [
     { key: "projects", show: show("projects"), icon: "projects", value: openProjects.length, label: "مشروع جارٍ", href: href("projects") },
-    { key: "resources", show: show("resources"), icon: "account", value: awaiting.length, label: "مطلوب منك", href: href("resources"), alert: awaiting.length > 0 },
+    {
+      key: "resources",
+      show: show("resources"),
+      icon: "account",
+      value: awaiting.length,
+      label: "موارد مطلوبة",
+      note: "يتوقف عليها تنفيذ المشاريع",
+      href: href("resources"),
+      alert: awaiting.length > 0,
+    },
     { key: "library", show: show("deliverables"), icon: "deliverables", value: inProgress.length, label: "محتوى قيد التنفيذ", href: href("deliverables") },
     { key: "support", show: show("support"), icon: "support", value: openTickets.length, label: "تذكرة مفتوحة", href: href("support") },
   ] as const;
@@ -168,6 +182,7 @@ export function DashboardView({
                 <span className="home-stat-text">
                   <strong className="num">{st.value}</strong>
                   <span>{st.label}</span>
+                  {"note" in st ? <small className="home-stat-note">{st.note}</small> : null}
                 </span>
               </Link>
             ))}
@@ -392,37 +407,86 @@ export function ProjectsView({ data }: { data: PortalData }) {
 
 /* ----------------------------------------------------------- resources ---- */
 
-export function ResourcesView({ data }: { data: PortalData }) {
-  const awaiting = data.resources.filter((r) => isAwaiting(r.status));
-  const rest = data.resources.filter((r) => !isAwaiting(r.status));
+/** «لم يسلّم بعد» first what was asked for, then what was sent in part; «سلّمته» first what is in review. */
+const RESOURCE_ORDER = ["awaiting from client", "partially delivered", "in reviewing", "client delivered", "fully delivered"];
+
+/**
+ * Two lists: «لم يسلّم بعد» (what is still wanted from the client) and
+ * «سلّمته» (what they sent: in review, or received). Each row shows what is
+ * asked for (Notion's Description column) and the files on it.
+ *
+ * `canUpload`: the signed-in client with a confirmed, linked address; they
+ * can send files, and change what they sent (a change goes back to review).
+ * `receive`: the client's KC id, in the team's view of their portal; rows
+ * the client sent get «تم الاستلام». The local preview gets neither.
+ */
+export function ResourcesView({
+  data,
+  canUpload = false,
+  receive,
+}: {
+  data: PortalData;
+  canUpload?: boolean;
+  receive?: string;
+}) {
+  const rank = (status: string) => RESOURCE_ORDER.indexOf(status.trim().toLowerCase());
+  const sorted = [...data.resources].sort((a, b) => rank(a.status) - rank(b.status));
+  const pending = sorted.filter((r) => isPendingResource(r.status));
+  const sent = sorted.filter((r) => isSentResource(r.status));
+  const rest = sorted.filter((r) => !isPendingResource(r.status) && !isSentResource(r.status));
+
+  const row = (r: PortalData["resources"][number]) => {
+    const [label, tone] = resourceStatus(r.status);
+    const waiting = isPendingResource(r.status);
+    return (
+      <ResourceRow
+        key={r.id}
+        resourceId={r.id}
+        canUpload={canUpload && canSendResource(r.status)}
+        waiting={waiting}
+        title={<h2>{r.name}</h2>}
+        description={r.description}
+        files={r.files}
+        side={
+          <>
+            {r.due && waiting ? <span className="p-meta">مطلوب قبل {formatDate(r.due)}</span> : null}
+            <Status label={label} tone={tone} />
+            {receive && canReceiveResource(r.status) ? <ReceiveResource customer={receive} resourceId={r.id} /> : null}
+          </>
+        }
+      />
+    );
+  };
+
   return (
     <>
       <PageHead
         title="الموارد المطلوبة"
-        lead="الملفات والبيانات التي نحتاجها منك لاستكمال العمل، وكل ما استلمناه."
+        lead={
+          canUpload
+            ? "الملفات والبيانات التي نحتاجها منك لاستكمال العمل. ارفعها هنا وتصل لفريقنا مباشرة، ويمكنك تعديل ما أرسلته في أي وقت."
+            : "الملفات والبيانات التي نحتاجها منك لاستكمال العمل، وكل ما استلمناه."
+        }
       />
-      {awaiting.length ? (
-        <div className="p-list">
-          {awaiting.map((r) => (
-            <article key={r.id} className="card p-row">
-              <div className="p-row-main">
-                <h2>{r.name}</h2>
-              </div>
-              <div className="p-row-side">
-                {r.due ? <span className="p-meta">مطلوب قبل {formatDate(r.due)}</span> : null}
-                <Status label={resourceStatus(r.status)[0]} tone={resourceStatus(r.status)[1]} />
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <Empty>لا يوجد شيء مطلوب منك الآن.</Empty>
-      )}
+
+      <h2 className="p-sub">
+        لم يسلّم بعد {pending.length ? <span className="num">({pending.length})</span> : null}
+      </h2>
+      {pending.length ? <div className="p-list">{pending.map(row)}</div> : <Empty>لا يوجد شيء مطلوب منك الآن.</Empty>}
+
+      {sent.length ? (
+        <>
+          <h2 className="p-sub">
+            سلّمته <span className="num">({sent.length})</span>
+          </h2>
+          <div className="p-list">{sent.map(row)}</div>
+        </>
+      ) : null}
 
       {rest.length ? (
         <details className="p-more">
           <summary>
-            باقي الملفات والطلبات <span className="num">({rest.length})</span>
+            باقي الطلبات <span className="num">({rest.length})</span>
           </summary>
           <ul className="p-mini">
             {rest.map((r) => (

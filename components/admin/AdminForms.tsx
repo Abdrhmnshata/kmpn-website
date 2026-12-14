@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import {
   linkEmail,
   saveSections,
+  setTeam,
   unlinkEmail,
   updateTicket,
   type AdminState,
@@ -22,13 +23,19 @@ function Result({ state }: { state: AdminState }) {
   return <Notice error={state.error} message={state.ok ? state.message : undefined} />;
 }
 
-/** A signed-up account: pick the client it belongs to. */
+/**
+ * A signed-up account: pick a client it belongs to. One account can belong to
+ * several clients (one person running more than one brand): `more` is set once
+ * it has one, and `clients` then leaves out the ones it already has.
+ */
 export function LinkSignup({
   email,
   clients,
+  more = false,
 }: {
   email: string;
   clients: { id: string; company: string }[];
+  more?: boolean;
 }) {
   const [state, action] = useActionState<AdminState, FormData>(linkEmail, {});
   return (
@@ -36,7 +43,7 @@ export function LinkSignup({
       <input type="hidden" name="email" value={email} />
       <select name="client" className="field a-select" defaultValue="" required aria-label="العميل">
         <option value="" disabled>
-          اختار العميل…
+          {more ? "عميل كمان…" : "اختار العميل…"}
         </option>
         {clients.map((c) => (
           <option key={c.id} value={c.id}>
@@ -45,7 +52,22 @@ export function LinkSignup({
         ))}
       </select>
       <Submit pending="…" variant="outline">
-        اربط
+        {more ? "ضيف" : "اربط"}
+      </Submit>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** A signed-up account: put it on KMPN's team (every client's portal, read-only) or take it off. */
+export function TeamToggle({ id, team }: { id: string; team: boolean }) {
+  const [state, action] = useActionState<AdminState, FormData>(setTeam, {});
+  return (
+    <form action={action} className="a-inline">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="team" value={team ? "0" : "1"} />
+      <Submit pending="…" variant="outline">
+        {team ? "شيله من الفريق" : "خليه من فريق كامبين"}
       </Submit>
       <Result state={state} />
     </form>

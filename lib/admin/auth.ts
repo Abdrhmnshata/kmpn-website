@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getProfile, getUser, profileOf, type Profile } from "@/lib/supabase/auth";
+import { TEAM_FLAG } from "@/lib/supabase/admin";
 
 /**
  * Who may open the director's dashboard (/admin): confirmed portal accounts
@@ -26,6 +27,33 @@ const pageProfile = cache(getProfile);
  * Supabase's auth server, so a write also notices a session signed out
  * elsewhere.
  */
+/** The signed-in account as the auth server has it now, once per request. */
+const freshUser = cache(getUser);
+
+/**
+ * Whether the signed-in account is on KMPN's team (the director counts).
+ * Asks the auth server, not the session token, so a mark the director takes
+ * off works on the next click rather than when the token runs out.
+ */
+export async function isTeamMember(): Promise<boolean> {
+  const user = await freshUser();
+  if (!user?.email_confirmed_at) return false;
+  const team = (user.app_metadata as Record<string, unknown> | undefined)?.[TEAM_FLAG] === true;
+  return team || isAdminEmail(user.email ?? "");
+}
+
+/**
+ * For the team's pages (/team) and the receipt action: KMPN's team and the
+ * director. A redirect to /login when signed out, a plain 404 for clients.
+ * The team sees every client's portal read-only; /admin stays the director's.
+ */
+export async function requireTeam(next = "/team"): Promise<Profile> {
+  const user = await freshUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (!(await isTeamMember())) notFound();
+  return profileOf(user);
+}
+
 export async function requireAdmin({ strict = false } = {}): Promise<Profile> {
   let profile: Profile | null;
   if (strict) {

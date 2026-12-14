@@ -19,7 +19,8 @@ import { pageOpen } from "@/lib/portal/nav";
 /**
  * One client's portal exactly as they see it, in the same shell, read-only
  * (no edit requests, no ticket form, no sign-out): the director's "view as
- * client" page and the team's local preview. Pages are links under `base`
+ * client" page, the team's /team pages and the local preview. Only the team's
+ * «تم الاستلام» on resources writes anything (`receive`). Pages are links under `base`
  * (?tab=…).
  */
 
@@ -37,9 +38,12 @@ export async function ClientView({
   report,
   meeting: meetingId,
   banner,
+  receive,
 }: {
   data: PortalData;
   base: string;
+  /** The client's KC id, for KMPN's team: «تم الاستلام» on resources the client sent. */
+  receive?: string;
   /** The note above the page (who this is, the way back). */
   banner?: React.ReactNode;
   tab?: string;
@@ -110,7 +114,7 @@ export async function ClientView({
             ) : tab === "invoices" ? (
               <InvoicesView data={data} />
             ) : tab === "resources" ? (
-              <ResourcesView data={data} />
+              <ResourcesView data={data} receive={receive} />
             ) : tab === "meetings" ? (
               meeting ? (
                 <MeetingDetail meeting={meeting} notes={notes} back={meetings} />

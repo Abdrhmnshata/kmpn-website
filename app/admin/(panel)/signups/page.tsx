@@ -2,7 +2,8 @@ import Link from "next/link";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead, Status } from "@/components/portal/Bits";
 import { Filters, SignupsSetup, SourceErrors } from "@/components/admin/AdminBits";
-import { LinkSignup } from "@/components/admin/AdminForms";
+import { LinkSignup, TeamToggle } from "@/components/admin/AdminForms";
+import { isAdminEmail } from "@/lib/admin/auth";
 import { formatDate } from "@/lib/portal/format";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +17,9 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
   const all = signups ?? [];
   const groups = {
     all,
-    waiting: all.filter((s) => s.verified && !clientsOf(s.email).length),
+    waiting: all.filter((s) => s.verified && !s.team && !clientsOf(s.email).length),
     linked: all.filter((s) => clientsOf(s.email).length),
+    team: all.filter((s) => s.team),
     unconfirmed: all.filter((s) => !s.verified),
   };
   const active = filter in groups ? (filter as keyof typeof groups) : "all";
@@ -28,7 +30,7 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHead
         title="المسجّلين"
-        lead="كل اللي عملوا حساب في البوابة. اللي أكد إيميله ومش مربوط، اختار العميل بتاعه واربطه، وهيشوف بياناته من أول refresh."
+        lead="كل اللي عملوا حساب في البوابة. اللي أكد إيميله، اختار العميل بتاعه واربطه، وهيشوف بياناته من أول refresh. لو الشخص بيتابع أكتر من عميل، اربطه بيهم كلهم وهيشوفهم مع بعض. ولو من فريق كامبين، دوس «خليه من فريق كامبين» وهيقدر يفتح بوابة أي عميل (للقراءة، ويأكد استلام الموارد)."
       />
       <SourceErrors errors={errors} />
       {signups === null && !errors.length ? <SignupsSetup /> : null}
@@ -41,6 +43,7 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
             { key: "all", label: "الكل", count: groups.all.length },
             { key: "waiting", label: "مستنيين ربط", count: groups.waiting.length },
             { key: "linked", label: "مربوطين", count: groups.linked.length },
+            { key: "team", label: "فريق كامبين", count: groups.team.length },
             { key: "unconfirmed", label: "مأكدوش الإيميل", count: groups.unconfirmed.length },
           ]}
         />
@@ -50,6 +53,9 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
         <div className="p-list">
           {list.map((s) => {
             const linked = clientsOf(s.email);
+            // One account can belong to several clients; offer the ones it doesn't have yet.
+            const has = new Set(linked.map((c) => c.id));
+            const rest = choices.filter((c) => !has.has(c.id));
             return (
               <article key={s.id} className="card p-row a-signup">
                 <div className="p-row-main">
@@ -70,12 +76,16 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
                 </div>
                 <div className="p-row-side">
                   {s.verified ? <Status label="أكد الإيميل" tone="ok" /> : <Status label="مأكدش الإيميل" tone="warn" />}
+                  {s.team ? <Status label="فريق كامبين" tone="info" /> : null}
                   {linked.map((c) => (
                     <Link key={c.id} href={`/admin/view/${c.id}`} prefetch={false} className="p-chip">
                       {c.company}
                     </Link>
                   ))}
-                  {!linked.length && s.verified ? <LinkSignup email={s.email} clients={choices} /> : null}
+                  {s.verified && rest.length ? (
+                    <LinkSignup email={s.email} clients={rest} more={linked.length > 0} />
+                  ) : null}
+                  {s.verified && !isAdminEmail(s.email) ? <TeamToggle id={s.id} team={s.team} /> : null}
                 </div>
               </article>
             );
