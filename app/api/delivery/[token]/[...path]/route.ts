@@ -40,7 +40,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const type = TYPES[ext];
   if (!type) return notFound();
 
-  const upstream = await readDeliveryFile(found.item.key, file).catch((err) => {
+  const upstream = await readDeliveryFile(found.item, file).catch((err) => {
     console.error(`[delivery:${found.item.key}]`, err);
     return null;
   });

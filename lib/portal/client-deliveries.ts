@@ -51,6 +51,12 @@ type Base = {
   badge?: string;
   /** When it was handed over (YYYY-MM-DD). */
   date?: string;
+  /**
+   * Another deliverable's key whose source also holds this one's files, so a
+   * new file can join an artifact that is already shared and set up. Its own
+   * key when not given.
+   */
+  source?: string;
 };
 
 export type ClientDelivery = Base &
@@ -108,6 +114,25 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
         ],
       },
       {
+        key: "arbah-packages",
+        tab: { key: "files", label: "الملفات الجاهزة" },
+        kind: "files",
+        title: "خدمات وباقات أرباح",
+        badge: "المسودة الأولى",
+        date: "2026-12-14",
+        lead: "عرض الباقات بأسعارها: اشتراكات الأنشطة الصغيرة والمتوسطة، والباقة المخصصة، والخدمات المنفصلة، والأنظمة المحاسبية.",
+        source: "arbah-profile", // its PDF sits in the profile's artifact
+        options: [
+          {
+            label: "ملف PDF",
+            title: "ملف PDF",
+            text: "15 شريحة، 9.4 ميجابايت. معاينته تحت، أو حمّله وأرسله لفريقك.",
+            file: { path: "packages.pdf", name: "Arbah-Packages-1st-Draft.pdf", type: "pdf" },
+            action: "تحميل PDF",
+          },
+        ],
+      },
+      {
         key: "arbah-landing",
         tab: { key: "landing", label: "صفحة الهبوط" },
         kind: "site",
@@ -156,14 +181,14 @@ export function deliveriesFor(customerIds: string[]): ClientDelivery[] {
  * whose source is not set; null when nothing of it is left to show.
  */
 function readyToShow(item: ClientDelivery): ClientDelivery | null {
-  if (item.kind === "site") return item.url || hasSource(item.key) ? item : null;
+  if (item.kind === "site") return item.url || hasSource(sourceOf(item)) ? item : null;
   if (item.kind !== "files") return item;
   const options = item.options.flatMap((o) => {
     if (o.linkEnv) {
       const href = process.env[o.linkEnv]?.trim();
       return href && /^https:\/\//.test(href) ? [{ ...o, href }] : [];
     }
-    return o.file && !hasSource(item.key) ? [] : [o];
+    return o.file && !hasSource(sourceOf(item)) ? [] : [o];
   });
   return options.length ? { ...item, options } : null;
 }
@@ -237,6 +262,9 @@ function artifactId(key: string) {
   return id && ARTIFACT_ID.test(id) ? id : null;
 }
 
+/** The key a deliverable's files are kept under: its own, or the one it shares. */
+const sourceOf = (item: ClientDelivery) => item.source ?? item.key;
+
 /** Can this deliverable's files be served? Under next dev they come from .data. */
 const hasSource = (key: string) => process.env.NODE_ENV !== "production" || artifactId(key) !== null;
 
@@ -249,7 +277,8 @@ const hasSource = (key: string) => process.env.NODE_ENV !== "production" || arti
 const FRAME_RUNTIME = /<!-- frame-runtime -->[\s\S]*?<!-- \/frame-runtime -->/;
 
 /** One file of a served deliverable: from its artifact, or (next dev) the local copy. */
-export async function readDeliveryFile(key: string, file: string): Promise<Response | null> {
+export async function readDeliveryFile(item: ClientDelivery, file: string): Promise<Response | null> {
+  const key = sourceOf(item);
   const id = artifactId(key);
   if (id) {
     const res = await fetch(`https://${id}.frame.claudeusercontent.com/_f/latest/${file}`, {
