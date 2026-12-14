@@ -4,6 +4,7 @@ import type { PortalData, Project, Ticket } from "@/lib/portal/notion";
 import {
   INVOICE_STATUS,
   TICKET_STATUS,
+  canSendResource,
   contractKind,
   contractStatus,
   customerStatus,
@@ -23,6 +24,7 @@ import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
 import { ProjectsTimeline } from "./ClientDeliveries";
+import { ResourceRow } from "./ResourceUpload";
 import { Icon } from "./ShellIcons";
 import { AdsSnapshot, AdsSnapshotSkeleton } from "@/components/report/AdsSnapshot";
 import { hasCreativeReport } from "@/lib/reports/creative";
@@ -122,7 +124,16 @@ export function DashboardView({
   const openTickets = data.tickets.filter((t) => t.status === "new" || t.status === "progress");
   const stats = [
     { key: "projects", show: show("projects"), icon: "projects", value: openProjects.length, label: "مشروع جارٍ", href: href("projects") },
-    { key: "resources", show: show("resources"), icon: "account", value: awaiting.length, label: "مطلوب منك", href: href("resources"), alert: awaiting.length > 0 },
+    {
+      key: "resources",
+      show: show("resources"),
+      icon: "account",
+      value: awaiting.length,
+      label: "موارد مطلوبة",
+      note: "يتوقف عليها تنفيذ المشاريع",
+      href: href("resources"),
+      alert: awaiting.length > 0,
+    },
     { key: "library", show: show("deliverables"), icon: "deliverables", value: inProgress.length, label: "محتوى قيد التنفيذ", href: href("deliverables") },
     { key: "support", show: show("support"), icon: "support", value: openTickets.length, label: "تذكرة مفتوحة", href: href("support") },
   ] as const;
@@ -168,6 +179,7 @@ export function DashboardView({
                 <span className="home-stat-text">
                   <strong className="num">{st.value}</strong>
                   <span>{st.label}</span>
+                  {"note" in st ? <small className="home-stat-note">{st.note}</small> : null}
                 </span>
               </Link>
             ))}
@@ -392,32 +404,55 @@ export function ProjectsView({ data }: { data: PortalData }) {
 
 /* ----------------------------------------------------------- resources ---- */
 
-export function ResourcesView({ data }: { data: PortalData }) {
-  const awaiting = data.resources.filter((r) => isAwaiting(r.status));
-  const rest = data.resources.filter((r) => !isAwaiting(r.status));
+/** Rows the client can still send files to, in this order: asked for, sent part of, being reviewed. */
+const SEND_ORDER = ["awaiting from client", "partially delivered", "in reviewing"];
+
+/**
+ * `canUpload`: only the signed-in client with a confirmed, linked address;
+ * the director's view and the local preview show the list without buttons.
+ */
+export function ResourcesView({ data, canUpload = false }: { data: PortalData; canUpload?: boolean }) {
+  const rank = (status: string) => SEND_ORDER.indexOf(status.trim().toLowerCase());
+  const open = data.resources
+    .filter((r) => canSendResource(r.status))
+    .sort((a, b) => rank(a.status) - rank(b.status));
+  const awaiting = open.filter((r) => isAwaiting(r.status));
+  const rest = data.resources.filter((r) => !canSendResource(r.status));
   return (
     <>
       <PageHead
         title="الموارد المطلوبة"
-        lead="الملفات والبيانات التي نحتاجها منك لاستكمال العمل، وكل ما استلمناه."
+        lead={
+          canUpload
+            ? "الملفات والبيانات التي نحتاجها منك لاستكمال العمل. ارفعها هنا وتصل لفريقنا مباشرة."
+            : "الملفات والبيانات التي نحتاجها منك لاستكمال العمل، وكل ما استلمناه."
+        }
       />
-      {awaiting.length ? (
+      {/* One list keyed by row: a row that moves from «لم يسلّم بعد» to «قيد المراجعة» keeps its message. */}
+      {awaiting.length ? null : <Empty>لا يوجد شيء مطلوب منك الآن.</Empty>}
+      {open.length ? (
         <div className="p-list">
-          {awaiting.map((r) => (
-            <article key={r.id} className="card p-row">
-              <div className="p-row-main">
-                <h2>{r.name}</h2>
-              </div>
-              <div className="p-row-side">
-                {r.due ? <span className="p-meta">مطلوب قبل {formatDate(r.due)}</span> : null}
-                <Status label={resourceStatus(r.status)[0]} tone={resourceStatus(r.status)[1]} />
-              </div>
-            </article>
-          ))}
+          {open.map((r) => {
+            const [label, tone] = resourceStatus(r.status);
+            const waiting = isAwaiting(r.status);
+            return (
+              <ResourceRow
+                key={r.id}
+                resourceId={r.id}
+                canUpload={canUpload}
+                waiting={waiting}
+                title={<h2>{r.name}</h2>}
+                side={
+                  <>
+                    {r.due && waiting ? <span className="p-meta">مطلوب قبل {formatDate(r.due)}</span> : null}
+                    <Status label={label} tone={tone} />
+                  </>
+                }
+              />
+            );
+          })}
         </div>
-      ) : (
-        <Empty>لا يوجد شيء مطلوب منك الآن.</Empty>
-      )}
+      ) : null}
 
       {rest.length ? (
         <details className="p-more">

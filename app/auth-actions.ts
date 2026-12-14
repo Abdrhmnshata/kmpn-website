@@ -4,7 +4,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAuthClient, getUser, profileOf, GREETING_COOKIE } from "@/lib/supabase/auth";
-import { addEditRequest, createTicket, getPortalData, threadsTag } from "@/lib/portal/notion";
+import { addEditRequest, createTicket, getPortalData, sendResource, threadsTag } from "@/lib/portal/notion";
+import { RESOURCE_FILES_PER_SEND, canSendResource } from "@/lib/portal/format";
 import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
@@ -255,6 +256,74 @@ export async function requestEdit(_: FormState, form: FormData): Promise<FormSta
   revalidateTag(threadsTag(deliverableId));
   revalidatePath("/portal/deliverables", "layout");
   return { ok: true, message: "وصل طلبك لفريق كامبين، وسيظهر ردهم هنا." };
+}
+
+/* ---------------------------------------------------------- resources ---- */
+
+const UUID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+
+/** The upload ids the browser got from /api/portal/resource-file, as JSON. */
+function uploadsFrom(raw: FormDataEntryValue | null): { id: string; name: string }[] | null {
+  if (typeof raw !== "string" || !raw) return [];
+  try {
+    const list: unknown = JSON.parse(raw);
+    if (!Array.isArray(list) || list.length > RESOURCE_FILES_PER_SEND) return null;
+    const out: { id: string; name: string }[] = [];
+    for (const item of list) {
+      const { id, name } = (item ?? {}) as { id?: unknown; name?: unknown };
+      if (typeof id !== "string" || !UUID_RE.test(id) || typeof name !== "string") return null;
+      out.push({ id, name: name.trim().slice(0, 200) || "file" });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/** What a client sends for one of their resource rows: files (already in Notion's storage), a link, a note. */
+export async function sendResourceFiles(_: FormState, form: FormData): Promise<FormState> {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/portal/resources");
+  const profile = profileOf(user);
+
+  const resourceId = clean(form.get("resource"), 64);
+  const note = clean(form.get("note"), 1500);
+  const link = clean(form.get("link"), 1000);
+  const uploads = uploadsFrom(form.get("uploads"));
+  const fail = (error: string): FormState => ({ error, values: { note, link } });
+  if (!profile.verified) return fail("أكّد بريدك الإلكتروني أولًا.");
+  if (!uploads) return fail("تعذّر قراءة الملفات. أعد اختيارها وحاول مرة أخرى.");
+  let url: URL | null = null;
+  if (link) {
+    try {
+      url = new URL(link);
+    } catch {
+      url = null;
+    }
+    if (!url || !["https:", "http:"].includes(url.protocol)) {
+      return fail("الرابط غير صحيح. انسخه كاملًا، يبدأ بـ https://");
+    }
+  }
+  if (!uploads.length && !url) return fail("أرفق ملفًا أو ضع رابطًا.");
+
+  // Only one of this client's own rows that still takes files.
+  const data = await getPortalData(profile.email);
+  const row = data.resources.find((r) => r.id === resourceId);
+  if (!row || !canSendResource(row.status)) return fail("هذا الطلب غير متاح لحسابك.");
+
+  const ok = await sendResource({
+    resourceId,
+    uploads,
+    link: url ? url.toString() : null,
+    note,
+    name: profile.name,
+    email: profile.email,
+  });
+  if (!ok) return fail("تعذّر الإرسال الآن. حاول مرة أخرى، أو راسلنا على a@kmpn.agency.");
+  // The row's new status shows at once.
+  revalidateTag("portal-data");
+  revalidatePath("/portal", "layout");
+  return { ok: true, message: "وصل ما أرسلته لفريق كامبين، وسنراجعه ونحدّث حالة الطلب." };
 }
 
 /** A comment on one of the client's deliverables (lib/portal/client-deliveries.ts): a support ticket the team answers. */

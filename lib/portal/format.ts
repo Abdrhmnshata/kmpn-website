@@ -39,7 +39,7 @@ const MEETING: Record<string, Label> = {
 };
 
 const RESOURCE: Record<string, Label> = {
-  "awaiting from client": ["مطلوب منك", "bad"],
+  "awaiting from client": ["لم يسلّم بعد", "bad"],
   "in reviewing": ["قيد المراجعة", "info"],
   "partially delivered": ["تم جزئيًا", "warn"],
   "client delivered": ["تم الاستلام", "ok"],
@@ -97,6 +97,22 @@ export const resourceStatus = (raw: string) => lookup(RESOURCE, raw);
 
 /** Resources still waiting on the client. */
 export const isAwaiting = (raw: string) => raw.trim().toLowerCase() === "awaiting from client";
+
+/**
+ * Resources the client can still send files to from the portal: what we
+ * asked for, and what they sent part of or we are still reviewing.
+ */
+export const canSendResource = (raw: string) =>
+  ["awaiting from client", "partially delivered", "in reviewing"].includes(raw.trim().toLowerCase());
+
+/**
+ * Largest file the portal takes, per file. Vercel accepts at most 4.5 MB in
+ * one request, so each file goes up on its own; bigger ones come as a link.
+ */
+export const RESOURCE_FILE_MAX = 4 * 1024 * 1024;
+
+/** Files in one send. */
+export const RESOURCE_FILES_PER_SEND = 10;
 export const isDoneProject = (raw: string) =>
   ["delivered", "approved", "done"].includes(raw.trim().toLowerCase());
 

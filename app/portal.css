@@ -844,6 +844,150 @@
   font-size: 15px;
 }
 
+/* Sending a requested resource (components/portal/ResourceUpload.tsx) */
+
+/* The list sits in columns; a row with its form open takes the full width. */
+.ru-row-open {
+  grid-column: 1 / -1;
+}
+
+.ru-wrap {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.ru-form {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ru-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border: 1.5px dashed var(--line2);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--fg2);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.ru-drop:hover,
+.ru-drop-on,
+.ru-drop:focus-within {
+  border-color: var(--accent);
+  background: var(--tint-soft);
+}
+
+.ru-drop svg {
+  color: var(--accent);
+}
+
+.ru-drop strong {
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.ru-drop small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* Visually hidden; the whole drop zone is its label. */
+.ru-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ru-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.ru-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.ru-file-err {
+  background: var(--tint);
+}
+
+.ru-file-main {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* dir="auto" keeps a Latin name readable; it still lines up with the Arabic rows. */
+.ru-file-name {
+  text-align: right;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ru-file-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ru-file-err .ru-file-meta {
+  color: var(--accent2);
+}
+
+.ru-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.ru-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.ru-remove {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ru-remove:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+
 /* Portal page loading (app/portal/loading.tsx) */
 .p-loading {
   display: flex;
