@@ -445,6 +445,13 @@
   align-content: start;
 }
 
+/* The site-wide .p-list (globals.css, for plain lists like /partners) draws a
+   line above the list with nothing under it. Card lists get the same room
+   below the line as above it, so the cards do not sit on it. */
+.p-list:has(> .card) {
+  padding-top: 18px;
+}
+
 .p-row {
   padding: 18px 20px;
   display: flex;
