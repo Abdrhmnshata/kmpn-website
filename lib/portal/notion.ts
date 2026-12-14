@@ -3,14 +3,14 @@ import { unstable_cache } from "next/cache";
 import {
   CATEGORIES,
   DEFAULT_OPEN,
-  MEETING_OTHER,
   MEETING_SECRET,
-  MEETING_SECTIONS,
   MEETING_SKIP,
+  MEETING_TRANSCRIPT_LINE,
   NEVER,
   SECTIONS,
   SECTION_OPTION,
   categoryOf,
+  meetingOpens,
   openFor,
   type Category,
   type Section,
@@ -422,11 +422,8 @@ function idFromUrl(url?: string | null) {
     : null;
 }
 
-function hidden(cat: Category, status: string) {
-  const name = status.trim().toLowerCase();
-  const { hide, only } = CATEGORIES[cat];
-  return hide.includes(name) || (only !== undefined && !only.includes(name));
-}
+const hidden = (cat: Category, status: string) =>
+  CATEGORIES[cat].hide.includes(status.trim().toLowerCase());
 
 /* ------------------------------------------------------------ customer ---- */
 
@@ -633,18 +630,17 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
 /** Text with the only marks kept: no link targets, no colours. */
 export type NoteText = { text: string; bold?: boolean; italic?: boolean }[];
 
-/** One line of a meeting's agenda or agreements, with what is nested under it. */
+/** One block of a meeting's page, as text, with what is nested under it. */
 export type NoteBlock = {
-  kind: "p" | "h" | "quote" | "li" | "ol" | "todo" | "table";
+  kind: "p" | "h" | "quote" | "li" | "ol" | "todo" | "table" | "hr";
   text: NoteText;
+  /** A heading's level, 1 to 4. */
+  level?: number;
   checked?: boolean;
   /** A table's rows of cells. */
   rows?: NoteText[][];
   children: NoteBlock[];
 };
-
-/** A section not found on the page is empty. */
-export type MeetingNotes = { agenda: NoteBlock[]; agreements: NoteBlock[] };
 
 type RichText = { plain_text: string; annotations?: { bold?: boolean; italic?: boolean } };
 type BodyBlock = { id: string; type: string; has_children: boolean };
@@ -668,55 +664,65 @@ const marks = (rich: RichText[] = []): NoteText =>
 
 const headingLevel = (b: BodyBlock) => Number(b.type.match(/^heading_(\d)$/)?.[1] ?? 0);
 
-/** Blocks looked inside for a label (a toggle only when it isn't one). */
-const HOLDERS = new Set(["callout", "column_list", "column", "toggle", "synced_block"]);
-const LIST_ITEMS = new Set(["bulleted_list_item", "numbered_list_item", "to_do", "paragraph"]);
+/** The blocks whose text reaches the client; any other type stays in Notion. */
+const KIND: Record<string, NoteBlock["kind"]> = {
+  paragraph: "p",
+  bulleted_list_item: "li",
+  numbered_list_item: "ol",
+  to_do: "todo",
+  quote: "quote",
+  callout: "quote",
+  toggle: "p",
+  heading_1: "h",
+  heading_2: "h",
+  heading_3: "h",
+  heading_4: "h",
+  divider: "hr",
+};
+
+/** Layout: the text inside is kept, the box is not. */
+const LAYOUT = new Set(["column_list", "column", "synced_block"]);
 
 /**
- * A section label: a heading, a toggle, or a short paragraph that is all
- * bold. Its level: a heading's number, 9 for a bold line or a toggle.
+ * Leaves out the transcript: a toggle or toggle heading named so, a heading
+ * named so with what follows it up to the next heading of its level, and
+ * timestamped lines ("[00:01] …").
  */
-function labelOf(b: BodyBlock): { level: number; text: string } | null {
-  const text = plainOf(b);
-  if (!text) return null;
-  const level = headingLevel(b);
-  if (level) return text.length <= 80 ? { level, text } : null;
-  if (text.length > 60) return null;
-  if (b.type === "toggle") return { level: 9, text };
-  const rich = bodyOf(b).rich_text ?? [];
-  if (b.type === "paragraph" && rich.every((t) => t.annotations?.bold || !t.plain_text.trim())) {
-    return { level: 9, text };
+function withoutTranscript(blocks: BodyBlock[]) {
+  const kept: BodyBlock[] = [];
+  let under = 0; // inside a transcript heading of this level
+  for (const b of blocks) {
+    const level = headingLevel(b);
+    if (under && !(level && level <= under)) continue;
+    under = 0;
+    const text = plainOf(b);
+    if ((level || b.type === "toggle") && MEETING_SKIP.test(text)) {
+      if (level && !bodyOf(b).is_toggleable) under = level;
+      continue;
+    }
+    if (MEETING_TRANSCRIPT_LINE.test(text)) continue;
+    kept.push(b);
   }
-  return null;
+  return kept;
 }
 
-const sectionOf = (text: string) =>
-  MEETING_SECTIONS.agenda.test(text) ? "agenda" : MEETING_SECTIONS.agreements.test(text) ? "agreements" : null;
-
-/** Where a section that started at a label of `level` stops. */
-function endsSection(b: BodyBlock, level: number) {
-  if (b.type === "divider") return true;
-  const heading = headingLevel(b);
-  if (heading && heading <= level) return true;
-  const label = labelOf(b);
-  if (!label) return false;
-  // A bold line's section stops at the next bold line; a heading's section
-  // only at another section's label.
-  return level === 9 || sectionOf(label.text) !== null || MEETING_OTHER.test(label.text);
+/** No divider at the start or end, nor two in a row. */
+function tidyRules(blocks: NoteBlock[]) {
+  const out = blocks.filter((b, i) => b.kind !== "hr" || (i > 0 && blocks[i - 1].kind !== "hr"));
+  while (out[0]?.kind === "hr") out.shift();
+  while (out[out.length - 1]?.kind === "hr") out.pop();
+  return out;
 }
 
 /**
- * The agenda and agreements of one meeting page, as text (see
- * MEETING_SECTIONS in ./layer.ts). Nothing else on the page is kept.
+ * An open meeting's page as the team wrote it, text only (see MEETING_OPEN
+ * in ./layer.ts): files, images, embeds, sub-pages, the transcript and any
+ * line that mentions a password stay in Notion.
  */
-async function readMeetingNotes(pageId: string): Promise<MeetingNotes> {
-  const limit = limiter(3);
-  const opened = new Map<string, Promise<BodyBlock[]>>();
-  const childrenOf = (id: string) => {
-    if (!opened.has(id)) opened.set(id, readChildren(id));
-    return opened.get(id)!;
-  };
-  const readChildren = async (id: string) => {
+async function readMeetingNotes(pageId: string): Promise<NoteBlock[]> {
+  // Two calls at a time: a long page opens one call per nested list.
+  const limit = limiter(2);
+  const childrenOf = async (id: string) => {
     const all: BodyBlock[] = [];
     let cursor: string | undefined;
     do {
@@ -731,108 +737,73 @@ async function readMeetingNotes(pageId: string): Promise<MeetingNotes> {
     return all;
   };
 
-  const found: Partial<Record<keyof MeetingNotes, BodyBlock[]>> = {};
-  // `deep`: look inside list items too (the minutes are sometimes pasted
-  // under a bullet). Costs a call per item, so only for a page where the
-  // first look found neither section.
-  const scan = async (blocks: BodyBlock[], depth: number, deep: boolean) => {
-    for (let i = 0; i < blocks.length && !(found.agenda && found.agreements); i++) {
-      const b = blocks[i];
-      const label = labelOf(b);
-      const section = label ? sectionOf(label.text) : null;
-      if (label && section && !found[section]) {
-        if (b.has_children && (b.type === "toggle" || bodyOf(b).is_toggleable)) {
-          // A toggle holds its section inside.
-          found[section] = await childrenOf(b.id);
-        } else {
-          let j = i + 1;
-          while (j < blocks.length && !endsSection(blocks[j], label.level)) j++;
-          found[section] = blocks.slice(i + 1, j);
-          i = j - 1;
-        }
-        continue;
-      }
-      const holder =
-        HOLDERS.has(b.type) ||
-        (headingLevel(b) > 0 && bodyOf(b).is_toggleable) ||
-        (deep && LIST_ITEMS.has(b.type));
-      if (b.has_children && holder && depth < 3 && !MEETING_SKIP.test(plainOf(b))) {
-        await scan(await childrenOf(b.id), depth + 1, deep);
-      }
-    }
-  };
-  const top = await childrenOf(pageId);
-  await scan(top, 0, false);
-  if (!found.agenda && !found.agreements) await scan(top, 0, true);
-
-  const KIND: Record<string, NoteBlock["kind"]> = {
-    paragraph: "p",
-    bulleted_list_item: "li",
-    numbered_list_item: "ol",
-    to_do: "todo",
-    quote: "quote",
-    callout: "quote",
-    toggle: "p",
-    heading_1: "h",
-    heading_2: "h",
-    heading_3: "h",
-    heading_4: "h",
-  };
   const toNotes = async (blocks: BodyBlock[], depth: number): Promise<NoteBlock[]> => {
     const out = await Promise.all(
-      blocks.map(async (b): Promise<NoteBlock[]> => {
+      withoutTranscript(blocks).map(async (b): Promise<NoteBlock[]> => {
         if (MEETING_SECRET.test(plainOf(b))) return [];
-        const layout = b.type === "column_list" || b.type === "column" || b.type === "synced_block";
         const kind = KIND[b.type];
-        // Files, images, embeds, bookmarks, sub-pages, … are never opened.
+        const layout = LAYOUT.has(b.type);
+        // Files, images, videos, embeds, bookmarks, sub-pages, … are never opened.
         if (!kind && !layout && b.type !== "table") return [];
-        const inside = b.has_children && depth < 4 ? await childrenOf(b.id) : [];
+        if (kind === "hr") return [{ kind, text: [], children: [] }];
+        const inside = b.has_children && depth < 5 ? await childrenOf(b.id) : [];
         if (b.type === "table") {
           const rows = inside
             .map((row) => (bodyOf(row).cells ?? []).map((cell) => marks(cell)))
             .filter((cells) => !MEETING_SECRET.test(cells.flat().map((t) => t.text).join(" ")));
           return rows.length ? [{ kind: "table", text: [], rows, children: [] }] : [];
         }
-        // Layout around text: keep the text, drop the box.
-        if (layout || !kind) return toNotes(inside, depth + 1);
+        if (layout) return toNotes(inside, depth + 1);
         const text = marks(bodyOf(b).rich_text);
-        const children = await toNotes(inside, depth + 1);
+        const children = tidyRules(await toNotes(inside, depth + 1));
         if (!text.some((t) => t.text.trim()) && !children.length) return [];
-        return [{ kind, text, ...(kind === "todo" ? { checked: Boolean(bodyOf(b).checked) } : {}), children }];
+        return [
+          {
+            kind,
+            text,
+            ...(kind === "h" ? { level: headingLevel(b) } : {}),
+            ...(kind === "todo" ? { checked: Boolean(bodyOf(b).checked) } : {}),
+            children,
+          },
+        ];
       }),
     );
     return out.flat();
   };
-  const [agenda, agreements] = await Promise.all([
-    toNotes(found.agenda ?? [], 0),
-    toNotes(found.agreements ?? [], 0),
-  ]);
-  return { agenda, agreements };
-}
-
-/** A meeting's page body changes rarely: read again at most every five minutes. */
-const NOTES_SECONDS = 5 * 60;
-
-/** One of the client's own meetings by its id (with or without dashes). */
-export function meetingOf(data: PortalData, id: string): Meeting | null {
-  const want = id.replace(/-/g, "").toLowerCase();
-  return data.meetings.find((m) => m.id.replace(/-/g, "").toLowerCase() === want) ?? null;
+  return tidyRules(await toNotes(await childrenOf(pageId), 0));
 }
 
 /**
- * A meeting's agenda and agreements, or null when Notion could not be read.
- * Pass only a meeting from the client's own PortalData (meetingOf): this
- * reads any page the token can open.
+ * Notes are signed off before a meeting opens, so they change rarely: kept
+ * fifteen minutes (a long page costs dozens of Notion calls).
  */
-export async function getMeetingNotes(meeting: Meeting): Promise<MeetingNotes | null> {
+const NOTES_SECONDS = 15 * 60;
+
+/**
+ * One of the client's own meetings that opens (its notes are signed off,
+ * see meetingOpens in ./layer.ts), by its id with or without dashes.
+ */
+export function meetingOf(data: PortalData, id: string): Meeting | null {
+  const want = id.replace(/-/g, "").toLowerCase();
+  return (
+    data.meetings.find((m) => m.id.replace(/-/g, "").toLowerCase() === want && meetingOpens(m.status)) ?? null
+  );
+}
+
+/**
+ * A meeting's page as text, or null when Notion could not be read. Pass
+ * only a meeting from meetingOf: this reads any page the token can open.
+ */
+export async function getMeetingNotes(meeting: Meeting): Promise<NoteBlock[] | null> {
   if (!isNotionConfigured()) return null;
+  if (!meetingOpens(meeting.status)) return [];
   try {
     const { value } = await keepComplete(
-      ["portal-meeting-notes-v1", meeting.id.replace(/-/g, "")],
+      ["portal-meeting-notes-v3", meeting.id.replace(/-/g, "")],
       NOTES_SECONDS,
       async () => ({ value: await readMeetingNotes(meeting.id), complete: true }),
       ["portal", "portal-meetings"],
-      DATA_MAX_AGE_MS * 6,
+      DATA_MAX_AGE_MS * 12,
     );
     return value;
   } catch (err) {

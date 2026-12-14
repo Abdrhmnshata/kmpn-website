@@ -77,12 +77,11 @@ export const CONTRACT_FIELDS = ["Task name", "Portal Type", "Status", "Due date"
 
 /**
  * Which databases count as what, by title, and which of their fields may be
- * shown. Rows with a `hide` status never leave Notion, and where `only` is
- * set, neither does a row with any other status (or none).
+ * shown. Rows with a `hide` status never leave Notion.
  */
 export const CATEGORIES: Record<
   Category,
-  { match: RegExp; fields: string[]; hide: string[]; only?: string[] }
+  { match: RegExp; fields: string[]; hide: string[] }
 > = {
   // Checked first: a "… Deliverables" database is never a project list.
   deliverables: {
@@ -101,15 +100,10 @@ export const CATEGORIES: Record<
   },
   meetings: {
     match: /meet/i,
-    // Not Attendees, Files, links, or the team's notes in the page body. A
-    // meeting's own page shows two sections of the body and nothing else:
-    // the agenda and the agreements (see MEETING_SECTIONS below).
+    // Not Attendees, Files or links. The page body only once the notes are
+    // written up (MEETING_OPEN below).
     fields: ["title", "Status", "Meeting Date", "Created"],
     hide: [],
-    // The director's rule (2026-12-14): a meeting reaches the client once
-    // its notes are written up. "Closed & Notes In Progress", "Planning" and
-    // databases without a Status field stay in Notion.
-    only: ["closed & noted"],
   },
   resources: {
     match: /resource/i,
@@ -120,34 +114,28 @@ export const CATEGORIES: Record<
 };
 
 /**
- * A meeting's page in the portal (/portal/meetings/<id>) shows only these
- * two sections of the Notion page body; the rest of the body (the team's
- * notes, summaries, action items, the transcript) stays in Notion.
+ * A meeting's own page in the portal (/portal/meetings/<id>). The
+ * director's rule (2026-12-14): every meeting is listed, and one opens once
+ * its status is "Closed & Noted", the team's sign-off that the notes are
+ * written up; the client then reads the Notion page as the team wrote it.
+ * "Closed & Notes In Progress", "Planning" and a meeting without a status
+ * are listed but don't open, and their page is never read.
  *
- * A section starts at its label: a heading, a short line that is all bold,
- * or a toggle, on the page or inside a callout, column or toggle (and, on a
- * page where neither is found that way, under a list item). The team
- * writes them as «Agenda» / «Agreements» (often in a callout, or as
- * «Agreements & Requirements from …»), and the meeting minutes as «القرارات».
- * A section runs to the next heading of its level or above, a divider,
- * another section's label, or the end of its callout; a toggle label holds
- * its section inside. Only the first of each is shown.
- *
- * Shown as text only: lists, to-dos, short headings and tables. Never
- * files, images, embeds or where a link points, and never a line that
- * mentions a password, nor anything under it.
+ * Of an open meeting's page, only its text reaches the client: paragraphs,
+ * headings, lists, to-dos, quotes, callouts, toggles, tables, dividers.
+ * Never files, images, videos, embeds, bookmarks, sub-pages or databases,
+ * nor where a link points, nor the transcript (MEETING_SKIP), nor a line
+ * that mentions a password (MEETING_SECRET).
  */
-export const MEETING_SECTIONS = {
-  agenda: /agenda|أجند|اجند|جدول الأعمال/i,
-  agreements: /agreement|اتفا|القرارات|\bdecisions?\b/i,
-};
+export const MEETING_OPEN = ["closed & noted"];
 
-/** Other sections' labels: each ends an agenda or agreements running into it. */
-export const MEETING_OTHER =
-  /output|مخرجات|\bnotes?\b|ملاحظ|action items|المسؤوليات|next steps|الخطوات|required from|المطلوب|معلّق|معلق|summary|ملخ/i;
+export const meetingOpens = (status: string) => MEETING_OPEN.includes(status.trim().toLowerCase());
 
-/** Never opened when looking for the two sections: the recording's transcript. */
+/** Never read: the recording's transcript (a toggle or a heading over it, and what is under it). */
 export const MEETING_SKIP = /transcript|تفريغ|ترانسكر/i;
+
+/** A line of transcript pasted in the page ("[00:01] Name: …") is left out too. */
+export const MEETING_TRANSCRIPT_LINE = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]/;
 
 /** A line that mentions a password never leaves Notion, nor anything under it. */
 export const MEETING_SECRET = /credential|password|passcode|\bpass\b|باسورد|كلمة (ال)?سر|كلمة المرور/i;

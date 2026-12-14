@@ -49,7 +49,7 @@ export async function ClientView({
   type?: string;
   range?: string;
   report?: string;
-  /** «الاجتماعات»: the meeting opened (only one of this client's, else the list). */
+  /** «الاجتماعات»: the meeting opened (only one of this client's, signed off; else the list). */
   meeting?: string;
 }) {
   // The ad reports moved into «التسليمات»: old ?tab=reports links land there.

@@ -3525,7 +3525,7 @@ li.a-tr:hover {
   font-size: 15px;
 }
 
-/* ---------- «الاجتماعات»: each meeting opens its page (MeetingDetail) */
+/* ---------- «الاجتماعات»: a signed-off meeting opens its page (MeetingDetail) */
 
 .page a.mt-row {
   color: inherit;
@@ -3560,29 +3560,29 @@ li.a-tr:hover {
   gap: 8px 14px;
 }
 
-.mt-sections {
-  display: grid;
-  gap: 16px;
+.mt-body {
   margin-top: 22px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  align-items: start;
-}
-
-.mt-section h2 {
-  font-size: 22px;
-  font-weight: 700;
+  max-width: 860px;
 }
 
 .mt-notes {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   font-size: 15.5px;
-  line-height: 1.8;
+  line-height: 1.85;
   color: var(--fg2);
 }
 
-/* Physical sides per direction (see directionOf): the build turns
-   start/end into rules keyed on the page language. */
+/* The page's direction (see directionOf): physical sides here, because
+   the build turns start/end into rules keyed on the page language. */
+.mt-notes[dir="ltr"] {
+  text-align: left;
+}
+
+.mt-notes[dir="rtl"] {
+  text-align: right;
+}
+
 .mt-notes ul,
 .mt-notes ol {
   margin: 0;
@@ -3620,21 +3620,48 @@ li.a-tr:hover {
 }
 
 .mt-notes p,
+.mt-notes h2,
 .mt-notes h3,
+.mt-notes h4,
+.mt-notes h5,
 .mt-notes blockquote {
   margin: 0;
 }
 
-.mt-notes h3 {
-  font-size: 16.5px;
-  font-weight: 700;
+.mt-notes h2,
+.mt-notes h3,
+.mt-notes h4,
+.mt-notes h5 {
   color: var(--fg);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.mt-notes h2 {
+  font-size: 22px;
+  margin-top: 10px;
+}
+
+.mt-notes h3 {
+  font-size: 19px;
+  margin-top: 8px;
+}
+
+.mt-notes h4,
+.mt-notes h5 {
+  font-size: 16.5px;
 }
 
 .mt-notes blockquote {
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--sunk);
+}
+
+.mt-hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
 }
 
 .mt-nested {

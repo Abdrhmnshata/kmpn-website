@@ -1,13 +1,13 @@
 import Link from "next/link";
-import type { Meeting, MeetingNotes, NoteBlock, NoteText } from "@/lib/portal/notion";
+import type { Meeting, NoteBlock, NoteText } from "@/lib/portal/notion";
 import { formatDate, meetingLabel } from "@/lib/portal/format";
 import { Empty, Status } from "./Bits";
 
 /**
- * One meeting's page: its title, date and status, then the two sections of
- * its Notion page the client may read, the agenda and the agreements (see
- * MEETING_SECTIONS in lib/portal/layer.ts). Shared by /portal/meetings/<id>
- * and the director's view / the local preview.
+ * One meeting's page: its title, date and status, then its Notion page as
+ * the team wrote it, text only (see MEETING_OPEN in lib/portal/layer.ts).
+ * Only a meeting whose notes are signed off ("Closed & Noted") gets here.
+ * Shared by /portal/meetings/<id> and the director's view / the preview.
  */
 export function MeetingDetail({
   meeting,
@@ -16,7 +16,7 @@ export function MeetingDetail({
 }: {
   meeting: Meeting;
   /** null when Notion could not be read just now. */
-  notes: MeetingNotes | null;
+  notes: NoteBlock[] | null;
   /** The meetings list. */
   back: string;
 }) {
@@ -35,52 +35,79 @@ export function MeetingDetail({
       </header>
 
       {notes === null ? (
-        <div className="p-banner">تعذّر تحميل تفاصيل الاجتماع الآن. حاول مرة أخرى بعد قليل.</div>
+        <div className="p-banner mt-body">تعذّر تحميل محضر الاجتماع الآن. حاول مرة أخرى بعد قليل.</div>
       ) : (
-        <div className="mt-sections">
-          <section className="card p-card mt-section">
-            <h2>الأجندة</h2>
-            {notes.agenda.length ? (
-              <Notes blocks={notes.agenda} />
-            ) : (
-              <Empty>لم تُكتب أجندة لهذا الاجتماع.</Empty>
-            )}
-          </section>
-          <section className="card p-card mt-section">
-            <h2>الاتفاقات</h2>
-            {notes.agreements.length ? (
-              <Notes blocks={notes.agreements} />
-            ) : (
-              <Empty>لم تُسجَّل اتفاقات لهذا الاجتماع بعد.</Empty>
-            )}
-          </section>
-        </div>
+        <article className="card p-card mt-body">
+          {notes.length ? <Notes blocks={notes} /> : <Empty>لم يُكتب شيء في صفحة هذا الاجتماع بعد.</Empty>}
+        </article>
       )}
     </>
   );
 }
 
-/** Every line of a section, in order. */
-const allText = (blocks: NoteBlock[]): string =>
-  blocks
-    .map((b) => [b.text, ...(b.rows ?? []).flat()].flat().map((t) => t.text).join("") + allText(b.children))
-    .join(" ");
+const LISTED = new Set<NoteBlock["kind"]>(["li", "ol", "todo"]);
 
-/**
- * A section's direction follows its first letter: the team writes some in
- * English, some in Arabic. Set here, not with dir="auto": the CSS build turns
- * start/end paddings into rules keyed on the page language (Arabic).
- */
-function directionOf(blocks: NoteBlock[]) {
-  const first = allText(blocks).match(/[A-Za-z؀-ۿ]/)?.[0] ?? "";
-  return /[A-Za-z]/.test(first) ? "ltr" : "rtl";
+/** Neighbouring list items of one kind gathered into one list; anything else alone. */
+function groupsOf(blocks: NoteBlock[]) {
+  const groups: NoteBlock[][] = [];
+  for (const b of blocks) {
+    const last = groups[groups.length - 1];
+    if (LISTED.has(b.kind) && last && last[0].kind === b.kind) last.push(b);
+    else groups.push([b]);
+  }
+  return groups;
 }
 
+const textOf = (blocks: NoteBlock[]): string =>
+  blocks
+    .map((b) => [b.text, ...(b.rows ?? []).flat()].flat().map((t) => t.text).join("") + " " + textOf(b.children))
+    .join(" ");
+
+type Dir = "ltr" | "rtl";
+
+/** The direction of most of a text's letters; null when it has none. */
+function directionOf(text: string): Dir | null {
+  const arabic = text.match(/[؀-ۿ]/g)?.length ?? 0;
+  const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
+  return arabic || latin ? (latin > arabic ? "ltr" : "rtl") : null;
+}
+
+/**
+ * A line written the other way round from the page ("1) Business & Product"
+ * in Arabic notes) reads in its own direction: when it starts in the other
+ * script and is mostly in it. "SLA: زمن …" or "متوفّر: GA4, GTM …" stay
+ * with the page.
+ */
+function lineDir(text: NoteText, page: Dir) {
+  const line = text.map((t) => t.text).join("");
+  const first = line.match(/[A-Za-z؀-ۿ]/)?.[0];
+  if (!first) return undefined;
+  const own: Dir = /[A-Za-z]/.test(first) ? "ltr" : "rtl";
+  return own !== page && directionOf(line) === own ? own : undefined;
+}
+
+/**
+ * The page reads in the direction of most of its letters: the team writes
+ * some meetings in English and the minutes in Arabic, with English words
+ * inside. Set here, not with dir="auto": the CSS build turns start/end
+ * paddings into rules keyed on the page language (Arabic).
+ */
 function Notes({ blocks }: { blocks: NoteBlock[] }) {
+  const dir = directionOf(textOf(blocks)) ?? "rtl";
   return (
-    <div className="mt-notes" dir={directionOf(blocks)}>
-      <Blocks blocks={blocks} />
+    <div className="mt-notes" dir={dir}>
+      <Blocks blocks={blocks} dir={dir} />
     </div>
+  );
+}
+
+function Blocks({ blocks, dir }: { blocks: NoteBlock[]; dir: Dir }) {
+  return (
+    <>
+      {groupsOf(blocks).map((group, i) => (
+        <Group key={i} group={group} dir={dir} />
+      ))}
+    </>
   );
 }
 
@@ -95,75 +122,64 @@ function Marked({ text }: { text: NoteText }) {
   );
 }
 
-/** Blocks in order, with neighbouring list items gathered into one list. */
-function Blocks({ blocks }: { blocks: NoteBlock[] }) {
-  const groups: NoteBlock[][] = [];
-  for (const b of blocks) {
-    const last = groups[groups.length - 1];
-    const listed = b.kind === "li" || b.kind === "ol" || b.kind === "todo";
-    if (listed && last && last[0].kind === b.kind) last.push(b);
-    else groups.push([b]);
+function Group({ group, dir }: { group: NoteBlock[]; dir: Dir }) {
+  const kind = group[0].kind;
+  if (LISTED.has(kind)) {
+    const List = kind === "ol" ? "ol" : "ul";
+    return (
+      <List className={kind === "todo" ? "mt-todos" : undefined}>
+        {group.map((b, j) => (
+          <li key={j} data-done={b.checked || undefined}>
+            {kind === "todo" ? (
+              <span className="mt-check" aria-label={b.checked ? "تم" : "لم يتم"}>
+                {b.checked ? "✓" : ""}
+              </span>
+            ) : null}
+            <span dir={lineDir(b.text, dir)}>
+              <Marked text={b.text} />
+            </span>
+            {b.children.length ? <Blocks blocks={b.children} dir={dir} /> : null}
+          </li>
+        ))}
+      </List>
+    );
   }
+  const b = group[0];
+  if (kind === "hr") return <hr className="mt-hr" />;
+  if (kind === "table") {
+    return (
+      <div className="mt-table">
+        <table>
+          <tbody>
+            {(b.rows ?? []).map((row, r) => (
+              <tr key={r}>
+                {row.map((cell, c) => (
+                  <td key={c}>
+                    <Marked text={cell} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  // The page title is the <h1>: Notion's heading 1 reads as <h2>, and so on.
+  const Tag =
+    kind === "h" ? (`h${Math.min((b.level ?? 3) + 1, 5)}` as "h2" | "h3" | "h4" | "h5") : kind === "quote" ? "blockquote" : "p";
   return (
-    <>
-      {groups.map((group, i) => {
-        const kind = group[0].kind;
-        if (kind === "li" || kind === "ol" || kind === "todo") {
-          const List = kind === "ol" ? "ol" : "ul";
-          return (
-            <List key={i} className={kind === "todo" ? "mt-todos" : undefined}>
-              {group.map((b, j) => (
-                <li key={j} data-done={b.checked || undefined}>
-                  {kind === "todo" ? (
-                    <span className="mt-check" aria-label={b.checked ? "تم" : "لم يتم"}>
-                      {b.checked ? "✓" : ""}
-                    </span>
-                  ) : null}
-                  <span>
-                    <Marked text={b.text} />
-                  </span>
-                  {b.children.length ? <Blocks blocks={b.children} /> : null}
-                </li>
-              ))}
-            </List>
-          );
-        }
-        const b = group[0];
-        if (kind === "table") {
-          return (
-            <div key={i} className="mt-table">
-              <table>
-                <tbody>
-                  {(b.rows ?? []).map((row, r) => (
-                    <tr key={r}>
-                      {row.map((cell, c) => (
-                        <td key={c}>
-                          <Marked text={cell} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        }
-        const Tag = kind === "h" ? "h3" : kind === "quote" ? "blockquote" : "p";
-        return (
-          <div key={i} className="mt-block">
-            {b.text.length ? (
-              <Tag>
-                <Marked text={b.text} />
-              </Tag>
-            ) : null}
-            {b.children.length ? (
-              <div className="mt-nested">
-                <Blocks blocks={b.children} />
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
-    </>
+    <div className="mt-block">
+      {b.text.length ? (
+        <Tag dir={lineDir(b.text, dir)}>
+          <Marked text={b.text} />
+        </Tag>
+      ) : null}
+      {b.children.length ? (
+        <div className="mt-nested">
+          <Blocks blocks={b.children} dir={dir} />
+        </div>
+      ) : null}
+    </div>
   );
 }
