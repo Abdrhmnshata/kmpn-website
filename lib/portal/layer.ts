@@ -100,7 +100,8 @@ export const CATEGORIES: Record<
   },
   meetings: {
     match: /meet/i,
-    // Not Attendees, Files, links, or the notes in the page body.
+    // Not Attendees, Files or links. The page body only once the notes are
+    // written up (MEETING_OPEN below).
     fields: ["title", "Status", "Meeting Date", "Created"],
     hide: [],
   },
@@ -111,6 +112,33 @@ export const CATEGORIES: Record<
     hide: ["cancelled", "backlog"],
   },
 };
+
+/**
+ * A meeting's own page in the portal (/portal/meetings/<id>). The
+ * director's rule (2026-12-14): every meeting is listed, and one opens once
+ * its status is "Closed & Noted", the team's sign-off that the notes are
+ * written up; the client then reads the Notion page as the team wrote it.
+ * "Closed & Notes In Progress", "Planning" and a meeting without a status
+ * are listed but don't open, and their page is never read.
+ *
+ * Of an open meeting's page, only its text reaches the client: paragraphs,
+ * headings, lists, to-dos, quotes, callouts, toggles, tables, dividers.
+ * Never files, images, videos, embeds, bookmarks, sub-pages or databases,
+ * nor where a link points, nor the transcript (MEETING_SKIP), nor a line
+ * that mentions a password (MEETING_SECRET).
+ */
+export const MEETING_OPEN = ["closed & noted"];
+
+export const meetingOpens = (status: string) => MEETING_OPEN.includes(status.trim().toLowerCase());
+
+/** Never read: the recording's transcript (a toggle or a heading over it, and what is under it). */
+export const MEETING_SKIP = /transcript|تفريغ|ترانسكر/i;
+
+/** A line of transcript pasted in the page ("[00:01] Name: …") is left out too. */
+export const MEETING_TRANSCRIPT_LINE = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]/;
+
+/** A line that mentions a password never leaves Notion, nor anything under it. */
+export const MEETING_SECRET = /credential|password|passcode|\bpass\b|باسورد|كلمة (ال)?سر|كلمة المرور/i;
 
 export function categoryOf(title: string): Category | null {
   if (NEVER.test(title)) return null;

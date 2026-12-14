@@ -16,9 +16,9 @@ export default async function TeamClientView({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string }>;
 }) {
-  const [{ id }, { tab, view, sheet, type, range, report }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
   await requireTeam(`/team/${id}`);
   const same = (a: string) => a.replace(/-/g, "") === id.replace(/-/g, "");
   if (!(await teamClients()).some((c) => same(c.id))) notFound();
@@ -37,6 +37,7 @@ export default async function TeamClientView({
       range={range}
       report={report}
       receive={id}
+      meeting={meeting}
       banner={
         <div className="container">
           <p className="p-preview">

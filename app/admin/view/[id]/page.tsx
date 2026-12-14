@@ -12,9 +12,9 @@ export default async function ViewAsClient({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string }>;
 }) {
-  const [{ id }, { tab, view, sheet, type, range, report }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
   const data = await getPortalDataForCustomer(id);
   if (!data.linked) notFound();
   const company = data.customers[0]?.company ?? "";
@@ -30,6 +30,7 @@ export default async function ViewAsClient({
       range={range}
       report={report}
       receive={id}
+      meeting={meeting}
       banner={
         <div className="container">
           <p className="p-preview">

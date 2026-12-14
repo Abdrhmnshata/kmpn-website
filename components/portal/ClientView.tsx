@@ -12,7 +12,8 @@ import {
 import { ComingSoon, ContractsView } from "@/components/portal/V1Views";
 import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
 import { PageHead } from "@/components/portal/Bits";
-import type { PortalData } from "@/lib/portal/notion";
+import { MeetingDetail } from "@/components/portal/MeetingDetail";
+import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
 import { pageOpen } from "@/lib/portal/nav";
 
 /**
@@ -35,6 +36,7 @@ export async function ClientView({
   type,
   range,
   report,
+  meeting: meetingId,
   banner,
   receive,
 }: {
@@ -51,6 +53,8 @@ export async function ClientView({
   type?: string;
   range?: string;
   report?: string;
+  /** «الاجتماعات»: the meeting opened (only one of this client's, signed off; else the list). */
+  meeting?: string;
 }) {
   // The ad reports moved into «التسليمات»: old ?tab=reports links land there.
   const rawTab = asked === "reports" ? "deliverables" : asked;
@@ -63,6 +67,9 @@ export async function ClientView({
   const closed = !pageOpen(tab, data.open);
   const deliveries = `${base}?tab=deliverables`;
   const delivery = deliveryView(view ?? (asked === "reports" ? "ads" : undefined));
+  const meetings = href("meetings");
+  const meeting = tab === "meetings" && !closed && meetingId ? meetingOf(data, meetingId) : null;
+  const notes = meeting ? await getMeetingNotes(meeting) : null;
 
   return (
     <div className="page ps-page">
@@ -109,7 +116,11 @@ export async function ClientView({
             ) : tab === "resources" ? (
               <ResourcesView data={data} receive={receive} />
             ) : tab === "meetings" ? (
-              <MeetingsView data={data} />
+              meeting ? (
+                <MeetingDetail meeting={meeting} notes={notes} back={meetings} />
+              ) : (
+                <MeetingsView data={data} href={(id) => `${meetings}&meeting=${id}`} />
+              )
             ) : (
               <>
                 <PageHead title="الدعم الفني" />

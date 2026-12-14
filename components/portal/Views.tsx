@@ -22,7 +22,7 @@ import {
   resourceStatus,
   serviceLabel,
 } from "@/lib/portal/format";
-import type { Section } from "@/lib/portal/layer";
+import { meetingOpens, type Section } from "@/lib/portal/layer";
 import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
@@ -504,21 +504,44 @@ export function ResourcesView({
 
 /* ------------------------------------------------------------ meetings ---- */
 
-export function MeetingsView({ data }: { data: PortalData }) {
+/**
+ * Every meeting is listed; one whose notes are signed off ("Closed & Noted",
+ * meetingOpens) opens its page (components/portal/MeetingDetail.tsx) at `href(id)`.
+ */
+export function MeetingsView({ data, href }: { data: PortalData; href: (id: string) => string }) {
   return (
     <>
-      <PageHead title="الاجتماعات" lead="اجتماعاتك مع فريق كامبين." />
+      <PageHead title="الاجتماعات" lead="اجتماعاتك مع فريق كامبين. افتح أي اجتماع مكتمل لتقرأ محضره." />
       {data.meetings.length ? (
         <div className="p-list">
-          {data.meetings.map((m) => (
-            <article key={m.id} className="card p-row">
-              <div className="p-row-main">
-                <h2>{m.name}</h2>
-                <span className="p-meta">{formatDate(m.date)}</span>
-              </div>
-              <Status label={meetingLabel(m.status, m.date)[0]} tone={meetingLabel(m.status, m.date)[1]} />
-            </article>
-          ))}
+          {data.meetings.map((m) => {
+            const [label, tone] = meetingLabel(m.status, m.date);
+            const body = (
+              <>
+                <div className="p-row-main">
+                  <h2>{m.name}</h2>
+                  <span className="p-meta">{formatDate(m.date)}</span>
+                </div>
+                <div className="p-row-side">
+                  <Status label={label} tone={tone} />
+                  {meetingOpens(m.status) ? (
+                    <span className="mt-open" aria-hidden="true">
+                      ←
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            );
+            return meetingOpens(m.status) ? (
+              <Link key={m.id} href={href(m.id.replace(/-/g, ""))} prefetch={false} className="card p-row mt-row">
+                {body}
+              </Link>
+            ) : (
+              <article key={m.id} className="card p-row">
+                {body}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <Empty>لا توجد اجتماعات بعد.</Empty>
