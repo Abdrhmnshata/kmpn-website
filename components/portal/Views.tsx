@@ -440,20 +440,26 @@ export function ResourcesView({ data }: { data: PortalData }) {
 
 /* ------------------------------------------------------------ meetings ---- */
 
-export function MeetingsView({ data }: { data: PortalData }) {
+/** Each meeting opens its page (components/portal/MeetingDetail.tsx) at `href(id)`. */
+export function MeetingsView({ data, href }: { data: PortalData; href: (id: string) => string }) {
   return (
     <>
-      <PageHead title="الاجتماعات" lead="اجتماعاتك مع فريق كامبين." />
+      <PageHead title="الاجتماعات" lead="اجتماعاتك مع فريق كامبين. افتح أي اجتماع لترى أجندته وما اتفقنا عليه." />
       {data.meetings.length ? (
         <div className="p-list">
           {data.meetings.map((m) => (
-            <article key={m.id} className="card p-row">
+            <Link key={m.id} href={href(m.id.replace(/-/g, ""))} prefetch={false} className="card p-row mt-row">
               <div className="p-row-main">
                 <h2>{m.name}</h2>
                 <span className="p-meta">{formatDate(m.date)}</span>
               </div>
-              <Status label={meetingLabel(m.status, m.date)[0]} tone={meetingLabel(m.status, m.date)[1]} />
-            </article>
+              <div className="p-row-side">
+                <Status label={meetingLabel(m.status, m.date)[0]} tone={meetingLabel(m.status, m.date)[1]} />
+                <span className="mt-open" aria-hidden="true">
+                  ←
+                </span>
+              </div>
+            </Link>
           ))}
         </div>
       ) : (

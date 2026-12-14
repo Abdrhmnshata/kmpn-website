@@ -104,11 +104,14 @@ export const PORTAL_RAIL: RailItem[] = [
   { key: "support", label: "الدعم", icon: "support", href: "/portal/support" },
 ];
 
+/** A link's page or a page under it (a meeting under «الاجتماعات»). */
+export const onPath = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+
 /** The rail item a path belongs to (its own page or one of its links). */
 export function railCurrent(item: RailItem, path: string) {
   if (path === item.href) return true;
   if (item.href !== "/portal" && path.startsWith(`${item.href}/`)) return true;
-  return (item.children ?? []).some((c) => c.href === path);
+  return (item.children ?? []).some((c) => onPath(path, c.href));
 }
 
 /* -------------------------------------- view as client / local preview */

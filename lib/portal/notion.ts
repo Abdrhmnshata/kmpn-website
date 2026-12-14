@@ -3,6 +3,10 @@ import { unstable_cache } from "next/cache";
 import {
   CATEGORIES,
   DEFAULT_OPEN,
+  MEETING_OTHER,
+  MEETING_SECRET,
+  MEETING_SECTIONS,
+  MEETING_SKIP,
   NEVER,
   SECTIONS,
   SECTION_OPTION,
@@ -418,8 +422,11 @@ function idFromUrl(url?: string | null) {
     : null;
 }
 
-const hidden = (cat: Category, status: string) =>
-  CATEGORIES[cat].hide.includes(status.trim().toLowerCase());
+function hidden(cat: Category, status: string) {
+  const name = status.trim().toLowerCase();
+  const { hide, only } = CATEGORIES[cat];
+  return hide.includes(name) || (only !== undefined && !only.includes(name));
+}
 
 /* ------------------------------------------------------------ customer ---- */
 
@@ -619,6 +626,219 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
     }))
     .filter((m) => m.name && !hidden("meetings", m.status))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
+/* ------------------------------------------------------- meeting notes ---- */
+
+/** Text with the only marks kept: no link targets, no colours. */
+export type NoteText = { text: string; bold?: boolean; italic?: boolean }[];
+
+/** One line of a meeting's agenda or agreements, with what is nested under it. */
+export type NoteBlock = {
+  kind: "p" | "h" | "quote" | "li" | "ol" | "todo" | "table";
+  text: NoteText;
+  checked?: boolean;
+  /** A table's rows of cells. */
+  rows?: NoteText[][];
+  children: NoteBlock[];
+};
+
+/** A section not found on the page is empty. */
+export type MeetingNotes = { agenda: NoteBlock[]; agreements: NoteBlock[] };
+
+type RichText = { plain_text: string; annotations?: { bold?: boolean; italic?: boolean } };
+type BodyBlock = { id: string; type: string; has_children: boolean };
+type BlockBody = { rich_text?: RichText[]; checked?: boolean; is_toggleable?: boolean; cells?: RichText[][] };
+
+const bodyOf = (b: BodyBlock) => (b as unknown as Record<string, BlockBody | undefined>)[b.type] ?? {};
+const plainOf = (b: BodyBlock) =>
+  (bodyOf(b).rich_text ?? [])
+    .map((t) => t.plain_text)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+const marks = (rich: RichText[] = []): NoteText =>
+  rich
+    .filter((t) => t.plain_text)
+    .map((t) => ({
+      text: t.plain_text,
+      ...(t.annotations?.bold ? { bold: true } : {}),
+      ...(t.annotations?.italic ? { italic: true } : {}),
+    }));
+
+const headingLevel = (b: BodyBlock) => Number(b.type.match(/^heading_(\d)$/)?.[1] ?? 0);
+
+/** Blocks looked inside for a label (a toggle only when it isn't one). */
+const HOLDERS = new Set(["callout", "column_list", "column", "toggle", "synced_block"]);
+const LIST_ITEMS = new Set(["bulleted_list_item", "numbered_list_item", "to_do", "paragraph"]);
+
+/**
+ * A section label: a heading, a toggle, or a short paragraph that is all
+ * bold. Its level: a heading's number, 9 for a bold line or a toggle.
+ */
+function labelOf(b: BodyBlock): { level: number; text: string } | null {
+  const text = plainOf(b);
+  if (!text) return null;
+  const level = headingLevel(b);
+  if (level) return text.length <= 80 ? { level, text } : null;
+  if (text.length > 60) return null;
+  if (b.type === "toggle") return { level: 9, text };
+  const rich = bodyOf(b).rich_text ?? [];
+  if (b.type === "paragraph" && rich.every((t) => t.annotations?.bold || !t.plain_text.trim())) {
+    return { level: 9, text };
+  }
+  return null;
+}
+
+const sectionOf = (text: string) =>
+  MEETING_SECTIONS.agenda.test(text) ? "agenda" : MEETING_SECTIONS.agreements.test(text) ? "agreements" : null;
+
+/** Where a section that started at a label of `level` stops. */
+function endsSection(b: BodyBlock, level: number) {
+  if (b.type === "divider") return true;
+  const heading = headingLevel(b);
+  if (heading && heading <= level) return true;
+  const label = labelOf(b);
+  if (!label) return false;
+  // A bold line's section stops at the next bold line; a heading's section
+  // only at another section's label.
+  return level === 9 || sectionOf(label.text) !== null || MEETING_OTHER.test(label.text);
+}
+
+/**
+ * The agenda and agreements of one meeting page, as text (see
+ * MEETING_SECTIONS in ./layer.ts). Nothing else on the page is kept.
+ */
+async function readMeetingNotes(pageId: string): Promise<MeetingNotes> {
+  const limit = limiter(3);
+  const opened = new Map<string, Promise<BodyBlock[]>>();
+  const childrenOf = (id: string) => {
+    if (!opened.has(id)) opened.set(id, readChildren(id));
+    return opened.get(id)!;
+  };
+  const readChildren = async (id: string) => {
+    const all: BodyBlock[] = [];
+    let cursor: string | undefined;
+    do {
+      const res = await limit(() =>
+        notion<{ results: BodyBlock[]; has_more: boolean; next_cursor: string | null }>(
+          `blocks/${id}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ""}`,
+        ),
+      );
+      all.push(...res.results);
+      cursor = res.has_more && res.next_cursor ? res.next_cursor : undefined;
+    } while (cursor);
+    return all;
+  };
+
+  const found: Partial<Record<keyof MeetingNotes, BodyBlock[]>> = {};
+  // `deep`: look inside list items too (the minutes are sometimes pasted
+  // under a bullet). Costs a call per item, so only for a page where the
+  // first look found neither section.
+  const scan = async (blocks: BodyBlock[], depth: number, deep: boolean) => {
+    for (let i = 0; i < blocks.length && !(found.agenda && found.agreements); i++) {
+      const b = blocks[i];
+      const label = labelOf(b);
+      const section = label ? sectionOf(label.text) : null;
+      if (label && section && !found[section]) {
+        if (b.has_children && (b.type === "toggle" || bodyOf(b).is_toggleable)) {
+          // A toggle holds its section inside.
+          found[section] = await childrenOf(b.id);
+        } else {
+          let j = i + 1;
+          while (j < blocks.length && !endsSection(blocks[j], label.level)) j++;
+          found[section] = blocks.slice(i + 1, j);
+          i = j - 1;
+        }
+        continue;
+      }
+      const holder =
+        HOLDERS.has(b.type) ||
+        (headingLevel(b) > 0 && bodyOf(b).is_toggleable) ||
+        (deep && LIST_ITEMS.has(b.type));
+      if (b.has_children && holder && depth < 3 && !MEETING_SKIP.test(plainOf(b))) {
+        await scan(await childrenOf(b.id), depth + 1, deep);
+      }
+    }
+  };
+  const top = await childrenOf(pageId);
+  await scan(top, 0, false);
+  if (!found.agenda && !found.agreements) await scan(top, 0, true);
+
+  const KIND: Record<string, NoteBlock["kind"]> = {
+    paragraph: "p",
+    bulleted_list_item: "li",
+    numbered_list_item: "ol",
+    to_do: "todo",
+    quote: "quote",
+    callout: "quote",
+    toggle: "p",
+    heading_1: "h",
+    heading_2: "h",
+    heading_3: "h",
+    heading_4: "h",
+  };
+  const toNotes = async (blocks: BodyBlock[], depth: number): Promise<NoteBlock[]> => {
+    const out = await Promise.all(
+      blocks.map(async (b): Promise<NoteBlock[]> => {
+        if (MEETING_SECRET.test(plainOf(b))) return [];
+        const layout = b.type === "column_list" || b.type === "column" || b.type === "synced_block";
+        const kind = KIND[b.type];
+        // Files, images, embeds, bookmarks, sub-pages, … are never opened.
+        if (!kind && !layout && b.type !== "table") return [];
+        const inside = b.has_children && depth < 4 ? await childrenOf(b.id) : [];
+        if (b.type === "table") {
+          const rows = inside
+            .map((row) => (bodyOf(row).cells ?? []).map((cell) => marks(cell)))
+            .filter((cells) => !MEETING_SECRET.test(cells.flat().map((t) => t.text).join(" ")));
+          return rows.length ? [{ kind: "table", text: [], rows, children: [] }] : [];
+        }
+        // Layout around text: keep the text, drop the box.
+        if (layout || !kind) return toNotes(inside, depth + 1);
+        const text = marks(bodyOf(b).rich_text);
+        const children = await toNotes(inside, depth + 1);
+        if (!text.some((t) => t.text.trim()) && !children.length) return [];
+        return [{ kind, text, ...(kind === "todo" ? { checked: Boolean(bodyOf(b).checked) } : {}), children }];
+      }),
+    );
+    return out.flat();
+  };
+  const [agenda, agreements] = await Promise.all([
+    toNotes(found.agenda ?? [], 0),
+    toNotes(found.agreements ?? [], 0),
+  ]);
+  return { agenda, agreements };
+}
+
+/** A meeting's page body changes rarely: read again at most every five minutes. */
+const NOTES_SECONDS = 5 * 60;
+
+/** One of the client's own meetings by its id (with or without dashes). */
+export function meetingOf(data: PortalData, id: string): Meeting | null {
+  const want = id.replace(/-/g, "").toLowerCase();
+  return data.meetings.find((m) => m.id.replace(/-/g, "").toLowerCase() === want) ?? null;
+}
+
+/**
+ * A meeting's agenda and agreements, or null when Notion could not be read.
+ * Pass only a meeting from the client's own PortalData (meetingOf): this
+ * reads any page the token can open.
+ */
+export async function getMeetingNotes(meeting: Meeting): Promise<MeetingNotes | null> {
+  if (!isNotionConfigured()) return null;
+  try {
+    const { value } = await keepComplete(
+      ["portal-meeting-notes-v1", meeting.id.replace(/-/g, "")],
+      NOTES_SECONDS,
+      async () => ({ value: await readMeetingNotes(meeting.id), complete: true }),
+      ["portal", "portal-meetings"],
+      DATA_MAX_AGE_MS * 6,
+    );
+    return value;
+  } catch (err) {
+    console.error(`[portal] meeting ${meeting.id}:`, err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 async function readResources(ids: string[], company: string): Promise<Resource[]> {
@@ -1023,7 +1243,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v10", key],
+    ["portal-data-v11", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();

@@ -18,11 +18,11 @@ export default async function PreviewPage({
   searchParams,
 }: {
   params: Promise<{ customer: string }>;
-  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
 
-  const [{ customer }, { tab, view, sheet, type, range, report }] = await Promise.all([params, searchParams]);
+  const [{ customer }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
   const data = await getPortalDataForCustomer(customer);
   if (!data.linked) notFound();
   const company = data.customers[0]?.company ?? "";
@@ -37,6 +37,7 @@ export default async function PreviewPage({
       type={type}
       range={range}
       report={report}
+      meeting={meeting}
       banner={
         <div className="container">
           <p className="p-preview">

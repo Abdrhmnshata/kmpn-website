@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { signOut } from "@/app/auth-actions";
-import { PORTAL_RAIL, pageOpen, previewHref, railCurrent, type NavItem, type RailItem } from "@/lib/portal/nav";
+import { PORTAL_RAIL, onPath, pageOpen, previewHref, railCurrent, type NavItem, type RailItem } from "@/lib/portal/nav";
 import { Icon } from "./ShellIcons";
 import "@/app/portal-shell.css";
 
@@ -241,7 +241,7 @@ export function PortalShell({
               key={c.href}
               item={c}
               open={open}
-              current={path === c.href}
+              current={onPath(path, c.href)}
               className="ps-fly-link"
               onNavigate={() => setFlyout(null)}
               linkFor={linkFor}
@@ -356,7 +356,7 @@ export function PortalShell({
                             key={c.href}
                             item={c}
                             open={open}
-                            current={path === c.href}
+                            current={onPath(path, c.href)}
                             className="ps-sub-link"
                             onNavigate={() => setSheet(false)}
                             linkFor={linkFor}

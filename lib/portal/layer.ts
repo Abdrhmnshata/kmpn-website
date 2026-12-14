@@ -77,11 +77,12 @@ export const CONTRACT_FIELDS = ["Task name", "Portal Type", "Status", "Due date"
 
 /**
  * Which databases count as what, by title, and which of their fields may be
- * shown. Rows with a `hide` status never leave Notion.
+ * shown. Rows with a `hide` status never leave Notion, and where `only` is
+ * set, neither does a row with any other status (or none).
  */
 export const CATEGORIES: Record<
   Category,
-  { match: RegExp; fields: string[]; hide: string[] }
+  { match: RegExp; fields: string[]; hide: string[]; only?: string[] }
 > = {
   // Checked first: a "… Deliverables" database is never a project list.
   deliverables: {
@@ -100,9 +101,15 @@ export const CATEGORIES: Record<
   },
   meetings: {
     match: /meet/i,
-    // Not Attendees, Files, links, or the notes in the page body.
+    // Not Attendees, Files, links, or the team's notes in the page body. A
+    // meeting's own page shows two sections of the body and nothing else:
+    // the agenda and the agreements (see MEETING_SECTIONS below).
     fields: ["title", "Status", "Meeting Date", "Created"],
     hide: [],
+    // The director's rule (2026-12-14): a meeting reaches the client once
+    // its notes are written up. "Closed & Notes In Progress", "Planning" and
+    // databases without a Status field stay in Notion.
+    only: ["closed & noted"],
   },
   resources: {
     match: /resource/i,
@@ -111,6 +118,39 @@ export const CATEGORIES: Record<
     hide: ["cancelled", "backlog"],
   },
 };
+
+/**
+ * A meeting's page in the portal (/portal/meetings/<id>) shows only these
+ * two sections of the Notion page body; the rest of the body (the team's
+ * notes, summaries, action items, the transcript) stays in Notion.
+ *
+ * A section starts at its label: a heading, a short line that is all bold,
+ * or a toggle, on the page or inside a callout, column or toggle (and, on a
+ * page where neither is found that way, under a list item). The team
+ * writes them as «Agenda» / «Agreements» (often in a callout, or as
+ * «Agreements & Requirements from …»), and the meeting minutes as «القرارات».
+ * A section runs to the next heading of its level or above, a divider,
+ * another section's label, or the end of its callout; a toggle label holds
+ * its section inside. Only the first of each is shown.
+ *
+ * Shown as text only: lists, to-dos, short headings and tables. Never
+ * files, images, embeds or where a link points, and never a line that
+ * mentions a password, nor anything under it.
+ */
+export const MEETING_SECTIONS = {
+  agenda: /agenda|أجند|اجند|جدول الأعمال/i,
+  agreements: /agreement|اتفا|القرارات|\bdecisions?\b/i,
+};
+
+/** Other sections' labels: each ends an agenda or agreements running into it. */
+export const MEETING_OTHER =
+  /output|مخرجات|\bnotes?\b|ملاحظ|action items|المسؤوليات|next steps|الخطوات|required from|المطلوب|معلّق|معلق|summary|ملخ/i;
+
+/** Never opened when looking for the two sections: the recording's transcript. */
+export const MEETING_SKIP = /transcript|تفريغ|ترانسكر/i;
+
+/** A line that mentions a password never leaves Notion, nor anything under it. */
+export const MEETING_SECRET = /credential|password|passcode|\bpass\b|باسورد|كلمة (ال)?سر|كلمة المرور/i;
 
 export function categoryOf(title: string): Category | null {
   if (NEVER.test(title)) return null;
