@@ -9,8 +9,8 @@
 create table if not exists public.portal_visits (
   id           bigint generated always as identity primary key,
   user_id      uuid not null references auth.users (id) on delete cascade,
-  -- 'visit': recorded by the portal. 'login': an older sign-in, copied below
-  -- from Supabase's own log, with no device or place.
+  -- 'visit': recorded by the portal. 'login': an entry from before this log,
+  -- copied below from Supabase's accounts, with no device or place.
   source       text not null default 'visit' check (source in ('visit', 'login')),
   started_at   timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
@@ -114,20 +114,33 @@ grant select on public.portal_visit_summary to service_role;
 
 -- --------------------------------------------------------------- history --
 
--- Sign-ins from before this log, so «أول مرة» is not the day it was switched
--- on. They come from Supabase's own auth log, which may be empty or trimmed;
--- then the log simply starts today.
+-- Entries from before this log, so «أول مرة» is not the day it was switched
+-- on. Supabase keeps four moments a client was surely in: when they confirmed
+-- their email (the link signs them in), each sign-in still open and the last
+-- time it was used, and the latest sign-in. Moments within five minutes of
+-- each other are one entry.
 do $$
 begin
   if not exists (select 1 from public.portal_visits where source = 'login') then
     insert into public.portal_visits (user_id, source, started_at, last_seen_at)
-    select u.id, 'login', a.created_at, a.created_at
-      from auth.audit_log_entries a
-      join auth.users u on u.id::text = a.payload ->> 'actor_id'
-     where a.payload ->> 'action' in ('login', 'user_signedup')
-       and a.created_at is not null;
+    select user_id, 'login', at, at
+      from (
+        select user_id, at, lag(at) over (partition by user_id order by at) as before
+          from (
+            select id as user_id, email_confirmed_at as at from auth.users
+             where last_sign_in_at is not null
+            union all
+            select id, last_sign_in_at from auth.users
+            union all
+            select user_id, created_at from auth.sessions
+            union all
+            select user_id, refreshed_at at time zone 'utc' from auth.sessions
+          ) moments
+         where at is not null
+      ) entries
+     where before is null or at - before > interval '5 minutes';
   end if;
 exception when others then
-  raise notice 'Older sign-ins were not copied: %', sqlerrm;
+  raise notice 'Older entries were not copied: %', sqlerrm;
 end;
 $$;

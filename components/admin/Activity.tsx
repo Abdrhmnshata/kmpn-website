@@ -258,7 +258,7 @@ function VisitRow({ v }: { v: Visit }) {
       <div className="v-cell">
         <strong>{formatDateTime(v.started_at)}</strong>
         <span className="p-meta">
-          {v.source === "login" ? "تسجيل دخول من قبل السجل" : minutes ? `فضل حوالي ${minutes} دقيقة` : "أقل من دقيقة"}
+          {v.source === "login" ? "دخول من قبل السجل" : minutes ? `فضل حوالي ${minutes} دقيقة` : "أقل من دقيقة"}
         </span>
       </div>
       <DeviceCell v={v} />

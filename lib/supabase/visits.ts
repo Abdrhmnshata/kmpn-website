@@ -39,7 +39,7 @@ export type VisitSummary = SeenOn & { user_id: string; first_at: string; last_at
 
 export type Visit = SeenOn & {
   id: number;
-  /** "login": a sign-in from before the log, so no device, place or pages. */
+  /** "login": an entry from before the log, so no device, place or pages. */
   source: "visit" | "login";
   started_at: string;
   last_seen_at: string;

@@ -157,8 +157,9 @@ last time, every visit, the device and the city.
   approximate, and empty under `next dev`. The IP address is not stored.
 - Needs `supabase/migrations/0002_portal_visits.sql` run once in the SQL
   editor, and `SUPABASE_SERVICE_ROLE_KEY` (set on Production only, so preview
-  deployments neither log nor show anything). It also copies older sign-ins
-  from Supabase's auth log; those have no device or place.
+  deployments neither log nor show anything). It also copies the
+  entries Supabase knows of from before the log (email confirmation, open
+  sessions, latest sign-in); those have no device or place.
 
 Supabase settings the portal relies on (Authentication in the dashboard):
 email sign-ups on and *Confirm email* required; **URL Configuration** with
