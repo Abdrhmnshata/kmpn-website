@@ -15,6 +15,14 @@ const ADMINS = (process.env.ADMIN_EMAILS ?? "a@kmpn.agency")
 
 export const isAdminEmail = (email: string) => ADMINS.includes(email.trim().toLowerCase());
 
+/**
+ * KMPN's own accounts, which the activity log leaves out: the director, anyone
+ * marked as team, and every @kmpn.agency address, marked or not. Only for the
+ * log: an address alone opens nothing (that is isTeamMember and requireAdmin).
+ */
+export const isKmpnAccount = (email: string, team = false) =>
+  team || isAdminEmail(email) || email.trim().toLowerCase().endsWith("@kmpn.agency");
+
 /** The signed-in visitor for /admin pages, checked locally, once per request. */
 const pageProfile = cache(getProfile);
 

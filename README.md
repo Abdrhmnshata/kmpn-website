@@ -151,8 +151,8 @@ last time, every visit, the device and the city.
 - `components/portal/VisitPing.tsx` sits in the client's own layout and tells
   `/api/portal/visit` about each page; that writes the `portal_visits` table
   with the service-role key. Pages opened within 30 minutes on one device are
-  one visit. The director and accounts marked as team are not logged, nor is
-  "view as client".
+  one visit. The director, accounts marked as team and every `@kmpn.agency`
+  address are left out (`isKmpnAccount`), and so is "view as client".
 - The city and country come from Vercel's request headers, so they are
   approximate, and empty under `next dev`. The IP address is not stored.
 - Needs `supabase/migrations/0002_portal_visits.sql` run once in the SQL
