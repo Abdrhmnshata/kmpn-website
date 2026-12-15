@@ -1,4 +1,4 @@
-import { isAdminEmail } from "@/lib/admin/auth";
+import { isKmpnAccount } from "@/lib/admin/auth";
 import { readDevice, type DeviceHints } from "@/lib/portal/device";
 import { PORTAL_NAV, onPath } from "@/lib/portal/nav";
 import { TEAM_FLAG } from "@/lib/supabase/admin";
@@ -37,7 +37,7 @@ const pageOf = (path: string) =>
 export async function POST(request: Request) {
   const supabase = await getAuthClient();
   const user = supabase ? await sessionClaims(supabase) : null;
-  if (!user || user.app[TEAM_FLAG] === true || isAdminEmail(user.email)) return done();
+  if (!user || isKmpnAccount(user.email, user.app[TEAM_FLAG] === true)) return done();
 
   const raw = await request.text().catch(() => "");
   if (raw.length > 1000) return done();

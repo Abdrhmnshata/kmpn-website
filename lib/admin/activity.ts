@@ -1,5 +1,5 @@
 import "server-only";
-import { isAdminEmail } from "@/lib/admin/auth";
+import { isKmpnAccount } from "@/lib/admin/auth";
 import { activitySources } from "@/lib/admin/data";
 import type { AdminClient } from "@/lib/portal/notion";
 import type { Signup } from "@/lib/supabase/admin";
@@ -29,7 +29,7 @@ export type ActivityAccount = {
 /**
  * recent: opened it in the last 7 days. quiet: did before that. never: has
  * emails on the portal, none of them ever entered. off: an active contract
- * with no email on the portal.
+ * with no email of the client's on the portal.
  */
 export type ActivityState = "recent" | "quiet" | "never" | "off";
 
@@ -46,8 +46,6 @@ const later = (a: string | null, b: string | null) =>
   !a ? b : !b ? a : new Date(a).getTime() >= new Date(b).getTime() ? a : b;
 
 const earlier = (a: string, b: string | null) => (b && new Date(b).getTime() < new Date(a).getTime() ? b : a);
-
-const isOurs = (s: Signup) => s.team || isAdminEmail(s.email);
 
 function account(email: string, signup: Signup | undefined, seen: VisitSummary | undefined): ActivityAccount {
   // Supabase keeps each account's latest sign-in, which covers one the log
@@ -90,13 +88,10 @@ export async function activitySnapshot() {
   };
 
   const clients = all
-    .filter((c) => !c.internal && (c.emails.length || c.status.trim().toLowerCase() === "active"))
+    .filter((c) => !c.internal)
     .map((client): ActivityClient => {
       const accounts = client.emails
-        .filter((e) => {
-          const signup = signupOf.get(e);
-          return signup ? !isOurs(signup) : !isAdminEmail(e);
-        })
+        .filter((e) => !isKmpnAccount(e, signupOf.get(e)?.team))
         .map(accountOf)
         .sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? ""));
       const lastAt = accounts.reduce<string | null>((last, a) => later(last, a.lastAt), null);
@@ -109,6 +104,7 @@ export async function activitySnapshot() {
             : "quiet";
       return { client, accounts, lastAt, state };
     })
+    .filter((c) => c.accounts.length || c.client.status.trim().toLowerCase() === "active")
     // Latest first; those who never entered after them, then those not on the portal.
     .sort(
       (a, b) =>
@@ -122,7 +118,7 @@ export async function activitySnapshot() {
     clients,
     /** Accounts no client is linked to yet: the director's to sort out, not the team's. */
     unlinked: (signups ?? [])
-      .filter((s) => s.verified && !isOurs(s) && !linked.has(s.email))
+      .filter((s) => s.verified && !isKmpnAccount(s.email, s.team) && !linked.has(s.email))
       .map((s) => accountOf(s.email))
       .sort((a, b) => (b.lastAt ?? "").localeCompare(a.lastAt ?? "")),
     /** False without SUPABASE_SERVICE_ROLE_KEY: nothing can be said about who entered. */

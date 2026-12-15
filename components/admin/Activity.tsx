@@ -161,7 +161,7 @@ function ClientCard({ c, base, href }: { c: ActivityClient; base: string; href: 
           ))}
         </ul>
       ) : (
-        <p className="p-meta">تعاقده ساري، ومفيش إيميل مضاف له على البوابة.</p>
+        <p className="p-meta">تعاقده ساري، ومفيش إيميل للعميل مضاف على البوابة.</p>
       )}
     </section>
   );
