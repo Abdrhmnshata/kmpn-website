@@ -68,7 +68,7 @@ export default async function SignupsPage({ searchParams }: { searchParams: Prom
                       s.company && `الشركة: ${s.company}`,
                       s.phone && `موبايل: ${s.phone}`,
                       `سجّل ${formatDate(s.created)}`,
-                      s.lastSignIn ? `آخر دخول ${formatDate(s.lastSignIn)}` : "مدخلش لسه",
+                      s.lastSignIn ? `آخر تسجيل دخول ${formatDate(s.lastSignIn)}` : "مدخلش لسه",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
