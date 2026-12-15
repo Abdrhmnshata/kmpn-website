@@ -144,6 +144,23 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
 - The public header shows "دخول العملاء", or "أهلاً، …" from the `kp_name`
   cookie the middleware sets — no Supabase SDK on the public pages.
 
+**Activity log (سجل النشاط)**, `/admin/activity` for the director and
+`/team/activity` for the team: which clients opened their portal, first and
+last time, every visit, the device and the city.
+
+- `components/portal/VisitPing.tsx` sits in the client's own layout and tells
+  `/api/portal/visit` about each page; that writes the `portal_visits` table
+  with the service-role key. Pages opened within 30 minutes on one device are
+  one visit. The director and accounts marked as team are not logged, nor is
+  "view as client".
+- The city and country come from Vercel's request headers, so they are
+  approximate, and empty under `next dev`. The IP address is not stored.
+- Needs `supabase/migrations/0002_portal_visits.sql` run once in the SQL
+  editor, and `SUPABASE_SERVICE_ROLE_KEY` (set on Production only, so preview
+  deployments neither log nor show anything). It also copies the
+  entries Supabase knows of from before the log (email confirmation, open
+  sessions, latest sign-in); those have no device or place.
+
 Supabase settings the portal relies on (Authentication in the dashboard):
 email sign-ups on and *Confirm email* required; **URL Configuration** with
 Site URL `https://kmpn.agency` and redirect URLs for `https://kmpn.agency/**`,

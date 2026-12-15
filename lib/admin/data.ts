@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { listAllTickets, listClients, type AdminClient, type AdminTicket } from "@/lib/portal/notion";
 import { listPartnerRequests, listSignups, type PartnerRequest, type Signup } from "@/lib/supabase/admin";
+import { listVisitSummaries } from "@/lib/supabase/visits";
 
 /**
  * What the director's dashboard reads. Each source is kept for 30 seconds and
@@ -26,6 +27,13 @@ const clientsSource = () => kept("admin-clients-v1", "admin-clients", listClient
 const signupsSource = () => kept("admin-signups-v1", "admin-signups", listSignups);
 const ticketsSource = () => kept("admin-tickets-v1", "admin-tickets", listAllTickets);
 const partnersSource = () => kept("admin-partners-v1", "admin-partners", listPartnerRequests);
+
+/** Read by the activity log (./activity.ts), from the same 30-second cache. */
+export const activitySources = {
+  clients: clientsSource,
+  signups: signupsSource,
+  visits: () => kept("admin-visits-v1", "admin-visits", listVisitSummaries),
+};
 
 /**
  * The clients whose portal KMPN's team may open from /team: real clients

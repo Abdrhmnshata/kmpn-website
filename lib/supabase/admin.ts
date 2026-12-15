@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
  * lives in SUPABASE_SERVICE_ROLE_KEY (server-only, never NEXT_PUBLIC_) and
  * nothing here may ever reach a client component.
  */
-function adminClient() {
+export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) return null;

@@ -3927,3 +3927,100 @@ li.a-tr:hover {
   font-weight: 700;
   color: var(--fg);
 }
+
+/* ---------- activity log (/admin/activity, /team/activity) - */
+
+.v-clients {
+  display: grid;
+  gap: 14px;
+}
+
+.v-clients + .v-clients {
+  margin-top: 14px;
+}
+
+.v-client {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px;
+}
+
+.v-client-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.v-client-head h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.v-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.v-visits .v-row {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.v-visits .v-row:first-child {
+  border-top: 0;
+}
+
+.v-cell {
+  display: grid;
+  min-width: 0;
+}
+
+.v-cell > * {
+  overflow-wrap: anywhere;
+}
+
+.v-cell strong {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.v-label {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.v-email {
+  text-align: start;
+  direction: ltr;
+  unicode-bidi: isolate;
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  .v-client {
+    padding: 14px 16px;
+  }
+
+  .v-row,
+  .v-visits .v-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .v-row > .v-who,
+  .v-row > .v-more {
+    grid-column: 1 / -1;
+  }
+}

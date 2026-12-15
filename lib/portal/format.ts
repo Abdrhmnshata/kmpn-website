@@ -164,6 +164,33 @@ const DATE = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
 
 export const formatDate = (iso: string | null) => (iso ? DATE.format(new Date(iso)) : "—");
 
+const DATE_TIME = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Africa/Cairo",
+});
+
+/** With the hour, on Cairo's clock wherever the server runs; «ص» and «م» stay on the hour's line. */
+export const formatDateTime = (iso: string | null) =>
+  iso ? DATE_TIME.format(new Date(iso)).replace(/\s(?=[صم]$)/, "\u00a0") : "—";
+
+const AGO = new Intl.RelativeTimeFormat("ar-EG-u-nu-latn", { numeric: "auto" });
+
+/** "قبل 3 ساعات", "أمس". */
+export function formatAgo(iso: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 2) return "الآن";
+  if (minutes < 60) return AGO.format(-minutes, "minute");
+  if (minutes < 24 * 60) return AGO.format(-Math.round(minutes / 60), "hour");
+  const days = Math.round(minutes / (24 * 60));
+  if (days < 30) return AGO.format(-days, "day");
+  if (days < 365) return AGO.format(-Math.round(days / 30), "month");
+  return AGO.format(-Math.round(days / 365), "year");
+}
+
 const MONTH = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric" });
 
 /** "نوفمبر 2026", for grouping deliverables by month. */

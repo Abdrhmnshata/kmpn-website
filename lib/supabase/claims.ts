@@ -14,6 +14,8 @@ export type SessionClaims = {
   id: string;
   email: string;
   meta: Record<string, unknown>;
+  /** app_metadata: marks only the server can write (KMPN's team). */
+  app: Record<string, unknown>;
 };
 
 export async function sessionClaims(supabase: SupabaseClient): Promise<SessionClaims | null> {
@@ -25,6 +27,7 @@ export async function sessionClaims(supabase: SupabaseClient): Promise<SessionCl
       id: claims.sub,
       email: String(claims.email ?? "").toLowerCase(),
       meta: (claims.user_metadata ?? {}) as Record<string, unknown>,
+      app: (claims.app_metadata ?? {}) as Record<string, unknown>,
     };
   } catch (err) {
     // The public key could not be fetched (network): ask the auth server.
@@ -36,6 +39,7 @@ export async function sessionClaims(supabase: SupabaseClient): Promise<SessionCl
       id: user.id,
       email: (user.email ?? "").toLowerCase(),
       meta: (user.user_metadata ?? {}) as Record<string, unknown>,
+      app: (user.app_metadata ?? {}) as Record<string, unknown>,
     };
   }
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { currentClient, portalAccess } from "@/lib/portal/session";
 import { isAdminEmail } from "@/lib/admin/auth";
 import { PortalShell } from "@/components/portal/PortalShell";
+import { VisitPing } from "@/components/portal/VisitPing";
 
 export const metadata: Metadata = {
   title: "بوابة العملاء · كامبين",
@@ -19,6 +20,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const { open } = await portalAccess();
   return (
     <div className="page ps-page">
+      <VisitPing />
       <PortalShell open={open} admin={admin} name={client.firstName}>
         <div className="container portal portal-wide">
           <div className="portal-main">{children}</div>
