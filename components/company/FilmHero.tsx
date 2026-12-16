@@ -11,7 +11,7 @@ const CHAPTERS = [
   { name: "شد الحزام", at: 0, time: "0:00" },
   { name: "أول عميل", at: 76, time: "1:16" },
   { name: "البوست اللي غيّر كل حاجة", at: 130.4, time: "2:10" },
-  { name: "كامبين النهارده", at: 234.7, time: "3:54" },
+  { name: "كامبين النهارده", at: 232.72, time: "3:52" },
 ];
 
 /** Phones get the portrait cut; same breakpoint as the CSS (.film-hero). */
@@ -166,7 +166,7 @@ export function FilmHero() {
             شاهد الحكاية
           </button>
           <span>
-            <b className="num">5:07</b> دقائق<span className="film-hero-count"> في 4 فصول</span>، يرويها
+            <b className="num">5:05</b> دقائق<span className="film-hero-count"> في 4 فصول</span>، يرويها
             المؤسس
           </span>
         </div>
@@ -190,7 +190,7 @@ export function FilmHero() {
         <div className="film-hero-player" data-shape={playing.shape}>
           <video
             ref={film}
-            src={`${MEDIA}/film-${playing.shape}-v1.mp4#t=${playing.at}`}
+            src={`${MEDIA}/film-${playing.shape}-v2.mp4#t=${playing.at}`}
             poster={`${MEDIA}/still-${playing.shape}-v1.webp`}
             controls
             playsInline
