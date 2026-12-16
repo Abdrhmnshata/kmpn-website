@@ -59,10 +59,10 @@ the old one. Chapter times are in the component.
 
 ## Team (company page)
 
-People are in `TEAM` in `app/company/page.tsx`. Photos are square, black and
-white, on the dark studio backdrop, 960 px webp in `public/assets/team-*.webp`.
-Without a `linkedin` the card shows no button. `.team-grid` in `globals.css` is
-laid out for nine people (4 + 5 on desktop): change it when the number changes.
+People are in `TEAM` in `app/company/page.tsx`, in four groups by what they do;
+the order there is the order on the page. Photos are square, black and white, on
+the dark studio backdrop, with the faces at one size: 264 px webp in
+`public/assets/team/`. Without a `linkedin` the person shows no button.
 
 ## Portfolio (Notion)
 
