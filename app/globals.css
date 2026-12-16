@@ -557,25 +557,175 @@ body {
   }
 }
 
-/* ---- Company page: team. Nine people fill whole rows: 4 + 5 on desktop,
-   3 x 3 on tablets, two columns on phones with a lone last card centred ---- */
-.team-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.team-grid > * { grid-column: span 2; }
-.team-grid > :last-child:nth-child(odd) { grid-column: 2 / span 2; }
-.team-role { font-size: clamp(12px, 1.3vw, 14px); color: #C4BEB1; text-wrap: balance; }
-.team-nolink { display: none; }
-@media (min-width: 700px) {
-  .team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .team-grid > *, .team-grid > :last-child:nth-child(odd) { grid-column: span 1; }
-  /* keeps the names level in the row that mixes cards with and without a button */
-  .team-nolink { display: block; height: 30px; margin-top: 6px; }
+/* ---- Company page: team, grouped by what each person does. One column of
+   groups on phones, two on tablets, four on desktop ---- */
+.team-groups {
+  display: grid;
+  gap: 32px;
 }
-@media (min-width: 1024px) {
-  .team-grid { grid-template-columns: repeat(20, minmax(0, 1fr)); }
-  .team-grid > *, .team-grid > :last-child:nth-child(odd) { grid-column: span 4; }
-  .team-grid > :nth-child(-n + 4) { grid-column: span 5; }
-  .team-grid > :nth-child(n + 5) .team-role { font-size: clamp(12px, 1.02vw, 14px); }
-  .team-nolink { display: none; }
+
+.team-group {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.team-head h3 {
+  font-size: 25px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+.team-head p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* The brand's line: it steps down a third of the way along. */
+.team-line {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: flex-end;
+  height: 12px;
+}
+
+.team-line::before,
+.team-line::after {
+  content: "";
+  height: 3px;
+  background: currentColor;
+}
+
+.team-line::before {
+  width: 34%;
+  margin-bottom: 9px;
+}
+
+.team-line::after {
+  flex: 1;
+}
+
+.team-line svg {
+  flex: none;
+  margin: 0 -1px;
+}
+
+.team-group ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-group li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.team-group li img {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
+  background: #191919;
+}
+
+.team-group li div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.team-group li strong {
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.team-group li div span {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.team-group li a {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--sunk);
+}
+
+@media (min-width: 700px) {
+  .team-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 44px 40px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .team-groups {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  .team-group {
+    gap: 24px;
+  }
+
+  .team-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .team-head h3 {
+    font-size: 36px;
+  }
+
+  .team-head p {
+    font-size: 15px;
+  }
+
+  .team-line {
+    margin-top: 8px;
+  }
+
+  .team-group ul {
+    gap: 18px;
+  }
+
+  .team-group li {
+    gap: 12px;
+  }
+
+  .team-group li img {
+    width: 76px;
+    height: 76px;
+    border-radius: 18px;
+  }
+
+  .team-group li strong {
+    font-size: 18px;
+  }
+
+  .team-group li a {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
 }
 
 .hdr-inner {

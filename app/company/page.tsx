@@ -62,59 +62,98 @@ const FOUNDATIONS = [
   },
 ];
 
-// linkedin is optional: without it the card shows no button
-const TEAM: { name: string; role: string; photo: string; linkedin?: string }[] = [
+type Member = { name: string; role: string; photo: string; linkedin?: string };
+
+// The order here is the order on the page.
+// linkedin is optional: without it the person shows no button.
+const TEAM: { name: string; about: string; color: string; people: Member[] }[] = [
   {
-    name: "عبدالرحمن شطا",
-    role: "المؤسس والمدير التنفيذي",
-    photo:
-      "https://assets.lightfunnels.com/account-7766/images_library/ccfc296e-dd5f-4abb-a9f8-1210b6f424d5.ak93GsWsX1xTHlZZ5sHcY.webp",
-    linkedin: "https://www.linkedin.com/in/abdrhmnshta/",
+    name: "القيادة",
+    about: "الإدارة والحسابات",
+    color: "var(--fg)",
+    people: [
+      {
+        name: "عبدالرحمن شطا",
+        role: "المؤسس والمدير التنفيذي",
+        photo: "shata",
+        linkedin: "https://www.linkedin.com/in/abdrhmnshta/",
+      },
+      {
+        name: "محمود خلف",
+        role: "مدير عمليات",
+        photo: "khalaf",
+        linkedin: "https://www.linkedin.com/in/mahmoud-khalaf-8aa33a177/",
+      },
+      {
+        name: "محمد الحديدي",
+        role: "مدير حسابات",
+        photo: "hadidi",
+        linkedin: "https://www.linkedin.com/in/mohamedaboalhadid/",
+      },
+    ],
   },
   {
-    name: "محمد الجاويش",
-    role: "مدير المحتوى",
-    photo:
-      "https://assets.lightfunnels.com/cdn-cgi/image/width=1080,quality=80,format=auto/https://assets.lightfunnels.com/account-7766/images_library/65f8ab68-2fed-42c6-a5e0-c4594c2489e0.Gawish.png",
-    linkedin: "https://www.linkedin.com/in/mohamedelgawish/",
+    name: "نَبني",
+    about: "الهوية والمحتوى",
+    color: "#ee4037",
+    people: [
+      {
+        name: "عمر حسين",
+        role: "مدير فريق التصميم",
+        photo: "omar",
+        linkedin: "https://www.linkedin.com/in/omar-elkashef/",
+      },
+      {
+        name: "محمد الجاويش",
+        role: "مدير المحتوى",
+        photo: "gawish",
+        linkedin: "https://www.linkedin.com/in/mohamedelgawish/",
+      },
+      {
+        name: "أنس",
+        role: "محرر فيديو ومصمم موشن جرافيك",
+        photo: "anas",
+        linkedin: "https://www.linkedin.com/in/anas-hussein-736767202/",
+      },
+    ],
   },
   {
-    name: "عمر حسين",
-    role: "مدير فريق التصميم",
-    photo:
-      "https://assets.lightfunnels.com/cdn-cgi/image/width=1080,quality=80,format=auto/https://assets.lightfunnels.com/account-7766/images_library/0e988725-52f3-4c34-82c7-8899b952e55b.Omar.png",
-    linkedin: "https://www.linkedin.com/in/omar-elkashef/",
+    name: "نُطلق",
+    about: "المتاجر",
+    color: "#32ac63",
+    people: [
+      {
+        name: "أميرة حُسين",
+        role: "مبرمج شوبيفاي",
+        photo: "amira",
+        linkedin: "https://www.linkedin.com/in/amira-elaswer-2a3877154/",
+      },
+      {
+        name: "عمر إسماعيل",
+        role: "محلل أعمال",
+        photo: "ismail",
+        linkedin: "https://www.linkedin.com/in/omaresmail95/",
+      },
+    ],
   },
   {
-    name: "معاذ حمدي",
-    role: "مدير تسويق",
-    photo: "/assets/team-moaaz.png",
-    linkedin: "https://www.linkedin.com/in/moaazhamdy/",
-  },
-  {
-    name: "أميرة S",
-    role: "مبرمج شوبيفاي",
-    photo: "/assets/team-amira.webp",
-  },
-  {
-    name: "محمود خلف",
-    role: "مدير عمليات",
-    photo: "/assets/team-khalaf.webp",
-  },
-  {
-    name: "حديدي",
-    role: "مدير حسابات",
-    photo: "/assets/team-hadidi.webp",
-  },
-  {
-    name: "عبدالرحمن زايد",
-    role: "جونيور ميديا باير",
-    photo: "/assets/team-zayed.webp",
-  },
-  {
-    name: "أنس",
-    role: "محرر فيديو ومصمم موشن جرافيك",
-    photo: "/assets/team-anas.webp",
+    name: "نُنمّي",
+    about: "الإعلانات والتسويق",
+    color: "#1db4d8",
+    people: [
+      {
+        name: "معاذ حمدي",
+        role: "مدير تسويق",
+        photo: "moaaz",
+        linkedin: "https://www.linkedin.com/in/moaazhamdy/",
+      },
+      {
+        name: "عبدالرحمن زايد",
+        role: "جونيور ميديا باير",
+        photo: "zayed",
+        linkedin: "https://www.linkedin.com/in/abdelrahman-zayed-972ba438a/",
+      },
+    ],
   },
 ];
 
@@ -495,94 +534,49 @@ export default function CompanyPage() {
                 فريق عمل <span style={{ color: "var(--accent)" }}>كامبين</span>
               </h2>
             </div>
-            <div className="team-grid">
-              {TEAM.map((m) => (
-                <article
-                  key={m.name}
-                  style={{
-                    position: "relative",
-                    aspectRatio: "3 / 4",
-                    borderRadius: 20,
-                    overflow: "hidden",
-                    background: "#0B0B0B",
-                    border: "1.5px solid rgba(140,140,140,.55)",
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={m.photo}
-                    alt={m.name}
-                    loading="lazy"
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: "50%",
-                      width: "115%",
-                      maxWidth: "none",
-                      height: "auto",
-                      aspectRatio: "1 / 1",
-                      transform: "translateX(-50%)",
-                      objectFit: "cover",
-                      filter: "grayscale(1) contrast(1.05)",
-                      maskImage: "linear-gradient(180deg, #000 80%, transparent 100%)",
-                      WebkitMaskImage: "linear-gradient(180deg, #000 80%, transparent 100%)",
-                    }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      background:
-                        "linear-gradient(180deg, rgba(11,11,11,0) 50%, rgba(11,11,11,.6) 74%, rgba(11,11,11,.95) 100%)",
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      insetInline: 0,
-                      bottom: 0,
-                      padding: "14px 8px",
-                      display: "grid",
-                      gap: 2,
-                      color: "#FAF7F2",
-                      textAlign: "center",
-                    }}
-                  >
-                    <strong
-                      style={{ fontSize: "clamp(15px, 1.8vw, 19px)", lineHeight: 1.4 }}
-                    >
-                      {m.name}
-                    </strong>
-                    <span className="team-role">{m.role}</span>
-                    {m.linkedin ? (
-                      <a
-                        href={m.linkedin}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${m.name} على LinkedIn`}
-                        style={{
-                          justifySelf: "center",
-                          marginTop: 6,
-                          display: "inline-grid",
-                          placeItems: "center",
-                          width: 30,
-                          height: 30,
-                          borderRadius: 8,
-                          color: "#FAF7F2",
-                          background: "rgba(250,247,242,.12)",
-                          border: "1px solid rgba(250,247,242,.22)",
-                        }}
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.83v1.5h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13v5.43h-4v-4.81c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.89h-4v-11Z" />
-                        </svg>
-                      </a>
-                    ) : (
-                      <span aria-hidden="true" className="team-nolink" />
-                    )}
+            <div className="team-groups">
+              {TEAM.map((group) => (
+                <section key={group.name} className="team-group">
+                  <div className="team-head">
+                    <h3>{group.name}</h3>
+                    <p>{group.about}</p>
+                    <span className="team-line" style={{ color: group.color }} aria-hidden="true">
+                      <svg width="14" height="12" viewBox="0 0 14 12" fill="none">
+                        <path d="M14 1.5 0 10.5" stroke="currentColor" strokeWidth="3" />
+                      </svg>
+                    </span>
                   </div>
-                </article>
+                  <ul>
+                    {group.people.map((m) => (
+                      <li key={m.name}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/assets/team/${m.photo}.webp`}
+                          alt=""
+                          width={264}
+                          height={264}
+                          loading="lazy"
+                        />
+                        <div>
+                          <strong>{m.name}</strong>
+                          <span>{m.role}</span>
+                        </div>
+                        {m.linkedin && (
+                          <a
+                            href={m.linkedin}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${m.name} على LinkedIn`}
+                          >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.83v1.5h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13v5.43h-4v-4.81c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.89h-4v-11Z" />
+                            </svg>
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
             </div>
           </section>
