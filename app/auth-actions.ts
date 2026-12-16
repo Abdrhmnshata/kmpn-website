@@ -5,14 +5,15 @@ import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getAuthClient, getUser, profileOf, GREETING_COOKIE } from "@/lib/supabase/auth";
 import {
-  addEditRequest,
+  addComment,
+  commentTarget,
   createTicket,
   getPortalData,
   removeResourceFile,
   sendResource,
   threadsTag,
 } from "@/lib/portal/notion";
-import { RESOURCE_FILES_PER_SEND, canSendResource } from "@/lib/portal/format";
+import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, canSendResource, isCommentKind } from "@/lib/portal/format";
 import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
@@ -239,30 +240,29 @@ export async function openTicket(_: FormState, form: FormData): Promise<FormStat
   return { ok: true, message: "تم استلام تذكرتك، وسيرد عليك فريقنا قريبًا." };
 }
 
-/* ------------------------------------------------------- deliverables ---- */
+/* ----------------------------------------------------------- comments ---- */
 
-export async function requestEdit(_: FormState, form: FormData): Promise<FormState> {
+/** A client's comment on one of their projects, deliverables, resources, meetings or library pieces. */
+export async function commentOnItem(_: FormState, form: FormData): Promise<FormState> {
   const user = await getUser();
-  if (!user) redirect("/login?next=/portal/deliverables/library");
+  if (!user) redirect("/login?next=/portal");
   const profile = profileOf(user);
 
-  const deliverableId = clean(form.get("deliverable"), 64);
-  const message = clean(form.get("message"), 1800);
+  const kind = clean(form.get("kind"), 20);
+  const id = clean(form.get("item"), 64);
+  const message = clean(form.get("message"), COMMENT_MAX);
   const fail = (error: string): FormState => ({ error, values: { message } });
-  if (!message) return fail("اكتب التعديل المطلوب.");
+  if (!message) return fail("اكتب تعليقك أولًا.");
   if (!profile.verified) return fail("أكّد بريدك الإلكتروني أولًا.");
 
-  // Only one of this client's own deliverables can take a comment.
-  const data = await getPortalData(profile.email);
-  if (!data.deliverables.some((d) => d.id === deliverableId)) {
-    return fail("هذا التسليم غير متاح لحسابك.");
-  }
+  // Only one of this client's own rows can take a comment.
+  const target = isCommentKind(kind) ? commentTarget(await getPortalData(profile.email), kind, id) : null;
+  if (!target) return fail("هذا العنصر غير متاح لحسابك.");
 
-  const ok = await addEditRequest({ deliverableId, name: profile.name, email: profile.email, message });
-  if (!ok) return fail("تعذّر إرسال الطلب الآن. راسلنا على a@kmpn.agency.");
-  revalidateTag(threadsTag(deliverableId));
-  revalidatePath("/portal/deliverables", "layout");
-  return { ok: true, message: "وصل طلبك لفريق كامبين، وسيظهر ردهم هنا." };
+  const ok = await addComment({ pageId: target.id, name: profile.name, email: profile.email, message });
+  if (!ok) return fail("تعذّر إرسال التعليق الآن. راسلنا على a@kmpn.agency.");
+  revalidateTag(threadsTag(target.id));
+  return { ok: true, message: "وصل تعليقك لفريق كامبين، وسيظهر ردهم هنا." };
 }
 
 /* ---------------------------------------------------------- resources ---- */
@@ -327,7 +327,8 @@ export async function sendResourceFiles(_: FormState, form: FormData): Promise<F
     email: profile.email,
   });
   if (!ok) return fail("تعذّر الإرسال الآن. حاول مرة أخرى، أو راسلنا على a@kmpn.agency.");
-  // The row's new status shows at once.
+  // The row's new status shows at once, and the note among its comments.
+  revalidateTag(threadsTag(resourceId));
   revalidateTag("portal-data");
   revalidatePath("/portal", "layout");
   return { ok: true, message: "وصل ما أرسلته لفريق كامبين، وسنراجعه ونحدّث حالة الطلب." };
@@ -356,7 +357,11 @@ export async function removeResourceFileAction(_: FormState, form: FormData): Pr
   return { ok: true, message: result === "gone" ? "الملف محذوف بالفعل." : "حُذف الملف، وأُبلغ فريقنا بالتعديل." };
 }
 
-/** A comment on one of the client's deliverables (lib/portal/client-deliveries.ts): a support ticket the team answers. */
+/**
+ * A comment on one of the client's deliverables (lib/portal/client-deliveries.ts):
+ * on its own Notion page when it has one the integration can open, else a
+ * support ticket the team answers, with a comment on it that tags them.
+ */
 export async function commentOnDelivery(_: FormState, form: FormData): Promise<FormState> {
   const user = await getUser();
   if (!user) redirect("/login?next=/portal/deliverables");
@@ -373,13 +378,14 @@ export async function commentOnDelivery(_: FormState, form: FormData): Promise<F
   const item = deliveriesFor(data.customers.map((c) => c.id)).find((d) => d.key === key);
   if (!item) return fail("هذا التسليم غير متاح لحسابك.");
 
-  const ok = await createTicket({
-    email: profile.email,
-    name: profile.name,
-    subject: commentSubject(item),
-    message,
-  });
-  if (!ok) return fail("تعذّر إرسال التعليق الآن. راسلنا على a@kmpn.agency.");
+  const from = { name: profile.name, email: profile.email };
+  if (item.page && (await addComment({ pageId: item.page, ...from, message }))) {
+    revalidateTag(threadsTag(item.page));
+  } else {
+    const ticket = await createTicket({ ...from, subject: commentSubject(item), message });
+    if (!ticket) return fail("تعذّر إرسال التعليق الآن. راسلنا على a@kmpn.agency.");
+    await addComment({ pageId: ticket, ...from, message, hint: "↩ الرد على العميل يُكتب في خانة Reply في الصفحة دي." });
+  }
   revalidateTag("delivery-comments");
   revalidatePath("/portal/deliverables", "layout");
   return { ok: true, message: "وصل تعليقك لفريق كامبين، وسيظهر ردهم هنا." };

@@ -13,12 +13,15 @@ export function MeetingDetail({
   meeting,
   notes,
   back,
+  comments,
 }: {
   meeting: Meeting;
   /** null when Notion could not be read just now. */
   notes: NoteBlock[] | null;
   /** The meetings list. */
   back: string;
+  /** «التعليقات» on the meeting, for the signed-in client. */
+  comments?: React.ReactNode;
 }) {
   const [label, tone] = meetingLabel(meeting.status, meeting.date);
   return (
@@ -41,6 +44,7 @@ export function MeetingDetail({
           {notes.length ? <Notes blocks={notes} /> : <Empty>لم يُكتب شيء في صفحة هذا الاجتماع بعد.</Empty>}
         </article>
       )}
+      {comments ? <div className="card p-card mt-body">{comments}</div> : null}
     </>
   );
 }

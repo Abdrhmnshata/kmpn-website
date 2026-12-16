@@ -205,3 +205,10 @@ export function formatMoney(amount: number | null, currency: string) {
   if (amount === null) return "—";
   return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount)} ${currency}`;
 }
+
+/** What a client can comment on; each comment lands on that row's own Notion page (lib/portal/notion.ts). */
+export const COMMENT_KINDS = ["project", "deliverable", "resource", "meeting", "library"] as const;
+export type CommentKind = (typeof COMMENT_KINDS)[number];
+export const isCommentKind = (raw: string): raw is CommentKind => (COMMENT_KINDS as readonly string[]).includes(raw);
+/** The longest comment, in characters (Notion takes 2000 in one piece). */
+export const COMMENT_MAX = 1800;

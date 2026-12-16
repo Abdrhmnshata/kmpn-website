@@ -27,6 +27,7 @@ import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
 import { ProjectsTimeline } from "./ClientDeliveries";
+import { ItemComments } from "./ItemComments";
 import { ReceiveResource, ResourceRow } from "./ResourceUpload";
 import { Icon } from "./ShellIcons";
 import { AdsSnapshot, AdsSnapshotSkeleton } from "@/components/report/AdsSnapshot";
@@ -350,7 +351,8 @@ export function DashboardView({
 
 /* ------------------------------------------------------------ projects ---- */
 
-export function ProjectsView({ data }: { data: PortalData }) {
+/** `canComment`: the signed-in client; not the team's view or the preview. */
+export function ProjectsView({ data, canComment = false }: { data: PortalData; canComment?: boolean }) {
   const { top, children } = tree(data.projects);
   const services = [...new Set(data.customers.flatMap((c) => c.services))];
   return (
@@ -382,7 +384,10 @@ export function ProjectsView({ data }: { data: PortalData }) {
                       <span className="p-meta">{formatRange(p.start, p.end)}</span>
                     ) : null}
                   </div>
-                  <Status label={label} tone={tone} />
+                  <div className="p-row-side">
+                    <Status label={label} tone={tone} />
+                  </div>
+                  <ItemComments kind="project" id={p.id} name={p.name} enabled={canComment} />
                 </div>
                 {kids.length ? (
                   <ul className="p-subs">
@@ -390,6 +395,7 @@ export function ProjectsView({ data }: { data: PortalData }) {
                       <li key={k.id}>
                         <span>{k.name}</span>
                         <Status label={projectStatus(k.status)[0]} tone={projectStatus(k.status)[1]} />
+                        <ItemComments kind="project" id={k.id} name={k.name} enabled={canComment} small />
                       </li>
                     ))}
                   </ul>
@@ -419,14 +425,17 @@ const RESOURCE_ORDER = ["awaiting from client", "partially delivered", "in revie
  * can send files, and change what they sent (a change goes back to review).
  * `receive`: the client's KC id, in the team's view of their portal; rows
  * the client sent get «تم الاستلام». The local preview gets neither.
+ * `canComment`: the signed-in client can comment on any row.
  */
 export function ResourcesView({
   data,
   canUpload = false,
+  canComment = false,
   receive,
 }: {
   data: PortalData;
   canUpload?: boolean;
+  canComment?: boolean;
   receive?: string;
 }) {
   const rank = (status: string) => RESOURCE_ORDER.indexOf(status.trim().toLowerCase());
@@ -447,6 +456,7 @@ export function ResourcesView({
         title={<h2>{r.name}</h2>}
         description={r.description}
         files={r.files}
+        comments={<ItemComments kind="resource" id={r.id} name={r.name} enabled={canComment} />}
         side={
           <>
             {r.due && waiting ? <span className="p-meta">مطلوب قبل {formatDate(r.due)}</span> : null}
@@ -490,9 +500,10 @@ export function ResourcesView({
           </summary>
           <ul className="p-mini">
             {rest.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className="cm-line">
                 <span>{r.name}</span>
                 <Status label={resourceStatus(r.status)[0]} tone={resourceStatus(r.status)[1]} />
+                <ItemComments kind="resource" id={r.id} name={r.name} enabled={canComment} small />
               </li>
             ))}
           </ul>
@@ -506,9 +517,18 @@ export function ResourcesView({
 
 /**
  * Every meeting is listed; one whose notes are signed off ("Closed & Noted",
- * meetingOpens) opens its page (components/portal/MeetingDetail.tsx) at `href(id)`.
+ * meetingOpens) opens its page (components/portal/MeetingDetail.tsx) at `href(id)`,
+ * where its comments are; any other takes comments here (`canComment`).
  */
-export function MeetingsView({ data, href }: { data: PortalData; href: (id: string) => string }) {
+export function MeetingsView({
+  data,
+  href,
+  canComment = false,
+}: {
+  data: PortalData;
+  href: (id: string) => string;
+  canComment?: boolean;
+}) {
   return (
     <>
       <PageHead title="الاجتماعات" lead="اجتماعاتك مع فريق كامبين. افتح أي اجتماع مكتمل لتقرأ محضره." />
@@ -539,6 +559,7 @@ export function MeetingsView({ data, href }: { data: PortalData; href: (id: stri
             ) : (
               <article key={m.id} className="card p-row">
                 {body}
+                <ItemComments kind="meeting" id={m.id} name={m.name} enabled={canComment} />
               </article>
             );
           })}

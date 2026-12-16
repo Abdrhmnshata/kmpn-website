@@ -113,8 +113,11 @@ export async function Deliveries({
   const view = wanted === "content" || tabs.some((t) => t.key === wanted) ? wanted! : tabs[0]?.key;
   const tabOf = view === "content" ? "ads" : view;
   const ops = opsReports.find((r) => r.id === report) ?? opsReports[0] ?? null;
-  const threads = view === "library" ? await getEditThreads(data.deliverables.map((d) => d.id)) : {};
   const items = custom.filter((d) => d.tab.key === view);
+  // Comments sit on the Notion page of the thing itself, when it has one.
+  const threads = await getEditThreads(
+    view === "library" ? data.deliverables.map((d) => d.id) : items.flatMap((i) => (i.page ? [i.page] : [])),
+  );
 
   return (
     <>
@@ -167,7 +170,7 @@ export async function Deliveries({
       ) : view === "library" ? (
         <DeliverablesView data={data} threads={threads} type={type} hrefFor={typeHref} canRequest={canRequest} />
       ) : (
-        <ClientDeliveries items={items} comments={comments} canComment={canRequest} />
+        <ClientDeliveries items={items} comments={comments} threads={threads} canComment={canRequest} />
       )}
     </>
   );

@@ -834,10 +834,6 @@
   color: var(--accent);
 }
 
-.d-request {
-  padding-top: 4px;
-}
-
 .d-request-actions {
   display: flex;
   align-items: center;
@@ -3682,6 +3678,79 @@ li.a-tr:hover {
 .cd-form {
   display: grid;
   gap: 8px;
+}
+
+/* «التعليقات» on any row (components/portal/ItemComments.tsx): the button sits
+   with the row, the box takes a full line under it. */
+/* A card that opens its comments does not stretch the ones beside it. */
+.p-list:has(.cm-box) {
+  align-items: start;
+}
+
+.cm-open {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cm-open:hover,
+.cm-open[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cm-open-small {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.cm-count {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--sunk);
+  font-size: 12.5px;
+}
+
+.cm-box {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+}
+
+.cm-box .d-threads {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cm-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.p-card > .cm-box {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cm-line {
+  flex-wrap: wrap;
 }
 
 .cd-form-label {

@@ -12,7 +12,7 @@ export default async function MeetingsPage() {
   return (
     <>
       {!data.linked ? <NotLinked verified={client.verified} /> : null}
-      <MeetingsView data={data} href={(id) => `/portal/meetings/${id}`} />
+      <MeetingsView data={data} href={(id) => `/portal/meetings/${id}`} canComment={client.verified && data.linked} />
     </>
   );
 }
