@@ -15,6 +15,7 @@ import {
   type Category,
   type Section,
 } from "./layer";
+import type { CommentKind } from "./format";
 
 /**
  * Client-portal data, read live from Notion through the layer in ./layer.ts.
@@ -28,7 +29,8 @@ import {
  *                 openFor in ./layer.ts);
  *   invoices      "Portal - Invoices" rows related to the customer, not Draft;
  *   contracts     "KMPN Dev Tasks" rows with Portal ticked and the customer;
- *   edit requests Notion comments on a deliverable's page (getEditThreads);
+ *   comments      Notion comments the client wrote on a page of theirs, and the
+ *                 team's answers to them (getEditThreads);
  *   tickets       "Portal - Support Tickets", matched on the client's email.
  *
  * Uses its own token (NOTION_PORTAL_TOKEN, server-only), separate from the
@@ -133,7 +135,7 @@ export type Contract = {
   files: { name: string; url: string }[];
 };
 
-/** One edit request (a Notion comment thread the client started). */
+/** One comment of the client's on a row of theirs (a Notion comment thread), with the team's answers. */
 export type EditThread = {
   id: string;
   messages: { fromClient: boolean; text: string; created: string }[];
@@ -1331,12 +1333,12 @@ export async function createTicket(input: {
   name: string;
   subject: string;
   message: string;
-}): Promise<boolean> {
-  if (!isNotionConfigured() || !DS.tickets) return false;
+}): Promise<string | null> {
+  if (!isNotionConfigured() || !DS.tickets) return null;
   const email = input.email.toLowerCase();
   try {
     const customers = await safely("customers", [], () => customersFor(email));
-    await notion("pages", {
+    const page = await notion<{ id: string }>("pages", {
       parent: { type: "data_source_id", data_source_id: DS.tickets },
       properties: {
         Subject: { title: [{ type: "text", text: { content: input.subject.slice(0, 200) } }] },
@@ -1347,21 +1349,85 @@ export async function createTicket(input: {
         Customer: { relation: customers.map((c) => ({ id: c.id })) },
       },
     });
-    return true;
+    return page.id;
   } catch (err) {
     console.error("[portal] Notion ticket failed:", err instanceof Error ? err.message : err);
-    return false;
+    return null;
   }
 }
 
-/* ------------------------------------------------------- edit requests ---- */
+/* ------------------------------------------------------------ comments ---- */
 
-// Edit requests are Notion comments on the deliverable's page, so the team
-// answers them where it already works. The integration needs the "Read
-// comments" and "Insert comments" capabilities.
+// What a client writes on a project, a deliverable, a requested resource, a
+// meeting or a piece of the content library is a Notion comment on that very
+// page, so the team answers it where it already works. The integration needs
+// the "Read comments" and "Insert comments" capabilities.
 
-/** First line of every request the portal posts; stripped when shown. */
-const REQUEST_HEADER = "طلب تعديل من بوابة العملاء";
+/** First line of a comment the portal posts; taken off when shown to the client. */
+const COMMENT_HEADER = "تعليق من بوابة العملاء";
+/** First line of the comment that goes with files the client sent. */
+const SENT_HEADER = "ملفات من بوابة العملاء";
+/** What the client wrote starts with one of these. */
+const CLIENT_HEADERS = [COMMENT_HEADER, SENT_HEADER];
+
+/**
+ * How the team answers a client. Notion keeps every comment of a page in one
+ * thread, the team's own talk included, so a comment reaches the client only
+ * when it starts with this word and a colon. Anything else stays internal.
+ */
+const TO_CLIENT = /^\s*للعميل\s*[:：]\s*/;
+/** Last line of each client's comment, so the team knows. Taken off like the first. */
+const REPLY_HINT = "↩ للرد على العميل ابدأ الكومنت بـ «للعميل:». أي كومنت تاني داخلي ومش بيظهر له.";
+
+/**
+ * The Notion users tagged in every comment, so Notion notifies them: the
+ * director and the accounts lead. NOTION_PORTAL_NOTIFY replaces them (user
+ * ids separated by commas; "none" tags nobody).
+ */
+const notified = () =>
+  (process.env.NOTION_PORTAL_NOTIFY?.trim() || "fcecbe91-7db5-4199-bffd-e61d86fcac5f,2a7d872b-594c-81c4-8456-000242281fea")
+    .split(/[\s,]+/)
+    .filter((id) => /^[0-9a-f-]{32,36}$/i.test(id));
+
+/** For the team, when files the client sent could not go on the row's Files column. */
+const FILES_IN_BODY = "(الملفات في محتوى الصفحة)";
+
+const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
+
+/**
+ * Posts a client's comment on a page: "<header> · <name> (<email>) · @who @who",
+ * the text from the second line on, then `hint`. Should Notion refuse the tags
+ * (someone left the workspace), the comment goes in without them.
+ */
+async function postComment(
+  pageId: string,
+  header: string,
+  from: { name: string; email: string },
+  body: string,
+  hint = REPLY_HINT,
+) {
+  const line = `${header} · ${oneLine(from.name)} (${from.email})`.slice(0, 500);
+  const plain = (content: string) => ({ type: "text", text: { content } });
+  const send = (tags: object[]) =>
+    notion("comments", {
+      parent: { page_id: pageId },
+      rich_text: [
+        plain(tags.length ? `${line} ·` : line),
+        ...tags,
+        plain(`\n${body}`.slice(0, 2000)),
+        { ...plain(`\n${hint}`), annotations: { italic: true, color: "gray" } },
+      ],
+    });
+  const tags = notified().flatMap((id) => [plain(" "), { type: "mention", mention: { type: "user", user: { id } } }]);
+  try {
+    await send(tags);
+  } catch (err) {
+    // An unknown user is a 404, like a page that cannot be opened: the second try then fails too.
+    if (!tags.length || ![400, 404].includes((err as { status?: number }).status ?? 0)) throw err;
+    console.error("[portal] comment tags refused, sent without them:", (err as Error).message);
+    await send([]);
+  }
+}
 
 type NotionComment = {
   id: string;
@@ -1375,89 +1441,95 @@ let botId: Promise<string> | null = null;
 const integrationId = () => (botId ??= notion<{ id: string }>("users/me").then((u) => u.id));
 
 /**
- * The client's edit-request threads per deliverable. Only threads the portal
- * started are returned: the team's own discussions on the same page stay
- * internal. Team replies show as "فريق كامبين", never by name.
+ * The client's comments per page, newest first, each with the team's answers
+ * to it: the comments that start with «للعميل:» (TO_CLIENT). The team's own
+ * talk on the page stays internal. Answers show as "فريق كامبين", never by
+ * name. Comments the team resolves in Notion are no longer given by its API,
+ * so they go from the portal too. A page that cannot be read is missing from
+ * the result. The caller must check the pages are this client's.
  */
-export async function getEditThreads(deliverableIds: string[]): Promise<Record<string, EditThread[]>> {
-  if (!isNotionConfigured() || deliverableIds.length === 0) return {};
+export async function getEditThreads(pageIds: string[]): Promise<Record<string, EditThread[]>> {
+  if (!isNotionConfigured() || pageIds.length === 0) return {};
   try {
     const me = await integrationId();
     const out: Record<string, EditThread[]> = {};
-    // A few at a time: Notion allows about 3 requests a second. Each
-    // deliverable's threads are kept for a minute, so only the first visit
-    // reads them, and a new request clears its own (threadsTag).
-    for (let i = 0; i < deliverableIds.length; i += 3) {
+    // A few at a time: Notion allows about 3 requests a second. Each page's
+    // threads are kept for a minute, so only the first visit reads them, and
+    // a new comment clears its own (threadsTag).
+    for (let i = 0; i < pageIds.length; i += 3) {
       await Promise.all(
-        deliverableIds.slice(i, i + 3).map(async (id) => {
-          out[id] = await unstable_cache(() => readThreads(id, me), ["portal-threads-v1", id], {
-            revalidate: DATA_SECONDS,
-            tags: ["portal", threadsTag(id)],
-          })();
+        pageIds.slice(i, i + 3).map(async (id) => {
+          const threads = await safely("comments", null, () =>
+            unstable_cache(() => readThreads(id, me), ["portal-threads-v4", id], {
+              revalidate: DATA_SECONDS,
+              tags: ["portal", threadsTag(id)],
+            })(),
+          );
+          if (threads) out[id] = threads;
         }),
       );
     }
     return out;
   } catch (err) {
-    console.error("[portal] edit threads:", err instanceof Error ? err.message : err);
+    console.error("[portal] comments:", err instanceof Error ? err.message : err);
     return {};
   }
 }
 
-/** The cache tag of one deliverable's edit threads. */
-export const threadsTag = (deliverableId: string) => `portal-threads-${deliverableId.replace(/-/g, "")}`;
+/** The cache tag of one page's comment threads. */
+export const threadsTag = (pageId: string) => `portal-threads-${pageId.replace(/-/g, "")}`;
 
 async function readThreads(id: string, me: string): Promise<EditThread[]> {
   const res = await notion<{ results: NotionComment[] }>(`comments?block_id=${id}&page_size=100`);
-  const threads = new Map<string, NotionComment[]>();
-  for (const c of res.results) {
-    threads.set(c.discussion_id, [...(threads.get(c.discussion_id) ?? []), c]);
+  // Notion gives the time to the minute only, and lists the oldest first: a
+  // stable sort keeps that order inside a minute.
+  const list = [...res.results].sort((a, b) => a.created_time.localeCompare(b.created_time));
+  const threads: EditThread[] = [];
+  for (const c of list) {
+    const body = c.rich_text.map((t) => t.plain_text).join("");
+    if (c.created_by.id === me) {
+      if (!CLIENT_HEADERS.some((h) => body.startsWith(h))) continue;
+      // The first line names the client and the last ones guide the team.
+      const text = body.split("\n").slice(1).join("\n").replace(REPLY_HINT, "").replace(FILES_IN_BODY, "").trim();
+      threads.push({ id: c.id, messages: [{ fromClient: true, text: text || body, created: c.created_time }] });
+    } else if (TO_CLIENT.test(body)) {
+      const text = body.replace(TO_CLIENT, "").trim();
+      if (text) threads.at(-1)?.messages.push({ fromClient: false, text, created: c.created_time });
+    }
   }
-  return [...threads.values()]
-    .map((list) => list.sort((a, b) => a.created_time.localeCompare(b.created_time)))
-    .filter((list) => list[0].created_by.id === me)
-    .map((list) => ({
-      id: list[0].discussion_id,
-      messages: list.map((c) => {
-        const fromClient = c.created_by.id === me;
-        const body = c.rich_text.map((t) => t.plain_text).join("");
-        return {
-          fromClient,
-          // The portal's header line names the client for the team.
-          text: fromClient ? body.split("\n").slice(1).join("\n").trim() || body : body,
-          created: c.created_time,
-        };
-      }),
-    }))
-    .sort((a, b) => b.messages[0].created.localeCompare(a.messages[0].created));
+  return threads.reverse();
 }
 
 /**
- * Posts a client's edit request as a comment on the deliverable's page. The
- * caller must check the deliverable is one of this client's.
+ * The row a client may comment on: one of their own, of that kind, that the
+ * portal shows them (a closed section has none). Null for anything else.
  */
-export async function addEditRequest(input: {
-  deliverableId: string;
+export function commentTarget(data: PortalData, kind: CommentKind, id: string): { id: string; name: string } | null {
+  const rows: Record<CommentKind, { id: string; name: string }[]> = {
+    project: data.projects,
+    deliverable: data.deliverables,
+    resource: data.resources,
+    meeting: data.meetings,
+    library: data.library,
+  };
+  return rows[kind].find((row) => row.id === id) ?? null;
+}
+
+/** Posts a client's comment on a page. The caller must check the page is one of this client's (commentTarget). */
+export async function addComment(input: {
+  pageId: string;
   name: string;
   email: string;
   message: string;
+  /** How the team answers, when it is not by a comment. */
+  hint?: string;
 }): Promise<boolean> {
   if (!isNotionConfigured()) return false;
   try {
-    await notion("comments", {
-      parent: { page_id: input.deliverableId },
-      rich_text: [
-        {
-          type: "text",
-          text: {
-            content: `${REQUEST_HEADER} · ${input.name} (${input.email})\n${input.message}`.slice(0, 2000),
-          },
-        },
-      ],
-    });
+    await postComment(input.pageId, COMMENT_HEADER, input, input.message, input.hint);
     return true;
   } catch (err) {
-    console.error("[portal] edit request:", err instanceof Error ? err.message : err);
+    console.error("[portal] comment:", err instanceof Error ? err.message : err);
     return false;
   }
 }
@@ -1470,9 +1542,6 @@ export async function addEditRequest(input: {
 // the row moves to "In reviewing", and a comment on the row says who sent
 // what, so the team sees it where it already works. Needs the "Update
 // content" capability (KC rows are already edited) and "Insert comments".
-
-/** First line of the comment the portal posts on a resource row. */
-const SENT_HEADER = "ملفات من بوابة العملاء";
 
 /** The status a row moves to once the client sends something, or changes what they sent. */
 const REVIEW_STATUS = "In reviewing";
@@ -1618,17 +1687,17 @@ export async function sendResource(input: {
     // The comment tells the team. The files are already in, so a refused
     // comment (the integration lacks "Insert comments") does not fail the
     // send; the client's note then goes into the page body, so it is kept.
-    const lines = [
-      `${SENT_HEADER} · ${input.name} (${input.email})`,
+    const text = [
       input.note,
       ...input.uploads.map((u) => `• ${u.name}`),
       ...(input.link ? [`• ${input.link}`] : []),
-      onProperty ? "" : "(الملفات في محتوى الصفحة)",
-    ].filter(Boolean);
-    const text = lines.join("\n").slice(0, 2000);
+      onProperty ? "" : FILES_IN_BODY,
+    ]
+      .filter(Boolean)
+      .join("\n");
     let commented = true;
     try {
-      await notion("comments", { parent: { page_id: page.id }, rich_text: [{ type: "text", text: { content: text } }] });
+      await postComment(page.id, SENT_HEADER, input, text);
     } catch (err) {
       commented = false;
       console.error("[portal] resource comment:", err instanceof Error ? err.message : err);
@@ -1637,7 +1706,7 @@ export async function sendResource(input: {
       await safely("resource note", null, () =>
         notion(
           `blocks/${page.id}/children`,
-          { children: [{ type: "callout", callout: { icon: { type: "emoji", emoji: "📎" }, rich_text: [{ type: "text", text: { content: text } }] } }] },
+          { children: [{ type: "callout", callout: { icon: { type: "emoji", emoji: "📎" }, rich_text: [{ type: "text", text: { content: `${SENT_HEADER} · ${input.name} (${input.email})\n${text}`.slice(0, 2000) } }] } }] },
           "PATCH",
         ),
       );

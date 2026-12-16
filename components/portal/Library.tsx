@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LibraryItem, LibraryStage } from "@/lib/portal/notion";
 import { formatMonth } from "@/lib/portal/format";
+import { ItemComments } from "./ItemComments";
 
 /**
  * «مكتبة المحتوى»: the content KMPN makes for the client, grouped by month.
@@ -68,7 +69,7 @@ function Progress({ item }: { item: LibraryItem }) {
   );
 }
 
-export function LibraryGrid({ items }: { items: LibraryItem[] }) {
+export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[]; canComment?: boolean }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [broken, setBroken] = useState<Record<string, true>>({});
@@ -176,12 +177,12 @@ export function LibraryGrid({ items }: { items: LibraryItem[] }) {
         </section>
       ))}
 
-      <PieceDialog item={open} onClose={() => setOpenId(null)} />
+      <PieceDialog item={open} canComment={canComment} onClose={() => setOpenId(null)} />
     </div>
   );
 }
 
-function PieceDialog({ item, onClose }: { item: LibraryItem | null; onClose: () => void }) {
+function PieceDialog({ item, canComment, onClose }: { item: LibraryItem | null; canComment: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -314,6 +315,7 @@ function PieceDialog({ item, onClose }: { item: LibraryItem | null; onClose: () 
               </div>
             ) : null}
             {player ? <p className="p-meta lib-hint">إذا لم يعمل الفيديو هنا، افتحه من درايف.</p> : null}
+            <ItemComments key={item.id} kind="library" id={item.id} name={item.name} enabled={canComment} />
           </div>
         </div>
       ) : null}

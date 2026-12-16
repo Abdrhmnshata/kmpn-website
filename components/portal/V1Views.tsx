@@ -10,12 +10,12 @@ import {
   formatMonth,
 } from "@/lib/portal/format";
 import { Empty, PageHead, Status } from "./Bits";
-import { EditRequest } from "./EditRequest";
+import { ItemComments } from "./ItemComments";
 import { LibraryGrid } from "./Library";
 
 /**
- * Portal V1 sections (Notion page "Sign Up System"): deliverables with edit
- * requests and contracts, plus the «قريبًا» screen for the V2 sections.
+ * Portal V1 sections (Notion page "Sign Up System"): deliverables with their
+ * comments and contracts, plus the «قريبًا» screen for the V2 sections.
  */
 
 /* ------------------------------------------------------------ previews ---- */
@@ -84,37 +84,14 @@ function Files({ files }: { files: DeliverableFile[] }) {
   );
 }
 
-function Threads({ threads }: { threads: EditThread[] }) {
-  if (!threads.length) return null;
-  return (
-    <div className="d-threads">
-      <strong className="d-threads-title">طلبات التعديل</strong>
-      {threads.map((t) => {
-        const answered = t.messages.some((m) => !m.fromClient);
-        return (
-          <div key={t.id} className="d-thread">
-            {t.messages.map((m, i) => (
-              <div key={i} className={m.fromClient ? "d-msg d-msg-client" : "d-msg d-msg-team"}>
-                <span className="d-msg-who">{m.fromClient ? "طلبك" : "فريق كامبين"}</span>
-                <p>{m.text}</p>
-                <span className="p-meta">{formatDate(m.created)}</span>
-              </div>
-            ))}
-            {answered ? null : <span className="p-meta">بانتظار رد الفريق</span>}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function DeliverableCard({
   d,
   threads,
   canRequest,
 }: {
   d: Deliverable;
-  threads: EditThread[];
+  /** Missing when they could not be read just now: the box then reads them itself. */
+  threads?: EditThread[];
   canRequest: boolean;
 }) {
   const [label, tone] = deliverableStatus(d.status);
@@ -135,8 +112,7 @@ function DeliverableCard({
         <Status label={label} tone={tone} />
       </div>
       <Files files={d.files} />
-      <Threads threads={threads} />
-      <EditRequest deliverableId={d.id} enabled={canRequest} />
+      <ItemComments kind="deliverable" id={d.id} name={d.name} enabled={canRequest} initial={threads} />
     </article>
   );
 }
@@ -198,7 +174,7 @@ export function DeliverablesView({
       {showLibrary ? (
         <section className="lib-section">
           {list.length ? <h2 className="p-sub">مكتبة المحتوى</h2> : null}
-          <LibraryGrid items={library} />
+          <LibraryGrid items={library} canComment={canRequest} />
         </section>
       ) : null}
 
@@ -210,7 +186,7 @@ export function DeliverablesView({
               <h2 className="p-sub">{month}</h2>
               <div className="p-list">
                 {items.map((d) => (
-                  <DeliverableCard key={d.id} d={d} threads={threads[d.id] ?? []} canRequest={canRequest} />
+                  <DeliverableCard key={d.id} d={d} threads={threads[d.id]} canRequest={canRequest} />
                 ))}
               </div>
             </section>

@@ -8,6 +8,8 @@ import {
   type TimelineStage,
 } from "@/lib/portal/client-deliveries";
 import { formatDate } from "@/lib/portal/format";
+import type { EditThread } from "@/lib/portal/notion";
+import { CommentThreads } from "./CommentThreads";
 import { DeliveryCommentForm } from "./DeliveryCommentForm";
 import { SiteFrame } from "./SiteFrame";
 import { Status } from "./Bits";
@@ -20,10 +22,14 @@ import { Status } from "./Bits";
 export async function ClientDeliveries({
   items,
   comments,
+  threads,
   canComment,
 }: {
   items: ClientDelivery[];
+  /** Comments kept as support tickets, by the deliverable's key. */
   comments: Record<string, DeliveryComment[]>;
+  /** Comments on the deliverables' own Notion pages, by page id. */
+  threads: Record<string, EditThread[]>;
   canComment: boolean;
 }) {
   const timelines = new Map(
@@ -50,7 +56,11 @@ export async function ClientDeliveries({
           ) : (
             <Site item={item} />
           )}
-          <Comments item={item} thread={comments[item.key] ?? []} canComment={canComment} />
+          <Comments
+            item={item}
+            threads={byDate([...(comments[item.key] ?? []).map(ticketThread), ...((item.page && threads[item.page]) || [])])}
+            canComment={canComment}
+          />
         </article>
       ))}
     </div>
@@ -360,39 +370,35 @@ const PLACEHOLDER: Record<ClientDelivery["kind"], string> = {
   site: "ملاحظاتك على الصفحة: قسم معيّن، نص، زر، شكلها على الموبايل…",
 };
 
-const STAMP = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+/** A comment kept as a support ticket, as a thread: the message, then the team's Reply. */
+const ticketThread = (c: DeliveryComment): EditThread => ({
+  id: c.id,
+  messages: [
+    { fromClient: true, text: c.message, created: c.created },
+    ...(c.reply ? [{ fromClient: false, text: c.reply, created: "" }] : []),
+  ],
+});
+
+/** Oldest first; the Notion ones come newest first, and only to the minute. */
+const byDate = (threads: EditThread[]) =>
+  threads.reverse().sort((a, b) => a.messages[0].created.localeCompare(b.messages[0].created));
 
 function Comments({
   item,
-  thread,
+  threads,
   canComment,
 }: {
   item: ClientDelivery;
-  thread: DeliveryComment[];
+  threads: EditThread[];
   canComment: boolean;
 }) {
   return (
     <section className="cd-comments" aria-label={`التعليقات على ${item.title}`}>
       <h3>
-        التعليقات {thread.length ? <span className="num cd-count">{thread.length}</span> : null}
+        التعليقات {threads.length ? <span className="num cd-count">{threads.length}</span> : null}
       </h3>
-      {thread.length ? (
-        <div className="d-threads">
-          {thread.map((c) => (
-            <div key={c.id} className="d-thread">
-              <div className="d-msg d-msg-client">
-                <span className="d-msg-who">أنت · {STAMP.format(new Date(c.created))}</span>
-                <p>{c.message}</p>
-              </div>
-              {c.reply ? (
-                <div className="d-msg d-msg-team">
-                  <span className="d-msg-who">فريق كامبين</span>
-                  <p>{c.reply}</p>
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
+      {threads.length ? (
+        <CommentThreads threads={threads} />
       ) : (
         <p className="cd-muted">لا توجد تعليقات بعد. أي ملاحظة تكتبها تصل لفريق كامبين مباشرة، ويظهر ردهم هنا.</p>
       )}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { portalData, sectionOpen } from "@/lib/portal/session";
-import { getMeetingNotes, meetingOf } from "@/lib/portal/notion";
+import { getEditThreads, getMeetingNotes, meetingOf } from "@/lib/portal/notion";
+import { ItemComments } from "@/components/portal/ItemComments";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
 import { ComingSoon } from "@/components/portal/V1Views";
 
@@ -13,6 +14,13 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   // Only one of this client's own meetings, signed off (an unconfirmed email has none).
   const meeting = meetingOf(data, id);
   if (!meeting) notFound();
-  const notes = await getMeetingNotes(meeting);
-  return <MeetingDetail meeting={meeting} notes={notes} back="/portal/meetings" />;
+  const [notes, threads] = await Promise.all([getMeetingNotes(meeting), getEditThreads([meeting.id])]);
+  return (
+    <MeetingDetail
+      meeting={meeting}
+      notes={notes}
+      back="/portal/meetings"
+      comments={<ItemComments kind="meeting" id={meeting.id} name={meeting.name} enabled initial={threads[meeting.id]} start />}
+    />
+  );
 }

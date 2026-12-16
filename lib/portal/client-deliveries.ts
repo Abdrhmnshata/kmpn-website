@@ -22,8 +22,10 @@ import { isNotionConfigured, notionQuery, ticketsSource, type NotionPage, type N
  * too: it sits in the server-only variable its option names (linkEnv).
  * Until its source is set, a deliverable, or that option, is not shown.
  *
- * Every deliverable takes comments: rows of "Portal - Support Tickets"
- * titled «تعليق على «…»», which the team answers in Reply as usual.
+ * Every deliverable takes comments. One with its own Notion page (`page`)
+ * gets them there, like any other row of the portal. Without a page, or
+ * while the integration cannot open it, they are rows of "Portal - Support
+ * Tickets" titled «تعليق على «…»», which the team answers in Reply.
  */
 
 export type DeliveryOption = {
@@ -57,6 +59,8 @@ type Base = {
    * key when not given.
    */
   source?: string;
+  /** Its row in Notion's "Client Deliverables": where comments on it go. */
+  page?: string;
 };
 
 export type ClientDelivery = Base &
@@ -90,6 +94,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
       },
       {
         key: "arbah-profile",
+        page: "436c45aa-cc37-81c4-844c-daafe3672bed",
         tab: { key: "files", label: "الملفات الجاهزة" },
         kind: "files",
         title: "الملف التعريفي لأرباح",
@@ -161,6 +166,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
       },
       {
         key: "arbah-landing",
+        page: "436c45aa-cc37-8182-bb66-dbe8158ce043",
         tab: { key: "landing", label: "صفحة الهبوط" },
         kind: "site",
         title: "صفحة الهبوط",
@@ -170,6 +176,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
       },
       {
         key: "arbah-blog",
+        page: "436c45aa-cc37-81d6-b5cb-c8886a2b1441",
         tab: { key: "blog", label: "المدونة" },
         kind: "site",
         title: "مدونة أرباح",
@@ -179,6 +186,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
       },
       {
         key: "arbah-map",
+        page: "436c45aa-cc37-816e-adbb-fbcbe9fda8ba",
         tab: { key: "map", label: "خريطة استقطاب العملاء" },
         kind: "site",
         title: "خريطة استقطاب عملاء أرباح",

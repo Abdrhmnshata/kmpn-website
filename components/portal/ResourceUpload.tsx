@@ -106,6 +106,7 @@ export function ResourceRow({
   title,
   description,
   files,
+  comments,
   side,
   canUpload,
   waiting,
@@ -116,6 +117,8 @@ export function ResourceRow({
   description: string;
   /** What is on the row already (what the client sent). */
   files: { name: string; url: string }[];
+  /** «التعليقات» on the row (./ItemComments.tsx). */
+  comments?: React.ReactNode;
   /** The due date and status, rendered by the server. */
   side: React.ReactNode;
   canUpload: boolean;
@@ -358,6 +361,7 @@ export function ResourceRow({
         {side}
         {button}
       </div>
+      {comments}
       {sent ? (
         <div className="ru-wrap">
           <Notice message={state.message} />

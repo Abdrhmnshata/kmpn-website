@@ -12,7 +12,7 @@ export default async function ResourcesPage() {
   return (
     <>
       {!data.linked ? <NotLinked verified={client.verified} /> : null}
-      <ResourcesView data={data} canUpload={client.verified && data.linked} />
+      <ResourcesView data={data} canUpload={client.verified && data.linked} canComment={client.verified && data.linked} />
     </>
   );
 }

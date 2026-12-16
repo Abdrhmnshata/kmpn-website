@@ -9,7 +9,7 @@ export default async function ProjectsPage() {
   return (
     <>
       {!data.linked ? <NotLinked verified={client.verified} /> : null}
-      <ProjectsView data={data} />
+      <ProjectsView data={data} canComment={client.verified && data.linked} />
     </>
   );
 }
