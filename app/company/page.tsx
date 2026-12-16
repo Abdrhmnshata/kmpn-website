@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CtaSection } from "@/components/CtaSection";
+import { FilmHero } from "@/components/company/FilmHero";
 import { NumbersPanel } from "@/components/home/NumbersPanel";
 
 export const metadata: Metadata = {
@@ -136,34 +137,31 @@ export default function CompanyPage() {
       <Header />
 
       <main id="top">
-        <div className="hero-zone" data-tone="aqua">
-          <div className="container">
-            {/* --------------------------------------------- 01 About ---- */}
-            <section
+        {/* ------------------------------------------------- 01 About ---- */}
+        <FilmHero />
+
+        <div className="container">
+          {/* --------------------------------------------- 02 Story ---- */}
+          <section
+            style={{
+              padding: "clamp(28px, 3.4vw, 48px) 0 clamp(48px, 6vw, 80px)",
+              display: "grid",
+              gap: "clamp(24px, 2.8vw, 36px)",
+            }}
+          >
+            <div
               style={{
-                padding: "clamp(40px, 6vw, 80px) 0 clamp(32px, 4vw, 48px)",
-                display: "grid",
-                gap: 18,
-                maxWidth: 760,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "18px 56px",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              <span className="pill" style={{ justifySelf: "start" }}>
-                <span className="dot" />
-                عن كامبين
-              </span>
-              <h1
-                style={{
-                  fontSize: "clamp(34px, 5.2vw, 60px)",
-                  lineHeight: 1.3,
-                  fontWeight: 700,
-                  textWrap: "balance",
-                }}
-              >
-                رحلتنا بدأت بإطلاق متاجر حقيقية ونشرها،{" "}
-                <span style={{ color: "var(--accent)" }}>ليست بداية إنشاء وكالة</span>.
-              </h1>
               <p
                 style={{
+                  flex: "1 1 min(100%, 520px)",
+                  maxWidth: 640,
                   fontSize: 17,
                   lineHeight: 1.9,
                   color: "var(--fg2)",
@@ -174,58 +172,46 @@ export default function CompanyPage() {
                 سنوات في 2018، بمتجر Vroots. منحتنا هذه التجربة فهمًا حقيقيًا
                 لتحديات التجارة الإلكترونية، وأكسبتنا خبرة عملية مكنتنا من:
               </p>
-            </section>
-          </div>
-        </div>
-
-        <div className="container">
-          {/* --------------------------------------------- 02 Story ---- */}
-          <section
-            style={{
-              padding: "0 0 clamp(48px, 6vw, 80px)",
-              display: "grid",
-              gap: 24,
-            }}
-          >
-            <ul
-              style={{
-                margin: 0,
-                padding: 0,
-                listStyle: "none",
-                display: "grid",
-                gap: 10,
-                maxWidth: 640,
-              }}
-            >
-              {GAINS.map((g) => (
-                <li
-                  key={g}
-                  style={{
-                    display: "flex",
-                    gap: 10,
-                    alignItems: "flex-start",
-                    lineHeight: 1.75,
-                  }}
-                >
-                  <span
+              <ul
+                style={{
+                  flex: "0 1 380px",
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
+                  display: "grid",
+                  gap: 10,
+                }}
+              >
+                {GAINS.map((g) => (
+                  <li
+                    key={g}
                     style={{
-                      flex: "none",
-                      width: 22,
-                      height: 22,
-                      borderRadius: "50%",
-                      background: "var(--fg)",
-                      color: "var(--bg)",
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      gap: 10,
+                      alignItems: "flex-start",
+                      lineHeight: 1.75,
                     }}
                   >
-                    <Check />
-                  </span>
-                  <span>{g}</span>
-                </li>
-              ))}
-            </ul>
+                    <span
+                      style={{
+                        flex: "none",
+                        width: 22,
+                        height: 22,
+                        borderRadius: "50%",
+                        background: "var(--fg)",
+                        color: "var(--bg)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Check />
+                    </span>
+                    <span>{g}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <ol
               style={{
