@@ -133,6 +133,33 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
         ],
       },
       {
+        key: "arbah-proposals",
+        tab: { key: "proposals", label: "بورتال العروض" },
+        kind: "files",
+        title: "بورتال عروض الأسعار",
+        badge: "نسخة تجريبية",
+        date: "2026-12-16",
+        lead: "نظام يصدر منه فريقك عروض الأسعار لعملاء أرباح: تكتب بيانات العميل، فيخرج العرض بهوية أرباح، ومعه رابط يوافق منه العميل. الأسعار الحالية للتجربة حتى تؤكّدها.",
+        source: "arbah-profile", // the sample PDF sits in the profile's artifact
+        options: [
+          {
+            // Opens in its own tab: the portal signs its staff in and refuses to be framed.
+            label: "النظام",
+            title: "البورتال نفسه",
+            text: "الدخول بالبريد وكلمة المرور. فريق كامبين يرسل لك بيانات حسابك.",
+            href: "https://arbah-portal.vercel.app/",
+            action: "افتح البورتال",
+          },
+          {
+            label: "النموذج",
+            title: "نموذج عرض PDF",
+            text: "9 صفحات، 1 ميجابايت، لعميل غير حقيقي. زر الموافقة يعمل في العروض الفعلية فقط.",
+            file: { path: "proposal-sample.pdf", name: "Arbah-Proposal-Sample.pdf", type: "pdf" },
+            action: "تحميل النموذج",
+          },
+        ],
+      },
+      {
         key: "arbah-landing",
         tab: { key: "landing", label: "صفحة الهبوط" },
         kind: "site",
