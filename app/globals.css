@@ -533,6 +533,28 @@ body {
     height: auto;
     aspect-ratio: 9 / 16;
   }
+
+  /* While the portrait film plays, the stage takes the film's own 9:16 shape,
+     so no black bars show beside it. A phone too short for that loses a sliver
+     of the film's top and bottom instead. */
+  .film-hero[data-playing="true"]:has([data-shape="portrait"]) {
+    height: clamp(600px, (100vw - 16px) * 16 / 9, max(600px, 100svh - 20px));
+  }
+}
+
+/* Same idea for the wide film on a tablet: no bars above and below it. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .film-hero[data-playing="true"]:has([data-shape="landscape"]) {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 639px) and (max-aspect-ratio: 7 / 10) {
+  .film-hero-player[data-shape="portrait"] video {
+    object-fit: cover;
+    object-position: 50% 35%;
+  }
 }
 
 /* ---- Company page: team. Nine people fill whole rows: 4 + 5 on desktop,
