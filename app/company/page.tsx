@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CtaSection } from "@/components/CtaSection";
+import { FilmHero } from "@/components/company/FilmHero";
 import { NumbersPanel } from "@/components/home/NumbersPanel";
 
 export const metadata: Metadata = {
@@ -61,7 +62,8 @@ const FOUNDATIONS = [
   },
 ];
 
-const TEAM = [
+// linkedin is optional: without it the card shows no button
+const TEAM: { name: string; role: string; photo: string; linkedin?: string }[] = [
   {
     name: "عبدالرحمن شطا",
     role: "المؤسس والمدير التنفيذي",
@@ -88,6 +90,31 @@ const TEAM = [
     role: "مدير تسويق",
     photo: "/assets/team-moaaz.png",
     linkedin: "https://www.linkedin.com/in/moaazhamdy/",
+  },
+  {
+    name: "أميرة S",
+    role: "مبرمج شوبيفاي",
+    photo: "/assets/team-amira.webp",
+  },
+  {
+    name: "محمود خلف",
+    role: "مدير عمليات",
+    photo: "/assets/team-khalaf.webp",
+  },
+  {
+    name: "حديدي",
+    role: "مدير حسابات",
+    photo: "/assets/team-hadidi.webp",
+  },
+  {
+    name: "عبدالرحمن زايد",
+    role: "جونيور ميديا باير",
+    photo: "/assets/team-zayed.webp",
+  },
+  {
+    name: "أنس",
+    role: "محرر فيديو ومصمم موشن جرافيك",
+    photo: "/assets/team-anas.webp",
   },
 ];
 
@@ -136,34 +163,31 @@ export default function CompanyPage() {
       <Header />
 
       <main id="top">
-        <div className="hero-zone" data-tone="aqua">
-          <div className="container">
-            {/* --------------------------------------------- 01 About ---- */}
-            <section
+        {/* ------------------------------------------------- 01 About ---- */}
+        <FilmHero />
+
+        <div className="container">
+          {/* --------------------------------------------- 02 Story ---- */}
+          <section
+            style={{
+              padding: "clamp(28px, 3.4vw, 48px) 0 clamp(48px, 6vw, 80px)",
+              display: "grid",
+              gap: "clamp(24px, 2.8vw, 36px)",
+            }}
+          >
+            <div
               style={{
-                padding: "clamp(40px, 6vw, 80px) 0 clamp(32px, 4vw, 48px)",
-                display: "grid",
-                gap: 18,
-                maxWidth: 760,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "18px 56px",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              <span className="pill" style={{ justifySelf: "start" }}>
-                <span className="dot" />
-                عن كامبين
-              </span>
-              <h1
-                style={{
-                  fontSize: "clamp(34px, 5.2vw, 60px)",
-                  lineHeight: 1.3,
-                  fontWeight: 700,
-                  textWrap: "balance",
-                }}
-              >
-                رحلتنا بدأت بإطلاق متاجر حقيقية ونشرها،{" "}
-                <span style={{ color: "var(--accent)" }}>ليست بداية إنشاء وكالة</span>.
-              </h1>
               <p
                 style={{
+                  flex: "1 1 min(100%, 520px)",
+                  maxWidth: 640,
                   fontSize: 17,
                   lineHeight: 1.9,
                   color: "var(--fg2)",
@@ -174,58 +198,46 @@ export default function CompanyPage() {
                 سنوات في 2018، بمتجر Vroots. منحتنا هذه التجربة فهمًا حقيقيًا
                 لتحديات التجارة الإلكترونية، وأكسبتنا خبرة عملية مكنتنا من:
               </p>
-            </section>
-          </div>
-        </div>
-
-        <div className="container">
-          {/* --------------------------------------------- 02 Story ---- */}
-          <section
-            style={{
-              padding: "0 0 clamp(48px, 6vw, 80px)",
-              display: "grid",
-              gap: 24,
-            }}
-          >
-            <ul
-              style={{
-                margin: 0,
-                padding: 0,
-                listStyle: "none",
-                display: "grid",
-                gap: 10,
-                maxWidth: 640,
-              }}
-            >
-              {GAINS.map((g) => (
-                <li
-                  key={g}
-                  style={{
-                    display: "flex",
-                    gap: 10,
-                    alignItems: "flex-start",
-                    lineHeight: 1.75,
-                  }}
-                >
-                  <span
+              <ul
+                style={{
+                  flex: "0 1 380px",
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
+                  display: "grid",
+                  gap: 10,
+                }}
+              >
+                {GAINS.map((g) => (
+                  <li
+                    key={g}
                     style={{
-                      flex: "none",
-                      width: 22,
-                      height: 22,
-                      borderRadius: "50%",
-                      background: "var(--fg)",
-                      color: "var(--bg)",
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      gap: 10,
+                      alignItems: "flex-start",
+                      lineHeight: 1.75,
                     }}
                   >
-                    <Check />
-                  </span>
-                  <span>{g}</span>
-                </li>
-              ))}
-            </ul>
+                    <span
+                      style={{
+                        flex: "none",
+                        width: 22,
+                        height: 22,
+                        borderRadius: "50%",
+                        background: "var(--fg)",
+                        color: "var(--bg)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Check />
+                    </span>
+                    <span>{g}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <ol
               style={{
@@ -483,13 +495,7 @@ export default function CompanyPage() {
                 فريق عمل <span style={{ color: "var(--accent)" }}>كامبين</span>
               </h2>
             </div>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(min(46%, 240px), 1fr))",
-                gap: 12,
-              }}
-            >
+            <div className="team-grid">
               {TEAM.map((m) => (
                 <article
                   key={m.name}
@@ -536,7 +542,7 @@ export default function CompanyPage() {
                       position: "absolute",
                       insetInline: 0,
                       bottom: 0,
-                      padding: "14px 16px",
+                      padding: "14px 8px",
                       display: "grid",
                       gap: 2,
                       color: "#FAF7F2",
@@ -548,33 +554,33 @@ export default function CompanyPage() {
                     >
                       {m.name}
                     </strong>
-                    <span
-                      style={{ fontSize: "clamp(12px, 1.3vw, 14px)", color: "#C4BEB1" }}
-                    >
-                      {m.role}
-                    </span>
-                    <a
-                      href={m.linkedin}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${m.name} على LinkedIn`}
-                      style={{
-                        justifySelf: "center",
-                        marginTop: 6,
-                        display: "inline-grid",
-                        placeItems: "center",
-                        width: 30,
-                        height: 30,
-                        borderRadius: 8,
-                        color: "#FAF7F2",
-                        background: "rgba(250,247,242,.12)",
-                        border: "1px solid rgba(250,247,242,.22)",
-                      }}
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.83v1.5h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13v5.43h-4v-4.81c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.89h-4v-11Z" />
-                      </svg>
-                    </a>
+                    <span className="team-role">{m.role}</span>
+                    {m.linkedin ? (
+                      <a
+                        href={m.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${m.name} على LinkedIn`}
+                        style={{
+                          justifySelf: "center",
+                          marginTop: 6,
+                          display: "inline-grid",
+                          placeItems: "center",
+                          width: 30,
+                          height: 30,
+                          borderRadius: 8,
+                          color: "#FAF7F2",
+                          background: "rgba(250,247,242,.12)",
+                          border: "1px solid rgba(250,247,242,.22)",
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9.75h4v11H3v-11Zm6.5 0h3.83v1.5h.05c.53-1 1.84-2.06 3.79-2.06 4.05 0 4.8 2.66 4.8 6.13v5.43h-4v-4.81c0-1.15-.02-2.63-1.6-2.63-1.6 0-1.85 1.25-1.85 2.55v4.89h-4v-11Z" />
+                        </svg>
+                      </a>
+                    ) : (
+                      <span aria-hidden="true" className="team-nolink" />
+                    )}
                   </div>
                 </article>
               ))}

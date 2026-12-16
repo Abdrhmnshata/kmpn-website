@@ -35,6 +35,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+
+  /**
+   * The company film is tens of megabytes: keep it in the browser instead of
+   * asking again on every visit. Files there carry a version in their name.
+   */
+  async headers() {
+    return [
+      {
+        source: "/assets/story/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
