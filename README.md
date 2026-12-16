@@ -57,6 +57,13 @@ phones, and a still and a silent loop for each. Browsers keep them for a year
 (`next.config.ts`), so a new cut goes in under a new name (`-v2`), never over
 the old one. Chapter times are in the component.
 
+## Team (company page)
+
+People are in `TEAM` in `app/company/page.tsx`. Photos are square, black and
+white, on the dark studio backdrop, 960 px webp in `public/assets/team-*.webp`.
+Without a `linkedin` the card shows no button. `.team-grid` in `globals.css` is
+laid out for nine people (4 + 5 on desktop): change it when the number changes.
+
 ## Portfolio (Notion)
 
 `/portfolio` (أعمالنا) is the work of Kampaign's three verticals, with a

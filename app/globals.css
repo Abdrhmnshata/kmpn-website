@@ -535,6 +535,27 @@ body {
   }
 }
 
+/* ---- Company page: team. Nine people fill whole rows: 4 + 5 on desktop,
+   3 x 3 on tablets, two columns on phones with a lone last card centred ---- */
+.team-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.team-grid > * { grid-column: span 2; }
+.team-grid > :last-child:nth-child(odd) { grid-column: 2 / span 2; }
+.team-role { font-size: clamp(12px, 1.3vw, 14px); color: #C4BEB1; text-wrap: balance; }
+.team-nolink { display: none; }
+@media (min-width: 700px) {
+  .team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .team-grid > *, .team-grid > :last-child:nth-child(odd) { grid-column: span 1; }
+  /* keeps the names level in the row that mixes cards with and without a button */
+  .team-nolink { display: block; height: 30px; margin-top: 6px; }
+}
+@media (min-width: 1024px) {
+  .team-grid { grid-template-columns: repeat(20, minmax(0, 1fr)); }
+  .team-grid > *, .team-grid > :last-child:nth-child(odd) { grid-column: span 4; }
+  .team-grid > :nth-child(-n + 4) { grid-column: span 5; }
+  .team-grid > :nth-child(n + 5) .team-role { font-size: clamp(12px, 1.02vw, 14px); }
+  .team-nolink { display: none; }
+}
+
 .hdr-inner {
   max-width: 1200px;
   margin: 0 auto;
