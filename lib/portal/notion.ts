@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { unstable_cache } from "next/cache";
 import {
   CATEGORIES,
@@ -294,6 +295,9 @@ type Block = {
 };
 
 async function notion<T>(path: string, body?: unknown, method?: "PATCH"): Promise<T> {
+  // Several sockets can be dead at once, so a read gets more tries. A write
+  // keeps two: a lost answer may hide one that went through.
+  const redials = body === undefined || path.endsWith("/query") ? 4 : 2;
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     try {
@@ -311,7 +315,7 @@ async function notion<T>(path: string, body?: unknown, method?: "PATCH"): Promis
       // "fetch failed": a dropped connection, typically a socket reused after
       // the function slept. It failed every background refresh of the cache,
       // which then kept serving old data; a second try gets a new connection.
-      if (attempt < 2) {
+      if (attempt < redials) {
         await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
         continue;
       }
@@ -393,10 +397,14 @@ async function keepComplete<T>(
   tags: string[] = ["portal"],
   maxAgeMs?: number,
 ): Promise<{ value: T; complete: boolean }> {
+  // A copy past maxAgeMs starts a refresh of its own and is read again below:
+  // one load answers both.
+  let running: ReturnType<typeof load> | undefined;
+  const once = () => (running ??= load());
   const read = async (parts: string[]) => {
     let partial: { value: T } | null = null;
     const loader = async () => {
-      const result = await load();
+      const result = await once();
       if (!result.complete) {
         partial = { value: result.value };
         throw new Error("[portal] incomplete Notion read, not cached");
@@ -459,6 +467,8 @@ const hidden = (cat: Category, status: string) =>
 
 /* ------------------------------------------------------------ customer ---- */
 
+const homeOf = (row: NotionPage): Home => ({ id: row.id, dashboardId: idFromUrl(prop(row, "Dashboard")?.url) });
+
 /** `email`: the account looking, for what it was given; left out for the client's whole portal. */
 function toCustomer(row: NotionPage, email?: string): Customer {
   const date = prop(row, "Date")?.date ?? null;
@@ -469,7 +479,7 @@ function toCustomer(row: NotionPage, email?: string): Customer {
     services: (prop(row, "Active Projects")?.multi_select ?? []).map((o) => o.name),
     start: date?.start ?? null,
     end: date?.end ?? null,
-    dashboardId: idFromUrl(prop(row, "Dashboard")?.url),
+    dashboardId: homeOf(row).dashboardId,
     sections: sectionsOf(prop(row, "Portal Sections")),
     access: accountsOf(row).find((a) => a.email === email)?.access ?? null,
   };
@@ -522,8 +532,13 @@ async function customerById(id: string) {
 type Sources = Record<Category, string[]>;
 
 // The databases under a client's pages rarely change, and walking them costs
-// dozens of API calls, so a complete walk is kept for six hours.
-const SOURCES_SECONDS = 6 * 60 * 60;
+// dozens of API calls, so a complete walk is kept for an hour.
+const SOURCES_SECONDS = 60 * 60;
+
+/** Where a client's databases are looked for: its KC row and its dashboard page. */
+type Home = Pick<Customer, "id" | "dashboardId">;
+type Walk = { sources: Sources; complete: boolean };
+const homeKey = (home: Home) => `${home.id}:${home.dashboardId ?? ""}`;
 
 /**
  * Below the client's own pages, only these blocks are opened. Opening every
@@ -596,7 +611,37 @@ async function childDatabases(
   return found;
 }
 
-async function sourcesOf(customer: Customer): Promise<{ sources: Sources; complete: boolean }> {
+/**
+ * The databases of an account's clients, by homeKey.
+ *
+ * Next ignores a kept copy that is read inside another kept read, so a walk
+ * made while the client's data was being read ran in full every time: 44 of
+ * the 52 calls of a refresh, and one failed call threw the refresh away.
+ * remembered() therefore reads this outside the data's own cache.
+ *
+ * `homes` only says where to look. What an account may see is never taken
+ * from here: build() has read the KC rows itself, and walks a client that
+ * is not in this map.
+ */
+async function walksOf(
+  key: string,
+  homes: () => Promise<{ value: Home[]; complete: boolean }>,
+): Promise<Map<string, Walk>> {
+  const walks = new Map<string, Walk>();
+  try {
+    const { value } = await keepComplete(["portal-homes-v1", key], SOURCES_SECONDS, homes, [
+      "portal",
+      "portal-access",
+      "portal-sources",
+    ]);
+    await Promise.all(value.map(async (home) => walks.set(homeKey(home), await sourcesOf(home))));
+  } catch (err) {
+    console.error("[portal] walks:", err instanceof Error ? err.message : err);
+  }
+  return walks;
+}
+
+async function sourcesOf(customer: Home): Promise<Walk> {
   const { value, complete } = await keepComplete(
     ["portal-sources-v6", customer.id, customer.dashboardId ?? ""],
     SOURCES_SECONDS,
@@ -606,7 +651,7 @@ async function sourcesOf(customer: Customer): Promise<{ sources: Sources; comple
   return { sources: value, complete };
 }
 
-async function walkSources(customer: Customer): Promise<{ value: Sources; complete: boolean }> {
+async function walkSources(customer: Home): Promise<{ value: Sources; complete: boolean }> {
   const sources: Sources = { deliverables: [], projects: [], meetings: [], resources: [] };
   const roots = [customer.id, customer.dashboardId].filter(Boolean) as string[];
   // Only a full walk is cached: after a failed call (rate limit, outage) the
@@ -833,6 +878,7 @@ async function readMeetingNotes(pageId: string): Promise<NoteBlock[]> {
  * fifteen minutes (a long page costs dozens of Notion calls).
  */
 const NOTES_SECONDS = 15 * 60;
+const NOTES_MAX_AGE_MS = 60 * 60 * 1000;
 
 /**
  * One of the client's own meetings that opens (its notes are signed off,
@@ -858,7 +904,7 @@ export async function getMeetingNotes(meeting: Meeting): Promise<NoteBlock[] | n
       NOTES_SECONDS,
       async () => ({ value: await readMeetingNotes(meeting.id), complete: true }),
       ["portal", "portal-meetings"],
-      DATA_MAX_AGE_MS * 12,
+      NOTES_MAX_AGE_MS,
     );
     return value;
   } catch (err) {
@@ -1225,7 +1271,11 @@ async function givenPieces(read: (customers: Customer[]) => Promise<LibraryItem[
  * Reads everything for these customers. `complete` is false when any source
  * failed (rate limit, outage), so the caller knows not to keep the result.
  */
-async function build(customers: Customer[], ticketFilter: Record<string, unknown> | null) {
+async function build(
+  customers: Customer[],
+  ticketFilter: Record<string, unknown> | null,
+  walks: Promise<Map<string, Walk>>,
+) {
   let complete = true;
   const fail = () => {
     complete = false;
@@ -1238,7 +1288,7 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
   // neither needs the other, and waiting cost up to a second.
   const perCustomerRead = Promise.all(
     customers.map(async (c) => {
-      const walk = await sourcesOf(c);
+      const walk = (await walks).get(homeKey(c)) ?? (await sourcesOf(c));
       if (!walk.complete) fail();
       const src = walk.sources;
       const shut = (s: Section) => closed(s) || !grants(c.access, s);
@@ -1316,26 +1366,41 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
 const DATA_SECONDS = 60;
 
 /** No client ever sees data older than this, even if background refreshes fail. */
-const DATA_MAX_AGE_MS = 5 * 60 * 1000;
+const DATA_MAX_AGE_MS = 2 * 60 * 1000;
 const inflight = new Map<string, Promise<PortalData>>();
 
+/**
+ * `homes`: where this key's clients keep their databases (see walksOf).
+ * `load` gets the databases found there.
+ */
 function remembered(
   key: string,
-  load: () => Promise<{ data: PortalData; complete: boolean }>,
+  homes: () => Promise<{ value: Home[]; complete: boolean }>,
+  load: (walks: Promise<Map<string, Walk>>) => Promise<{ data: PortalData; complete: boolean }>,
 ): Promise<PortalData> {
   const running = inflight.get(key);
   if (running) return running;
+  // Only a read that goes to Notion needs the walks, and it must start them
+  // from out here, where Next still uses their kept copies.
+  const outside = AsyncLocalStorage.snapshot();
+  let walks: ReturnType<typeof walksOf> | undefined;
   const read = keepComplete(
     ["portal-data-v15", key],
     DATA_SECONDS,
     async () => {
-      const { data, complete } = await load();
+      walks ??= outside(() => walksOf(key, homes));
+      const { data, complete } = await load(walks);
       return { value: data, complete };
     },
     ["portal", "portal-data"],
     DATA_MAX_AGE_MS,
   )
-    .then((r) => r.value)
+    .then(async (r) => {
+      // Kept copies answer in milliseconds. Waiting for them lets a walk that
+      // is due start before the page ends: Next finishes only that work.
+      if (walks) await Promise.race([walks, new Promise((resolve) => setTimeout(resolve, 250))]);
+      return r.value;
+    })
     .finally(() => inflight.delete(key));
   inflight.set(key, read);
   return read;
@@ -1378,7 +1443,11 @@ export async function getPortalAccess(email: string): Promise<PortalAccess> {
 export async function getPortalData(email: string): Promise<PortalData> {
   if (!isNotionConfigured() || !email) return EMPTY;
   const address = email.toLowerCase();
-  return remembered(`email:${address}`, async () => {
+  const homes = async () => {
+    const value = (await customersFor(address)).map((row) => homeOf(row));
+    return { value, complete: value.length > 0 };
+  };
+  return remembered(`email:${address}`, homes, async (walks) => {
     let found = true;
     const rows = await safely("customers", [], () => customersFor(address), () => {
       found = false;
@@ -1386,6 +1455,7 @@ export async function getPortalData(email: string): Promise<PortalData> {
     const result = await build(
       rows.map((row) => toCustomer(row, address)),
       { property: "Email", email: { equals: address } },
+      walks,
     );
     // An address not linked to any client yet is never kept, so a client the
     // team links in Notion sees their data on the very next visit.
@@ -1408,7 +1478,11 @@ export async function getPortalData(email: string): Promise<PortalData> {
 export async function getPortalDataForCustomer(id: string, email?: string): Promise<PortalData> {
   if (!isNotionConfigured()) return EMPTY;
   const address = email?.toLowerCase();
-  return remembered(`customer:${id.replace(/-/g, "")}${address ? `:${address}` : ""}`, async () => {
+  const homes = async () => {
+    const row = await customerById(id);
+    return { value: row ? [homeOf(row)] : [], complete: Boolean(row) };
+  };
+  return remembered(`customer:${id.replace(/-/g, "")}${address ? `:${address}` : ""}`, homes, async (walks) => {
     let found = true;
     const row = await safely("customer", null, () => customerById(id), () => {
       found = false;
@@ -1418,6 +1492,7 @@ export async function getPortalDataForCustomer(id: string, email?: string): Prom
     const result = await build(
       [toCustomer(row, address)],
       address ? { property: "Email", email: { equals: address } } : { property: "Customer", relation: { contains: row.id } },
+      walks,
     );
     return { data: result.data, complete: found && result.complete };
   });

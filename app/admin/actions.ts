@@ -40,7 +40,7 @@ function failure(err: unknown): AdminState {
 /**
  * Clients see a change on their next visit, and /admin shows it at once.
  * Saving also walks the clients' Notion pages again, so a database the team
- * just added (a resources list, say) shows now, not when the six-hour walk
+ * just added (a resources list, say) shows now, not when the hourly walk
  * in lib/portal/notion.ts runs out. `walk: false` skips that, the heaviest
  * read there is, for changes that only touch who sees what.
  */
