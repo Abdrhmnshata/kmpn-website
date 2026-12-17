@@ -124,6 +124,8 @@ export function DashboardView({
   const report = reportForCustomers(reportIds);
   const show = (s: Section) => data.open.includes(s);
   const adsSummary = Boolean(report && show("reports") && hasCreativeReport(report.slug));
+  // An account given only some deliverables may have none of the library: no "0" for it.
+  const library = data.library.length > 0 || data.customers.some((c) => !c.access?.deliverables);
   const inProgress = data.library.filter((i) => i.stage !== "done" && i.stage !== "paused");
   const openTickets = data.tickets.filter((t) => t.status === "new" || t.status === "progress");
   const stats = [
@@ -138,7 +140,7 @@ export function DashboardView({
       href: href("resources"),
       alert: awaiting.length > 0,
     },
-    { key: "library", show: show("deliverables"), icon: "deliverables", value: inProgress.length, label: "محتوى قيد التنفيذ", href: href("deliverables") },
+    { key: "library", show: show("deliverables") && library, icon: "deliverables", value: inProgress.length, label: "محتوى قيد التنفيذ", href: href("deliverables") },
     { key: "support", show: show("support"), icon: "support", value: openTickets.length, label: "تذكرة مفتوحة", href: href("support") },
   ] as const;
   const soon = PORTAL_NAV.filter(

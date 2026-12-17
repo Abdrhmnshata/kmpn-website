@@ -3,8 +3,8 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { listSignups, setTeamMember } from "@/lib/supabase/admin";
-import { RESOURCES_MAX, isResourceKey, type AccountAccess } from "@/lib/portal/access";
-import { SECTIONS } from "@/lib/portal/layer";
+import { PICKS_MAX, isDeliverableKey, isResourceKey, type AccountAccess } from "@/lib/portal/access";
+import { SECTIONS, handedWith } from "@/lib/portal/layer";
 import {
   getClient,
   saveTicket,
@@ -98,7 +98,8 @@ export async function unlinkEmail(_: AdminState, form: FormData): Promise<AdminS
 
 /**
  * What one account sees of one client, linking them when they were not: all
- * the client sees ("all"), or some sections and some resources ("some").
+ * the client sees ("all"), or some sections, and of its resources and
+ * deliverables all or only some ("some").
  * One write, so a new account never opens more than it was given.
  */
 export async function saveAccess(_: AdminState, form: FormData): Promise<AdminState> {
@@ -110,22 +111,25 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
   if (!EMAIL.test(email)) return { error: "الإيميل مش مظبوط." };
   if (scope !== "all" && scope !== "some") return { error: "اختار هيشوف إيه." };
 
-  let access: AccountAccess | null = null;
-  if (scope === "some") {
-    const sections = sectionsIn(form);
-    if (!sections.length) return { error: "اختار قسم واحد على الأقل." };
-    let resources: string[] | null = null;
-    if (sections.includes("resources") && field(form, "resources") === "some") {
-      resources = [...new Set(form.getAll("resource").map(String).filter(isResourceKey))];
-      if (!resources.length) return { error: "اختار مورد واحد على الأقل، أو خليها كل الموارد." };
-      if (resources.length > RESOURCES_MAX) return { error: `أقصى عدد ${RESOURCES_MAX} مورد. لو محتاج أكتر، خليها كل الموارد.` };
-    }
-    access = { sections, resources };
-  }
+  const sections = sectionsIn(form);
+  if (scope === "some" && !sections.length) return { error: "اختار قسم واحد على الأقل." };
 
   try {
     const client = await getClient(id);
     if (!client) return { error: "العميل ده مش موجود في KC." };
+    let access: AccountAccess | null = null;
+    if (scope === "some") {
+      const picked = (name: string, valid: (key: string) => boolean) =>
+        field(form, `${name}s`) === "some" ? [...new Set(form.getAll(name).map(String).filter(valid))] : null;
+      const resources = sections.includes("resources") ? picked("resource", isResourceKey) : null;
+      const deliverables = sections.includes(handedWith(client.open)) ? picked("deliverable", isDeliverableKey) : null;
+      if (resources && !resources.length) return { error: "اختار مورد واحد على الأقل، أو خليها كل الموارد." };
+      if (deliverables && !deliverables.length) return { error: "اختار تسليم واحد على الأقل، أو خليها كل التسليمات." };
+      if (Math.max(resources?.length ?? 0, deliverables?.length ?? 0) > PICKS_MAX) {
+        return { error: `أقصى عدد ${PICKS_MAX} في القايمة. لو محتاج أكتر، اختار الكل.` };
+      }
+      access = { sections, resources, deliverables };
+    }
     const linked = client.emails.includes(email);
     await setClientAccounts(
       id,

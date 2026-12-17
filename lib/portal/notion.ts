@@ -18,6 +18,8 @@ import {
 } from "./layer";
 import {
   grants,
+  grantsReports,
+  onlyPicked,
   readAccounts,
   resourceKey,
   writeAccounts,
@@ -484,9 +486,11 @@ function sectionsFor(customers: Customer[]): { open: Section[]; withheld: Sectio
   return { open, withheld };
 }
 
-/** The clients whose `sections` this account was given (any of them): for what is kept by client id. */
-export const customerIdsFor = (data: PortalData, ...sections: Section[]) =>
-  data.customers.filter((c) => sections.some((s) => grants(c.access, s))).map((c) => c.id);
+/** The clients whose `section` this account was given: for what is kept by client id. */
+export const customerIdsFor = (data: PortalData, section: Section) =>
+  data.customers
+    .filter((c) => (section === "reports" ? grantsReports(c.access) : grants(c.access, section)))
+    .map((c) => c.id);
 
 /** The clients whose handed-over work (./client-deliveries.ts) this account was given. */
 export const deliveryCustomerIds = (data: PortalData) =>
@@ -1205,6 +1209,19 @@ async function readTickets(filter: Record<string, unknown>): Promise<Ticket[]> {
 }
 
 /**
+ * The content library of these customers. One that gave this account only
+ * some deliverables is read on its own, so its list never touches another's.
+ */
+async function givenPieces(read: (customers: Customer[]) => Promise<LibraryItem[]>, customers: Customer[]) {
+  const limited = customers.filter((c) => c.access?.deliverables);
+  const found = await Promise.all([
+    read(customers.filter((c) => !limited.includes(c))),
+    ...limited.map(async (c) => onlyPicked(await read([c]), c.access?.deliverables, (item) => resourceKey(item.id))),
+  ]);
+  return found.flat();
+}
+
+/**
  * Reads everything for these customers. `complete` is false when any source
  * failed (rate limit, outage), so the caller knows not to keep the result.
  */
@@ -1225,7 +1242,6 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
       if (!walk.complete) fail();
       const src = walk.sources;
       const shut = (s: Section) => closed(s) || !grants(c.access, s);
-      const picked = c.access?.resources;
       // A section closed for this client, or not given to this account, is not read at all.
       const [projects, deliverables, meetings, resources] = await Promise.all([
         shut("projects")
@@ -1246,9 +1262,9 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
       ]);
       return {
         projects,
-        deliverables,
+        deliverables: onlyPicked(deliverables, c.access?.deliverables, (d) => resourceKey(d.id)),
         meetings,
-        resources: picked ? resources.filter((r) => picked.includes(resourceKey(r.id))) : resources,
+        resources: onlyPicked(resources, c.access?.resources, (r) => resourceKey(r.id)),
       };
     }),
   );
@@ -1263,10 +1279,10 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
     // The content library lives under «التسليمات».
     closed("deliverables")
       ? Promise.resolve([] as LibraryItem[])
-      : safely("library", [], () => readLibrary(given("deliverables")), fail),
+      : safely("library", [], () => givenPieces(readLibrary, given("deliverables")), fail),
     closed("deliverables")
       ? Promise.resolve([] as LibraryItem[])
-      : safely("copywrite", [], () => readCopywrite(given("deliverables")), fail),
+      : safely("copywrite", [], () => givenPieces(readCopywrite, given("deliverables")), fail),
   ]);
   const [perCustomer, [invoices, contracts, tickets, library, copywrite]] = await Promise.all([
     perCustomerRead,
@@ -1310,7 +1326,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v14", key],
+    ["portal-data-v15", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();

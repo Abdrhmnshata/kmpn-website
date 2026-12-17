@@ -3,7 +3,16 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { unstable_cache } from "next/cache";
-import { isNotionConfigured, notionQuery, ticketsSource, type NotionPage, type NotionProp } from "./notion";
+import { deliverableKey, onlyPicked } from "./access";
+import {
+  deliveryCustomerIds,
+  isNotionConfigured,
+  notionQuery,
+  ticketsSource,
+  type NotionPage,
+  type NotionProp,
+  type PortalData,
+} from "./notion";
 
 /**
  * What KMPN handed a client outside Notion, for now: each client's
@@ -211,6 +220,15 @@ export function deliveriesFor(customerIds: string[]): ClientDelivery[] {
     });
 }
 
+/** The ones this account was given, of the clients it opens (./access.ts). */
+export function deliveriesOf(data: PortalData): ClientDelivery[] {
+  const given = new Set(deliveryCustomerIds(data));
+  const items = data.customers
+    .filter((c) => given.has(c.id))
+    .flatMap((c) => onlyPicked(deliveriesFor([c.id]), c.access?.deliverables, deliverableKey));
+  return [...new Map(items.map((item) => [item.key, item])).values()];
+}
+
 /**
  * The deliverable with its private links filled in, without the options
  * whose source is not set; null when nothing of it is left to show.
@@ -412,6 +430,8 @@ export const COMMENT_PREFIX = "تعليق على «";
 /** The client's comments on their deliverables, by deliverable key, oldest first. */
 export function listDeliveryComments(customerIds: string[], items: ClientDelivery[]) {
   const ids = [...new Set(customerIds.map(bare))].sort();
+  // Two accounts of one client may be shown different deliverables.
+  const shown = items.map((i) => i.key).sort();
   return unstable_cache(
     async (): Promise<Record<string, DeliveryComment[]>> => {
       const source = ticketsSource();
@@ -439,7 +459,7 @@ export function listDeliveryComments(customerIds: string[], items: ClientDeliver
       }
       return out;
     },
-    ["delivery-comments-v1", ...ids],
+    ["delivery-comments-v2", ...ids, ...shown],
     { revalidate: 60, tags: ["delivery-comments"] },
   )().catch((err) => {
     console.error("[delivery-comments]", err instanceof Error ? err.message : err);

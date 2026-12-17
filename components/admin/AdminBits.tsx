@@ -1,18 +1,23 @@
 import Link from "next/link";
 import type { AccountAccess } from "@/lib/portal/access";
-import type { Section } from "@/lib/portal/layer";
+import { handedWith, type Section } from "@/lib/portal/layer";
 import { sectionShort } from "@/lib/portal/nav";
 
 /** Pieces shared by the /admin pages. */
 
-const resourcesCount = (n: number) => (n === 1 ? "مورد واحد" : n === 2 ? "موردين" : n <= 10 ? `${n} موارد` : `${n} مورد`);
+const counted = (n: number, one: string, two: string, few: string) =>
+  n === 1 ? `${one} واحد` : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${one}`;
 
 /** What an account sees of its client, in a few words; `open`: the client's own sections. */
 export function accessLabel(access: AccountAccess | null, open: readonly Section[]): string {
   if (!access) return "الكل";
   if (!access.sections.length) return "مقفول";
   const names = access.sections.map((s) =>
-    s === "resources" && access.resources ? resourcesCount(access.resources.length) : sectionShort(s, open),
+    s === "resources" && access.resources
+      ? counted(access.resources.length, "مورد", "موردين", "موارد")
+      : s === handedWith(open) && access.deliverables
+        ? counted(access.deliverables.length, "تسليم", "تسليمين", "تسليمات")
+        : sectionShort(s, open),
   );
   return names.length <= 2 ? names.join(" و") : names.length <= 10 ? `${names.length} أقسام` : `${names.length} قسم`;
 }

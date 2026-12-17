@@ -1,14 +1,20 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { Fragment, startTransition, useActionState, useEffect, useState } from "react";
 import { saveAccess, type AdminState } from "@/app/admin/actions";
 import { Notice } from "@/components/portal/FormBits";
 import type { AccountAccess } from "@/lib/portal/access";
-import type { Section } from "@/lib/portal/layer";
+import { handedWith, type Section } from "@/lib/portal/layer";
 import { sectionShort } from "@/lib/portal/nav";
 
-/** One of the client's resources, as the director picks it (`key`: resourceKey in lib/portal/access.ts). */
-type ResourceChoice = { key: string; name: string };
+/** A resource or a deliverable of the client's, as the director picks it (`key`: lib/portal/access.ts). */
+type Choice = { key: string; name: string; group?: string };
+type Kind = "resources" | "deliverables";
+
+const WORDS: Record<Kind, { one: string; many: string }> = {
+  resources: { one: "مورد", many: "الموارد" },
+  deliverables: { one: "تسليم", many: "التسليمات" },
+};
 
 function toggled<T>(set: ReadonlySet<T>, value: T) {
   const next = new Set(set);
@@ -25,9 +31,23 @@ function Pill({ label, checked, onChange }: { label: string; checked: boolean; o
   );
 }
 
+/** All of a list, or only the ticked ones; a tick starts a list of its own. */
+function usePicks(saved: string[] | null | undefined) {
+  const [some, setSome] = useState(Boolean(saved));
+  const [keys, setKeys] = useState<ReadonlySet<string>>(new Set(saved ?? []));
+  return {
+    picked: some ? keys : null,
+    all: () => setSome(false),
+    toggle: (key: string) => {
+      setKeys(some ? toggled(keys, key) : new Set([key]));
+      setSome(true);
+    },
+  };
+}
+
 /**
  * What one account sees of one client: «الكل», or only some sections and,
- * under the resources, only some of them. The same form links the account to
+ * under the resources and the deliverables, only some of them. The same form links the account to
  * the client the first time, so it never sees more than it was given, not
  * even for a moment.
  */
@@ -49,8 +69,12 @@ export function AccessForm({
   const [state, action, pending] = useActionState<AdminState, FormData>(saveAccess, {});
   const [some, setSome] = useState(access !== null);
   const [sections, setSections] = useState<ReadonlySet<Section>>(new Set(access?.sections ?? []));
-  const [someResources, setSomeResources] = useState(Boolean(access?.resources));
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(access?.resources ?? []));
+  const resources = usePicks(access?.resources);
+  const deliverables = usePicks(access?.deliverables);
+  const chosen = (s: Section) => some && sections.has(s) && client.open.includes(s);
+  /** The section the deliverables come with; picked one by one, they leave its reports out. */
+  const carrier = handedWith(client.open);
+  const noReports = carrier === "reports" && deliverables.picked !== null;
 
   return (
     <form
@@ -63,8 +87,10 @@ export function AccessForm({
         form.set("email", email);
         form.set("scope", some ? "some" : "all");
         for (const s of sections) form.append("section", s);
-        form.set("resources", someResources ? "some" : "all");
-        for (const key of picked) form.append("resource", key);
+        form.set("resources", resources.picked ? "some" : "all");
+        for (const key of resources.picked ?? []) form.append("resource", key);
+        form.set("deliverables", deliverables.picked ? "some" : "all");
+        for (const key of deliverables.picked ?? []) form.append("deliverable", key);
         startTransition(() => action(form));
       }}
     >
@@ -84,18 +110,16 @@ export function AccessForm({
         ))}
       </div>
 
-      {client.ads && some && sections.has("reports") && client.open.includes("reports") ? (
+      {client.ads && chosen("reports") && !noReports ? (
         <p className="p-meta">التقارير فيها أرقام الإعلانات والمبيعات، وبتظهر في الرئيسية.</p>
       ) : null}
-      {some && sections.has("resources") && client.open.includes("resources") ? (
-        <ResourcePicker
+      {chosen("resources") ? <Picker client={client.id} kind="resources" {...resources} /> : null}
+      {chosen(carrier) ? (
+        <Picker
           client={client.id}
-          picked={someResources ? picked : null}
-          all={() => setSomeResources(false)}
-          toggle={(key) => {
-            setPicked(someResources ? toggled(picked, key) : new Set([key]));
-            setSomeResources(true);
-          }}
+          kind="deliverables"
+          allLabel={carrier === "reports" ? "كل التسليمات والتقارير" : undefined}
+          {...deliverables}
         />
       ) : null}
 
@@ -110,39 +134,44 @@ export function AccessForm({
   );
 }
 
-/** The client's resources to tick, read when this opens; `picked` is null when the account sees them all. */
-function ResourcePicker({
+/** The client's resources (or deliverables) to tick, read when this opens; `picked` is null when the account sees them all. */
+function Picker({
   client,
+  kind,
+  allLabel,
   picked,
   all,
   toggle,
 }: {
   client: string;
+  kind: Kind;
+  allLabel?: string;
   picked: ReadonlySet<string> | null;
   all: () => void;
   toggle: (key: string) => void;
 }) {
   /** undefined while it is being read, null when it could not be. */
-  const [list, setList] = useState<ResourceChoice[] | null | undefined>();
+  const [list, setList] = useState<Choice[] | null | undefined>();
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
+  const { one, many } = WORDS[kind];
 
   useEffect(() => {
     const stop = new AbortController();
-    fetch(`/api/admin/resources?client=${client}`, { signal: stop.signal })
-      .then(async (res) => (res.ok ? ((await res.json()) as { resources: ResourceChoice[] }).resources : null))
+    fetch(`/api/admin/choices?client=${client}`, { signal: stop.signal })
+      .then(async (res) => (res.ok ? ((await res.json()) as Record<Kind, Choice[]>)[kind] : null))
       .catch(() => null)
       .then((found) => {
         if (!stop.signal.aborted) setList(found);
       });
     return () => stop.abort();
-  }, [client, attempt]);
+  }, [client, kind, attempt]);
 
-  if (list === undefined) return <p className="p-meta">بنجيب الموارد…</p>;
+  if (list === undefined) return <p className="p-meta">بنجيب {many}…</p>;
   if (!list) {
     return (
       <p role="alert" className="p-meta">
-        ماقدرناش نقرا الموارد من نوشن.{" "}
+        ماقدرناش نقرا {many} من نوشن.{" "}
         <button
           type="button"
           className="p-link a-reset"
@@ -165,8 +194,8 @@ function ResourcePicker({
         <input
           type="search"
           className="field a-email"
-          placeholder="دوّر على مورد"
-          aria-label="دوّر على مورد"
+          placeholder={`دوّر على ${one}`}
+          aria-label={`دوّر على ${one}`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -179,26 +208,30 @@ function ResourcePicker({
           <li>
             <label>
               <input type="checkbox" checked={!picked} onChange={all} />
-              <strong>كل الموارد</strong>
+              <strong>{allLabel ?? `كل ${many}`}</strong>
             </label>
           </li>
         )}
-        {shown.map((r) => (
-          <li key={r.key}>
-            <label>
-              <input type="checkbox" checked={Boolean(picked?.has(r.key))} onChange={() => toggle(r.key)} />
-              <span>
-                <bdi>{r.name || "بدون اسم"}</bdi>
-              </span>
-            </label>
-          </li>
+        {shown.map((r, i) => (
+          <Fragment key={r.key}>
+            {r.group && r.group !== shown[i - 1]?.group ? <li className="p-meta">{r.group}</li> : null}
+            <li>
+              <label>
+                <input type="checkbox" checked={Boolean(picked?.has(r.key))} onChange={() => toggle(r.key)} />
+                <span>
+                  <bdi>{r.name || "بدون اسم"}</bdi>
+                </span>
+              </label>
+            </li>
+          </Fragment>
         ))}
-        {q && !shown.length ? <li className="p-meta">مفيش مورد بالاسم ده.</li> : null}
+        {!list.length ? <li className="p-meta">مفيش {many} لسه.</li> : null}
+        {q && !shown.length ? <li className="p-meta">مفيش {one} بالاسم ده.</li> : null}
       </ul>
       {picked ? (
         <p className="p-meta">
           <span className="num">{list.filter((r) => picked.has(r.key)).length}</span> من{" "}
-          <span className="num">{list.length}</span> · أي مورد جديد لازم تختاره هنا.
+          <span className="num">{list.length}</span> · أي {one} جديد لازم تختاره هنا.
         </p>
       ) : null}
     </div>
