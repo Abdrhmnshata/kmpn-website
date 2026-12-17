@@ -69,9 +69,19 @@ const DS = {
   // "Client Deliverables" on "Clients Portal - NEW - 2027": one database for every
   // client, each row linked to its KC customer in "Client".
   deliverables: process.env.NOTION_PORTAL_CENTRAL_DELIVERABLES_DS ?? "436c45aa-cc37-8105-8db5-000bbe018791",
+  // "Client Resources" on the same page, built the same way (see SHARED_RESOURCES).
+  resources: process.env.NOTION_PORTAL_CENTRAL_RESOURCES_DS ?? "436c45aa-cc37-816a-9906-000b279b585b",
   // "KMPN Dev Tasks" under Business Dev.
   contracts: process.env.NOTION_PORTAL_CONTRACTS_DS ?? "267c45aa-cc37-81c6-b4d9-000b23cc93b0",
 };
+
+/**
+ * Clients, by KC page id, whose requested resources come from the shared
+ * "Client Resources" instead of the database under their own KC page.
+ * Clients move one at a time: what one already sent through the portal is on
+ * the old rows, and has to be carried over first.
+ */
+const SHARED_RESOURCES = new Set(["41bc45aa-cc37-808c-98fb-cece1ecc3048"]);
 
 const token = () => process.env.NOTION_PORTAL_TOKEN?.trim() ?? "";
 
@@ -923,8 +933,7 @@ function filesKeyOf(row: NotionPage) {
   return keys.find((k) => row.properties[k].files?.length) ?? keys[0];
 }
 
-async function readResources(ids: string[], company: string): Promise<Resource[]> {
-  const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
+function toResources(rows: NotionPage[], company: string): Resource[] {
   return rows
     .map((row) => {
       const textKey = textKeyOf(row);
@@ -970,12 +979,12 @@ const filesOf = (p?: NotionProp) =>
     .map((f) => ({ name: f.name ?? "", url: f.file?.url ?? f.external?.url ?? "" }))
     .filter((f) => f.url);
 
-/** Every row of the deliverables databases found under the client's own pages. */
-const ownDeliverables = async (ids: string[]) => (await Promise.all(ids.map((id) => query(id)))).flat();
+/** Every row of these databases, found under the client's own pages. */
+const ownRows = async (ids: string[]) => (await Promise.all(ids.map((id) => query(id)))).flat();
 
-/** One client's rows of the shared "Client Deliverables", without those ticked "Hide from Portal". */
-const sharedDeliverables = (customerId: string) =>
-  query(DS.deliverables, {
+/** One client's rows of a database shared by every client, without those ticked "Hide from Portal". */
+const sharedRows = (dataSource: string, customerId: string) =>
+  query(dataSource, {
     filter: {
       and: [
         { property: "Client", relation: { contains: customerId } },
@@ -1300,15 +1309,20 @@ async function build(
         shut("deliverables")
           ? Promise.resolve([] as Deliverable[])
           : Promise.all([
-              safely(`deliverables ${c.company}`, [], () => ownDeliverables(src.deliverables), fail),
-              safely(`client deliverables ${c.company}`, [], () => sharedDeliverables(c.id), fail),
+              safely(`deliverables ${c.company}`, [], () => ownRows(src.deliverables), fail),
+              safely(`client deliverables ${c.company}`, [], () => sharedRows(DS.deliverables, c.id), fail),
             ]).then((found) => toDeliverables(found.flat(), c.company)),
         shut("meetings")
           ? Promise.resolve([] as Meeting[])
           : safely(`meetings ${c.company}`, [], () => readMeetings(src.meetings, c.company), fail),
         shut("resources")
           ? Promise.resolve([] as Resource[])
-          : safely(`resources ${c.company}`, [], () => readResources(src.resources, c.company), fail),
+          : safely(
+              `resources ${c.company}`,
+              [],
+              () => (SHARED_RESOURCES.has(c.id) ? sharedRows(DS.resources, c.id) : ownRows(src.resources)),
+              fail,
+            ).then((rows) => toResources(rows, c.company)),
       ]);
       return {
         projects,

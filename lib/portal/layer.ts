@@ -118,7 +118,9 @@ export const CATEGORIES: Record<
   resources: {
     match: /resource/i,
     // Not Tags, nor the page body. The client can change Description and
-    // Files on any row they see (the director's rule, 2026-12-16).
+    // Files on any row they see (the director's rule, 2026-12-16). Some
+    // clients' rows come from the shared "Client Resources" instead, by
+    // "Client", unless "Hide from Portal" is ticked; never its Internal Notes.
     fields: ["title", "Status", "Due Date", "Description", "Files"],
     hide: ["cancelled", "backlog"],
   },
