@@ -1,4 +1,4 @@
-import { isSection, type Section } from "./layer";
+import { handedWith, isSection, type Section } from "./layer";
 
 /**
  * The portal menu, in the site header: the dashboard, two dropdown groups
@@ -75,16 +75,20 @@ export const SECTION_LABEL: Record<Section, string> = {
 };
 
 /** The same in one word, for the director's lists. */
-export const SECTION_SHORT: Record<Section, string> = {
+const SECTION_SHORT: Record<Section, string> = {
   projects: "المشاريع",
-  reports: "التسليمات",
+  reports: "التقارير",
   resources: "الموارد",
   meetings: "الاجتماعات",
   support: "الدعم",
-  deliverables: "مكتبة المحتوى",
+  deliverables: "التسليمات",
   invoices: "الفواتير",
   contracts: "العقود",
 };
+
+/** A section's short name for a client with these sections open: what else it carries is said (handedWith). */
+export const sectionShort = (section: Section, open: readonly Section[]) =>
+  section === "reports" && handedWith(open) === "reports" ? "التسليمات والتقارير" : SECTION_SHORT[section];
 
 /* ------------------------------------------------------------ rail ---- */
 

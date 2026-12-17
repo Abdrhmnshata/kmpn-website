@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { customerIdsFor, getEditThreads, type PortalData } from "@/lib/portal/notion";
+import { customerIdsFor, deliveryCustomerIds, getEditThreads, type PortalData } from "@/lib/portal/notion";
 import { PortalReport } from "@/components/report/PortalReport";
 import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
@@ -94,8 +94,7 @@ export async function Deliveries({
 }) {
   const reportsOpen = data.open.includes("reports");
   const libraryOpen = data.open.includes("deliverables");
-  // A client's deliverables come with either section; its reports only with theirs.
-  const customerIds = customerIdsFor(data, "reports", "deliverables");
+  const customerIds = deliveryCustomerIds(data);
   const reportIds = customerIdsFor(data, "reports");
 
   // What this client has, kind by kind.
@@ -120,7 +119,7 @@ export async function Deliveries({
   if (hasLibrary) tabs.push({ key: "library", label: "مكتبة المحتوى الإعلاني" });
 
   // "content" is the ad tab's second report.
-  const wanted = asked === "content" && hasAds ? "content" : asked;
+  const wanted = asked === "content" && !hasAds ? undefined : asked;
   const view = wanted === "content" || tabs.some((t) => t.key === wanted) ? wanted! : tabs[0]?.key;
   const tabOf = view === "content" ? "ads" : view;
   const ops = opsReports.find((r) => r.id === report) ?? opsReports[0] ?? null;

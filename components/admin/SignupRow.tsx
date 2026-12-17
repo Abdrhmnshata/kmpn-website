@@ -9,7 +9,8 @@ import { AccessForm } from "./AccessForm";
 import { accessLabel } from "./AdminBits";
 import { TeamToggle, UnlinkClient } from "./AdminForms";
 
-export type ClientChoice = { id: string; company: string; open: Section[] };
+/** `ads`: its reports hold the ad figures (a performance sheet, lib/reports/clients.ts). */
+export type ClientChoice = { id: string; company: string; open: Section[]; ads: boolean };
 
 export type SignupPerson = {
   id: string;
@@ -101,7 +102,7 @@ export function SignupRow({
                   : linked.map(({ client, access }, i) => (
                       <span key={client.id}>
                         {i ? "، " : ""}
-                        <bdi>{client.company}</bdi> · {accessLabel(access)}
+                        <bdi>{client.company}</bdi> · {accessLabel(access, client.open)}
                       </span>
                     ))}
               </span>

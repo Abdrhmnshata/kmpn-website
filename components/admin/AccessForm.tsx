@@ -5,7 +5,7 @@ import { saveAccess, type AdminState } from "@/app/admin/actions";
 import { Notice } from "@/components/portal/FormBits";
 import type { AccountAccess } from "@/lib/portal/access";
 import type { Section } from "@/lib/portal/layer";
-import { SECTION_SHORT } from "@/lib/portal/nav";
+import { sectionShort } from "@/lib/portal/nav";
 
 /** One of the client's resources, as the director picks it (`key`: resourceKey in lib/portal/access.ts). */
 type ResourceChoice = { key: string; name: string };
@@ -40,7 +40,7 @@ export function AccessForm({
 }: {
   email: string;
   /** `open`: the client's own sections. An account gets some of these, never more. */
-  client: { id: string; company: string; open: Section[] };
+  client: { id: string; company: string; open: Section[]; ads: boolean };
   access: AccountAccess | null;
   linked: boolean;
   /** Links beside the button. */
@@ -73,7 +73,7 @@ export function AccessForm({
         {client.open.map((s) => (
           <Pill
             key={s}
-            label={SECTION_SHORT[s]}
+            label={sectionShort(s, client.open)}
             checked={some && sections.has(s)}
             onChange={() => {
               // From «الكل», a section starts a list of its own.
@@ -84,6 +84,9 @@ export function AccessForm({
         ))}
       </div>
 
+      {client.ads && some && sections.has("reports") && client.open.includes("reports") ? (
+        <p className="p-meta">التقارير فيها أرقام الإعلانات والمبيعات، وبتظهر في الرئيسية.</p>
+      ) : null}
       {some && sections.has("resources") && client.open.includes("resources") ? (
         <ResourcePicker
           client={client.id}

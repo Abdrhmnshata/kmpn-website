@@ -51,7 +51,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   key={a.email}
                   clientId={c.id}
                   email={a.email}
-                  sees={accessLabel(a.access)}
+                  sees={accessLabel(a.access, c.open)}
                   href={accountPage(a.email)}
                 />
               ))
