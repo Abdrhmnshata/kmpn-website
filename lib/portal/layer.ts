@@ -107,8 +107,9 @@ export const CATEGORIES: Record<
   },
   resources: {
     match: /resource/i,
-    // Not Files or Tags.
-    fields: ["title", "Status", "Due Date"],
+    // Not Tags, nor the page body. The client can change Description and
+    // Files on any row they see (the director's rule, 2026-12-16).
+    fields: ["title", "Status", "Due Date", "Description", "Files"],
     hide: ["cancelled", "backlog"],
   },
 };

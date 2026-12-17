@@ -1000,6 +1000,47 @@
   white-space: pre-line;
 }
 
+/* Rewriting that text (components/portal/ResourceText.tsx). */
+.ru-edit {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ru-edit textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.ru-edit-open {
+  justify-self: start;
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+
+/* The editor takes the row's full width; cards beside it keep their height. */
+.p-row-main:has(.ru-edit) {
+  flex-basis: 100%;
+}
+
+.p-list:has(.ru-edit) {
+  align-items: start;
+}
+
+.ru-theirs {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sunk);
+  font-size: 14px;
+}
+
+.ru-theirs p {
+  margin: 4px 0 0;
+  color: var(--fg2);
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
 /* The files already on a row: smaller than the ones in the send form. */
 .ru-sent {
   margin-top: 12px;

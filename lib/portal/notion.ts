@@ -15,7 +15,7 @@ import {
   type Category,
   type Section,
 } from "./layer";
-import type { CommentKind } from "./format";
+import { isClientResource, type CommentKind } from "./format";
 
 /**
  * Client-portal data, read live from Notion through the layer in ./layer.ts.
@@ -99,6 +99,8 @@ export type Resource = {
   company: string;
   /** What is asked for, from the row's "Description" text column (any name starting "Desc"). */
   description: string;
+  /** The row's database has that column, so the client can write in it. */
+  hasText: boolean;
   /** What is on the row's Files column: what the client sent, or the team put there. */
   files: { name: string; url: string }[];
 };
@@ -631,10 +633,6 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }
 
-/** The first column of this type whose name passes `test` (names vary: "Descripton", "Description "…). */
-const propLike = (row: NotionPage, type: string, test: (name: string) => boolean = () => true) =>
-  Object.entries(row.properties).find(([k, p]) => p.type === type && test(k.trim()))?.[1];
-
 /* ------------------------------------------------------- meeting notes ---- */
 
 /** Text with the only marks kept: no link targets, no colours. */
@@ -822,18 +820,33 @@ export async function getMeetingNotes(meeting: Meeting): Promise<NoteBlock[] | n
   }
 }
 
+/** A resource's text column: "Description", "Descripton", "Description "… */
+const textKeyOf = (row: NotionPage) =>
+  Object.keys(row.properties).find((k) => row.properties[k].type === "rich_text" && /^desc/i.test(k.trim()));
+
+/** A resource's files column; of two ("File" and "Files"), the one with something on it. */
+function filesKeyOf(row: NotionPage) {
+  const keys = Object.keys(row.properties).filter((k) => row.properties[k].type === "files");
+  return keys.find((k) => row.properties[k].files?.length) ?? keys[0];
+}
+
 async function readResources(ids: string[], company: string): Promise<Resource[]> {
   const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
   return rows
-    .map((row) => ({
-      id: row.id,
-      name: text(prop(row, "title")),
-      status: choice(prop(row, "Status")),
-      due: prop(row, "Due Date")?.date?.start ?? null,
-      company,
-      description: text(propLike(row, "rich_text", (k) => /^desc/i.test(k))),
-      files: filesOf(propLike(row, "files")),
-    }))
+    .map((row) => {
+      const textKey = textKeyOf(row);
+      const filesKey = filesKeyOf(row);
+      return {
+        id: row.id,
+        name: text(prop(row, "title")),
+        status: choice(prop(row, "Status")),
+        due: prop(row, "Due Date")?.date?.start ?? null,
+        company,
+        description: textKey ? text(row.properties[textKey]) : "",
+        hasText: Boolean(textKey),
+        files: filesKey ? filesOf(row.properties[filesKey]) : [],
+      };
+    })
     .filter((r) => r.name && !hidden("resources", r.status));
 }
 
@@ -1226,7 +1239,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v11", key],
+    ["portal-data-v12", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
@@ -1367,8 +1380,10 @@ export async function createTicket(input: {
 const COMMENT_HEADER = "تعليق من بوابة العملاء";
 /** First line of the comment that goes with files the client sent. */
 const SENT_HEADER = "ملفات من بوابة العملاء";
+/** First line of the comment that says what the client changed on a resource. */
+const EDIT_HEADER = "تعديل من بوابة العملاء";
 /** What the client wrote starts with one of these. */
-const CLIENT_HEADERS = [COMMENT_HEADER, SENT_HEADER];
+const CLIENT_HEADERS = [COMMENT_HEADER, SENT_HEADER, EDIT_HEADER];
 
 /**
  * How the team answers a client. Notion keeps every comment of a page in one
@@ -1397,14 +1412,15 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 /**
  * Posts a client's comment on a page: "<header> · <name> (<email>) · @who @who",
  * the text from the second line on, then `hint`. Should Notion refuse the tags
- * (someone left the workspace), the comment goes in without them.
+ * (someone left the workspace), the comment goes in without them. `quiet`
+ * tags nobody.
  */
 async function postComment(
   pageId: string,
   header: string,
   from: { name: string; email: string },
   body: string,
-  hint = REPLY_HINT,
+  { hint = REPLY_HINT, quiet = false }: { hint?: string; quiet?: boolean } = {},
 ) {
   const line = `${header} · ${oneLine(from.name)} (${from.email})`.slice(0, 500);
   const plain = (content: string) => ({ type: "text", text: { content } });
@@ -1418,7 +1434,7 @@ async function postComment(
         { ...plain(`\n${hint}`), annotations: { italic: true, color: "gray" } },
       ],
     });
-  const tags = notified().flatMap((id) => [plain(" "), { type: "mention", mention: { type: "user", user: { id } } }]);
+  const tags = (quiet ? [] : notified()).flatMap((id) => [plain(" "), { type: "mention", mention: { type: "user", user: { id } } }]);
   try {
     await send(tags);
   } catch (err) {
@@ -1526,7 +1542,7 @@ export async function addComment(input: {
 }): Promise<boolean> {
   if (!isNotionConfigured()) return false;
   try {
-    await postComment(input.pageId, COMMENT_HEADER, input, input.message, input.hint);
+    await postComment(input.pageId, COMMENT_HEADER, input, input.message, { hint: input.hint });
     return true;
   } catch (err) {
     console.error("[portal] comment:", err instanceof Error ? err.message : err);
@@ -1540,8 +1556,10 @@ export async function addComment(input: {
 // (/portal/resources). Files go into Notion's own storage (File Upload API)
 // and onto the row's Files property, a link goes there as an external file,
 // the row moves to "In reviewing", and a comment on the row says who sent
-// what, so the team sees it where it already works. Needs the "Update
-// content" capability (KC rows are already edited) and "Insert comments".
+// what, so the team sees it where it already works. The client can also
+// rewrite the row's text and take files off it (editResourceText,
+// removeResourceFile). Needs the "Update content" capability (KC rows are
+// already edited) and "Insert comments".
 
 /** The status a row moves to once the client sends something, or changes what they sent. */
 const REVIEW_STATUS = "In reviewing";
@@ -1617,8 +1635,7 @@ async function statusChange(page: NotionPage, target: string): Promise<Record<st
 
 /**
  * Attaches what a client sent to one of their resource rows. The caller
- * must check the row is one of this client's and still open (see
- * canSendResource in ./format.ts).
+ * must check the row is one of this client's.
  *
  * Notion replaces a Files property as a whole, so the files already on the
  * row are sent back with the new ones. Should Notion refuse that, the new
@@ -1636,13 +1653,15 @@ export async function sendResource(input: {
   if (!isNotionConfigured()) return false;
   try {
     const page = await notion<NotionPage>(`pages/${input.resourceId}`);
-    const status = await safely("resource status", null, () => statusChange(page, REVIEW_STATUS));
+    const status = isClientResource(choice(prop(page, "Status")))
+      ? await safely("resource status", null, () => statusChange(page, REVIEW_STATUS))
+      : null;
     const added: FileValue[] = [
       ...input.uploads.map((u) => ({ name: u.name, type: "file_upload" as const, file_upload: { id: u.id } })),
       ...(input.link ? [{ name: linkName(input.link), type: "external" as const, external: { url: input.link } }] : []),
     ];
 
-    const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
+    const filesKey = filesKeyOf(page);
     let onProperty = false;
     if (filesKey) {
       const kept = keptFiles(page, filesKey);
@@ -1730,29 +1749,101 @@ function keptFiles(page: NotionPage, filesKey: string): FileValue[] {
 
 /**
  * Takes one file off a client's resource row: the one at `index` in the Files
- * column, if it still has that name (else the first with that name). The row
- * goes back to "In reviewing", or to "Awaiting From Client" when nothing is
- * left. The caller must check the row is one of this client's and open.
- * Notion keeps the file in the page's history.
+ * column, if it still has that name (else the first with that name). A row
+ * the client owes us goes back to "In reviewing", or to "Awaiting From
+ * Client" when nothing is left. The caller must check the row is one of this
+ * client's. Notion keeps the file in the page's history, where the change is
+ * the integration's, so a comment (that tags nobody) names the client.
  */
-export async function removeResourceFile(input: { resourceId: string; index: number; name: string }): Promise<"ok" | "gone" | "failed"> {
+export async function removeResourceFile(input: {
+  resourceId: string;
+  index: number;
+  name: string;
+  from: { name: string; email: string };
+}): Promise<"ok" | "gone" | "failed"> {
   if (!isNotionConfigured()) return "failed";
   try {
     const page = await notion<NotionPage>(`pages/${input.resourceId}`);
-    const filesKey = Object.keys(page.properties).find((k) => page.properties[k].type === "files");
+    const filesKey = filesKeyOf(page);
     if (!filesKey) return "gone";
     const files = keptFiles(page, filesKey);
     const at = files[input.index]?.name === input.name ? input.index : files.findIndex((f) => f.name === input.name);
     if (at < 0) return "gone";
     const left = files.filter((_, i) => i !== at);
-    const status = await safely("resource status", null, () =>
-      statusChange(page, left.length ? REVIEW_STATUS : AWAITING_STATUS),
-    );
+    const status = isClientResource(choice(prop(page, "Status")))
+      ? await safely("resource status", null, () => statusChange(page, left.length ? REVIEW_STATUS : AWAITING_STATUS))
+      : null;
     await notion(`pages/${page.id}`, { properties: { [filesKey]: { files: left }, ...(status ?? {}) } }, "PATCH");
+    // The file is off already: a refused comment must not read as a failure.
+    await safely("resource file comment", null, () =>
+      postComment(page.id, EDIT_HEADER, input.from, `حذف ملف: ${input.name}`, { quiet: true }),
+    );
     return "ok";
   } catch (err) {
     console.error("[portal] resource file remove:", err instanceof Error ? err.message : err);
     return "failed";
+  }
+}
+
+const sameLines = (value: string) => value.replace(/\r\n?/g, "\n").trim();
+
+/** Plain text as Notion takes it: at most 2000 characters a piece, links clickable. */
+function toRichText(value: string) {
+  const pieces = value.split(/(https?:\/\/[^\s<>"]+)/).flatMap((part, i) => {
+    // Odd places are the links the split caught.
+    if (i % 2 && part.length <= 2000 && URL.canParse(part)) {
+      return [{ type: "text", text: { content: part, link: { url: part } } }];
+    }
+    return (part.match(/[\s\S]{1,1000}/gu) ?? []).map((content) => ({ type: "text", text: { content } }));
+  });
+  // Notion takes 100 pieces; with more links than that, they stay plain.
+  return pieces.length <= 100
+    ? pieces
+    : (value.match(/[\s\S]{1,1000}/gu) ?? []).map((content) => ({ type: "text", text: { content } }));
+}
+
+/**
+ * Writes a client's own text in a resource row's Description. `before` is
+ * the text they started from: when the row says something else by now (the
+ * team rewrote it), nothing is written and the new text comes back, so
+ * neither side loses words unseen. A row we had marked received goes back to
+ * review. The comment names the client and quotes the text it replaced: in
+ * Notion's page history the change is the integration's. The caller must
+ * check the row is one of this client's.
+ */
+export async function editResourceText(input: {
+  resourceId: string;
+  before: string;
+  text: string;
+  name: string;
+  email: string;
+}): Promise<{ result: "ok" | "same" | "failed" } | { result: "changed"; current: string }> {
+  if (!isNotionConfigured()) return { result: "failed" };
+  try {
+    const page = await notion<NotionPage>(`pages/${input.resourceId}`);
+    const key = textKeyOf(page);
+    if (!key) return { result: "failed" };
+    const current = sameLines(text(page.properties[key]));
+    const next = sameLines(input.text);
+    if (current === next) return { result: "same" };
+    if (current !== sameLines(input.before)) return { result: "changed", current };
+    const received = choice(prop(page, "Status")).trim().toLowerCase() === RECEIVED_STATUS.toLowerCase();
+    const status = received ? await safely("resource status", null, () => statusChange(page, REVIEW_STATUS)) : null;
+    await notion(
+      `pages/${page.id}`,
+      { properties: { [key]: { rich_text: toRichText(next) }, ...(status ?? {}) } },
+      "PATCH",
+    );
+    // The text is in already: a refused comment must not read as a failure.
+    const old = current.length > 1200 ? `${current.slice(0, 1200)}…` : current;
+    const what = !current ? "كتب تفاصيل المورد." : next ? "عدّل تفاصيل المورد." : "مسح تفاصيل المورد.";
+    await safely("resource edit comment", null, () =>
+      postComment(page.id, EDIT_HEADER, input, old ? `${what}\nالنص قبل التعديل:\n${old}` : what),
+    );
+    return { result: "ok" };
+  } catch (err) {
+    console.error("[portal] resource text:", err instanceof Error ? err.message : err);
+    return { result: "failed" };
   }
 }
 

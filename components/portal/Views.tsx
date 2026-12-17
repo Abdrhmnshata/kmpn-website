@@ -5,7 +5,6 @@ import {
   INVOICE_STATUS,
   TICKET_STATUS,
   canReceiveResource,
-  canSendResource,
   contractKind,
   contractStatus,
   customerStatus,
@@ -417,12 +416,13 @@ export function ProjectsView({ data, canComment = false }: { data: PortalData; c
 const RESOURCE_ORDER = ["awaiting from client", "partially delivered", "in reviewing", "client delivered", "fully delivered"];
 
 /**
- * Two lists: «لم يسلّم بعد» (what is still wanted from the client) and
- * «سلّمته» (what they sent: in review, or received). Each row shows what is
- * asked for (Notion's Description column) and the files on it.
+ * «لم يسلّم بعد» (what is still wanted from the client), «سلّمته» (what they
+ * sent: in review, or received) and «موارد أخرى» (any other status, like
+ * what KMPN prepares for them). Each row shows its text (Notion's
+ * Description column) and the files on it.
  *
  * `canUpload`: the signed-in client with a confirmed, linked address; they
- * can send files, and change what they sent (a change goes back to review).
+ * can change any row: send files, take files off, rewrite the text.
  * `receive`: the client's KC id, in the team's view of their portal; rows
  * the client sent get «تم الاستلام». The local preview gets neither.
  * `canComment`: the signed-in client can comment on any row.
@@ -451,10 +451,11 @@ export function ResourcesView({
       <ResourceRow
         key={r.id}
         resourceId={r.id}
-        canUpload={canUpload && canSendResource(r.status)}
+        canUpload={canUpload}
         waiting={waiting}
-        title={<h2>{r.name}</h2>}
+        name={r.name}
         description={r.description}
+        hasText={r.hasText}
         files={r.files}
         comments={<ItemComments kind="resource" id={r.id} name={r.name} enabled={canComment} />}
         side={
@@ -474,7 +475,7 @@ export function ResourcesView({
         title="الموارد المطلوبة"
         lead={
           canUpload
-            ? "الملفات والبيانات التي نحتاجها منك لاستكمال العمل. ارفعها هنا وتصل لفريقنا مباشرة، ويمكنك تعديل ما أرسلته في أي وقت."
+            ? "الملفات والبيانات التي نحتاجها منك لاستكمال العمل. ارفعها هنا وتصل لفريقنا مباشرة، ويمكنك تعديل أي مورد في أي وقت."
             : "الملفات والبيانات التي نحتاجها منك لاستكمال العمل، وكل ما استلمناه."
         }
       />
@@ -494,20 +495,12 @@ export function ResourcesView({
       ) : null}
 
       {rest.length ? (
-        <details className="p-more">
-          <summary>
-            باقي الطلبات <span className="num">({rest.length})</span>
-          </summary>
-          <ul className="p-mini">
-            {rest.map((r) => (
-              <li key={r.id} className="cm-line">
-                <span>{r.name}</span>
-                <Status label={resourceStatus(r.status)[0]} tone={resourceStatus(r.status)[1]} />
-                <ItemComments kind="resource" id={r.id} name={r.name} enabled={canComment} small />
-              </li>
-            ))}
-          </ul>
-        </details>
+        <>
+          <h2 className="p-sub">
+            موارد أخرى <span className="num">({rest.length})</span>
+          </h2>
+          <div className="p-list">{rest.map(row)}</div>
+        </>
       ) : null}
     </>
   );

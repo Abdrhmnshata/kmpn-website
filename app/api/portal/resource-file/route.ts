@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUser, profileOf } from "@/lib/supabase/auth";
 import { getPortalData, uploadFileToNotion } from "@/lib/portal/notion";
-import { RESOURCE_FILE_MAX, canSendResource } from "@/lib/portal/format";
+import { RESOURCE_FILE_MAX } from "@/lib/portal/format";
 
 /**
  * One file a client sends from «الموارد المطلوبة»: checked, then put in
@@ -42,10 +42,9 @@ export async function POST(request: Request) {
     return fail(400, "اسم الملف بلا امتداد (مثل ‎.pdf‎ أو ‎.png‎). أعد تسميته أو اضغطه في ملف zip.");
   }
 
-  // Only one of this client's own rows that still takes files.
+  // Only one of this client's own rows.
   const data = await getPortalData(profile.email);
-  const row = data.resources.find((r) => r.id === resourceId);
-  if (!row || !canSendResource(row.status)) return fail(403, "هذا الطلب غير متاح لحسابك.");
+  if (!data.resources.some((r) => r.id === resourceId)) return fail(403, "هذا الطلب غير متاح لحسابك.");
 
   try {
     return NextResponse.json(await uploadFileToNotion(file));
