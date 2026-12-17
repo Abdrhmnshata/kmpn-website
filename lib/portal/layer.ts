@@ -86,9 +86,11 @@ export const CATEGORIES: Record<
   // Checked first: a "… Deliverables" database is never a project list.
   deliverables: {
     match: /deliverable/i,
-    // The files are the point here (previews and downloads). Edit requests
-    // are Notion comments on the row's page, see lib/portal/notion.ts.
-    fields: ["title", "Type", "Status", "Delivery Date", "Files"],
+    // The files are the point here (previews and downloads). Comments go on
+    // the row's page, see lib/portal/notion.ts. Rows also come from the
+    // shared "Client Deliverables" database, by "Client", unless "Hide from
+    // Portal" is ticked; never its Internal Notes, Owner or Priority.
+    fields: ["title", "Description", "Type", "Status", "Delivery Date", "Files"],
     hide: ["backlog", "cancelled"],
   },
   projects: {

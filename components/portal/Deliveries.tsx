@@ -8,6 +8,7 @@ import { reportForCustomers } from "@/lib/reports/clients";
 import { ReportFrame } from "./ReportFrame";
 import { ClientDeliveries } from "./ClientDeliveries";
 import { PageHead } from "./Bits";
+import { GuidesView, isGuide } from "./Guides";
 import { ComingSoon, DeliverablesView } from "./V1Views";
 
 /**
@@ -21,12 +22,14 @@ import { ComingSoon, DeliverablesView } from "./V1Views";
  *                             (Notion "Portal - Reports")
  *   one tab per kind in lib/portal/client-deliveries.ts (a timeline, ready files, a
  *   landing page, a blog…), each deliverable with its comments
- *   مكتبة المحتوى الإعلاني     section "deliverables": the content library, when it has pieces
+ *   الأدلة الإرشادية           section "deliverables": the rows of the type "Guidelines"
+ *   مكتبة المحتوى الإعلاني     section "deliverables": the content library, when it has
+ *                             pieces, and the client's other deliverables
  *
  * Shared by /portal/deliverables/* and the director's "view as client".
  */
 
-/** "ads", "content", "ops", "library", or a tab key of lib/portal/client-deliveries.ts. */
+/** "ads", "content", "ops", "guides", "library", or a tab key of lib/portal/client-deliveries.ts. */
 export type DeliveryView = string;
 
 const REPORTS: { key: DeliveryView; label: string }[] = [
@@ -96,7 +99,12 @@ export async function Deliveries({
   // What this client has, kind by kind.
   const hasAds = reportsOpen && data.linked && reportForCustomers(customerIds) !== null;
   const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesFor(customerIds) : [];
-  const hasLibrary = libraryOpen && data.library.length + data.deliverables.length > 0;
+  // A row shown as a deliverable of its own (its tab above) is not listed again.
+  const own = new Set(custom.flatMap((d) => (d.page ? [d.page] : [])));
+  const rows = libraryOpen ? data.deliverables.filter((d) => !own.has(d.id)) : [];
+  const guides = rows.filter(isGuide);
+  const others = rows.filter((d) => !isGuide(d));
+  const hasLibrary = libraryOpen && data.library.length + others.length > 0;
   const [opsReports, comments] = await Promise.all([
     reportsOpen && data.linked ? listClientReports(customerIds, "Operations") : [],
     custom.length ? listDeliveryComments(customerIds, custom) : {},
@@ -106,6 +114,7 @@ export async function Deliveries({
   if (hasAds) tabs.push({ key: "ads", label: "تقارير الإعلانات" });
   if (opsReports.length) tabs.push({ key: "ops", label: "تقارير التشغيل" });
   for (const d of custom) if (!tabs.some((t) => t.key === d.tab.key)) tabs.push(d.tab);
+  if (guides.length) tabs.push({ key: "guides", label: "الأدلة الإرشادية" });
   if (hasLibrary) tabs.push({ key: "library", label: "مكتبة المحتوى الإعلاني" });
 
   // "content" is the ad tab's second report.
@@ -116,7 +125,11 @@ export async function Deliveries({
   const items = custom.filter((d) => d.tab.key === view);
   // Comments sit on the Notion page of the thing itself, when it has one.
   const threads = await getEditThreads(
-    view === "library" ? data.deliverables.map((d) => d.id) : items.flatMap((i) => (i.page ? [i.page] : [])),
+    view === "library"
+      ? others.map((d) => d.id)
+      : view === "guides"
+        ? guides.map((d) => d.id)
+        : items.flatMap((i) => (i.page ? [i.page] : [])),
   );
 
   return (
@@ -168,7 +181,16 @@ export async function Deliveries({
       ) : view === "ops" ? (
         ops ? <ReportFrame src={`/api/report-page/${ops.id}`} title={ops.name} /> : null
       ) : view === "library" ? (
-        <DeliverablesView data={data} threads={threads} type={type} hrefFor={typeHref} canRequest={canRequest} />
+        <DeliverablesView
+          deliverables={others}
+          library={data.library}
+          threads={threads}
+          type={type}
+          hrefFor={typeHref}
+          canRequest={canRequest}
+        />
+      ) : view === "guides" ? (
+        <GuidesView guides={guides} threads={threads} canRequest={canRequest} />
       ) : (
         <ClientDeliveries items={items} comments={comments} threads={threads} canComment={canRequest} />
       )}

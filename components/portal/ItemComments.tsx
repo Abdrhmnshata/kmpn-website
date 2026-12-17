@@ -34,6 +34,7 @@ export function ItemComments({
   initial,
   start = false,
   small = false,
+  placeholder,
 }: {
   kind: CommentKind;
   /** The row's Notion id. */
@@ -48,6 +49,8 @@ export function ItemComments({
   start?: boolean;
   /** A text button, for a line inside a card. */
   small?: boolean;
+  /** An example of what to write, when the kind's own does not fit. */
+  placeholder?: string;
 }) {
   const field = useId();
   const [open, setOpen] = useState(start || Boolean(initial?.length));
@@ -130,7 +133,7 @@ export function ItemComments({
               name="message"
               rows={3}
               maxLength={COMMENT_MAX}
-              placeholder={PLACEHOLDER[kind]}
+              placeholder={placeholder ?? PLACEHOLDER[kind]}
               defaultValue={state.ok ? "" : state.values?.message}
               required
             />
