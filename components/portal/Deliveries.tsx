@@ -3,7 +3,7 @@ import { customerIdsFor, deliveryCustomerIds, getEditThreads, type PortalData } 
 import { PortalReport } from "@/components/report/PortalReport";
 import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
-import { deliveriesFor, listDeliveryComments } from "@/lib/portal/client-deliveries";
+import { deliveriesOf, listDeliveryComments } from "@/lib/portal/client-deliveries";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { ReportFrame } from "./ReportFrame";
 import { ClientDeliveries } from "./ClientDeliveries";
@@ -99,7 +99,7 @@ export async function Deliveries({
 
   // What this client has, kind by kind.
   const hasAds = reportsOpen && data.linked && reportForCustomers(reportIds) !== null;
-  const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesFor(customerIds) : [];
+  const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesOf(data) : [];
   // A row shown as a deliverable of its own (its tab above) is not listed again.
   const own = new Set(custom.flatMap((d) => (d.page ? [d.page] : [])));
   const rows = libraryOpen ? data.deliverables.filter((d) => !own.has(d.id)) : [];

@@ -23,7 +23,7 @@ function kept<T>(key: string, tag: string, load: () => Promise<T>): Promise<T> {
   return unstable_cache(load, [key, window], { revalidate: SECONDS, tags: ["admin", tag] })();
 }
 
-const clientsSource = () => kept("admin-clients-v2", "admin-clients", listClients);
+const clientsSource = () => kept("admin-clients-v3", "admin-clients", listClients);
 const signupsSource = () => kept("admin-signups-v1", "admin-signups", listSignups);
 const ticketsSource = () => kept("admin-tickets-v1", "admin-tickets", listAllTickets);
 const partnersSource = () => kept("admin-partners-v1", "admin-partners", listPartnerRequests);

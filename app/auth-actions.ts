@@ -8,7 +8,6 @@ import {
   addComment,
   commentTarget,
   createTicket,
-  deliveryCustomerIds,
   editResourceText,
   getPortalData,
   removeResourceFile,
@@ -16,7 +15,7 @@ import {
   threadsTag,
 } from "@/lib/portal/notion";
 import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, RESOURCE_TEXT_MAX, isCommentKind } from "@/lib/portal/format";
-import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
+import { commentSubject, deliveriesOf } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
   ok?: boolean;
@@ -416,7 +415,7 @@ export async function commentOnDelivery(_: FormState, form: FormData): Promise<F
 
   // Only one of this client's own deliverables can take a comment.
   const data = await getPortalData(profile.email);
-  const item = deliveriesFor(deliveryCustomerIds(data)).find((d) => d.key === key);
+  const item = deliveriesOf(data).find((d) => d.key === key);
   if (!item) return fail("هذا التسليم غير متاح لحسابك.");
 
   const from = { name: profile.name, email: profile.email };
