@@ -15,13 +15,22 @@ import {
   type Category,
   type Section,
 } from "./layer";
+import {
+  grants,
+  readAccounts,
+  resourceKey,
+  writeAccounts,
+  type AccountAccess,
+  type PortalAccount,
+} from "./access";
 import { isClientResource, type CommentKind } from "./format";
 
 /**
  * Client-portal data, read live from Notion through the layer in ./layer.ts.
  *
  *   customer   the client's row in "KC - Master Customers", matched when the
- *              client's confirmed email is in its "Portal Emails" field;
+ *              client's confirmed email is in its "Portal Emails" field, with
+ *              what that account may see of it (./access.ts);
  *   projects,     databases found under the client's KC page and on the page
  *   deliverables, in its "Dashboard" field, sorted into categories by title,
  *   meetings,     with only the fields the layer allows (meetings, resources
@@ -76,6 +85,8 @@ export type Customer = {
   dashboardId: string | null;
   /** KC "Portal Sections", or null when nothing is picked (the default set). */
   sections: Section[] | null;
+  /** What the signed-in account may see of this client; null: all the client sees. */
+  access: AccountAccess | null;
 };
 
 export type Project = {
@@ -211,8 +222,12 @@ export type LibraryItem = {
 export type PortalData = {
   /** True when the email is listed on at least one customer in Notion. */
   linked: boolean;
+  /** Notion did not answer (busy, down), so `linked` is not known: say "try again", never "not found". */
+  unread: boolean;
   /** Sections this client may open; the rest show as «قريبًا». */
   open: Section[];
+  /** Not given to this account (lib/portal/access.ts): left out of its menu, not «قريبًا». */
+  withheld: Section[];
   customers: Customer[];
   projects: Project[];
   deliverables: Deliverable[];
@@ -226,7 +241,9 @@ export type PortalData = {
 
 const EMPTY: PortalData = {
   linked: false,
+  unread: false,
   open: DEFAULT_OPEN,
+  withheld: [],
   customers: [],
   projects: [],
   deliverables: [],
@@ -423,11 +440,8 @@ const choice = (p?: NotionProp) => p?.select?.name ?? p?.status?.name ?? "";
 /** "Thimar - KC" → "Thimar". */
 const companyName = (title: string) => title.replace(/\s*-\s*KC\s*$/i, "").trim();
 
-const emailsOf = (p?: NotionProp) =>
-  text(p)
-    .toLowerCase()
-    .split(/[\s,;،]+/)
-    .filter(Boolean);
+/** KC "Portal Emails": who opens this client's portal, and how much of it (./access.ts). */
+const accountsOf = (row: NotionPage) => readAccounts(text(prop(row, "Portal Emails")));
 
 /** The 32-hex Notion id inside a page link, dashed. */
 function idFromUrl(url?: string | null) {
@@ -442,7 +456,8 @@ const hidden = (cat: Category, status: string) =>
 
 /* ------------------------------------------------------------ customer ---- */
 
-function toCustomer(row: NotionPage): Customer {
+/** `email`: the account looking, for what it was given; left out for the client's whole portal. */
+function toCustomer(row: NotionPage, email?: string): Customer {
   const date = prop(row, "Date")?.date ?? null;
   return {
     id: row.id,
@@ -453,8 +468,24 @@ function toCustomer(row: NotionPage): Customer {
     end: date?.end ?? null,
     dashboardId: idFromUrl(prop(row, "Dashboard")?.url),
     sections: sectionsOf(prop(row, "Portal Sections")),
+    access: accountsOf(row).find((a) => a.email === email)?.access ?? null,
   };
 }
+
+/**
+ * What an account opens: each client's open sections, less what the account
+ * was not given. `withheld`: what no client of its gave it, so it would stay
+ * closed for it even once the client has it.
+ */
+function sectionsFor(customers: Customer[]): { open: Section[]; withheld: Section[] } {
+  const open = openFor(customers.map((c) => (c.sections ?? DEFAULT_OPEN).filter((s) => grants(c.access, s))));
+  const withheld = customers.length ? SECTIONS.filter((s) => !customers.some((c) => grants(c.access, s))) : [];
+  return { open, withheld };
+}
+
+/** The clients whose `sections` this account was given (any of them): for what is kept by client id. */
+export const customerIdsFor = (data: PortalData, ...sections: Section[]) =>
+  data.customers.filter((c) => sections.some((s) => grants(c.access, s))).map((c) => c.id);
 
 function sectionsOf(p?: NotionProp): Section[] | null {
   const names = new Set((p?.multi_select ?? []).map((o) => o.name.trim().toLowerCase()));
@@ -467,7 +498,7 @@ async function customersFor(email: string) {
     filter: { property: "Portal Emails", rich_text: { contains: email } },
   });
   // `contains` is a substring match, so confirm the exact address.
-  return rows.filter((row) => emailsOf(prop(row, "Portal Emails")).includes(email));
+  return rows.filter((row) => accountsOf(row).some((a) => a.email === email));
 }
 
 /** A KC row by its page id, only if it really belongs to KC. */
@@ -1177,8 +1208,10 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
   const fail = () => {
     complete = false;
   };
-  const open = openFor(customers.map((c) => c.sections));
+  const { open, withheld } = sectionsFor(customers);
   const closed = (s: Section) => !open.includes(s);
+  // Of several clients, only those that gave this account the section.
+  const given = (s: Section) => customers.filter((c) => grants(c.access, s));
   // The client's own databases and the shared ones are read side by side:
   // neither needs the other, and waiting cost up to a second.
   const perCustomerRead = Promise.all(
@@ -1186,42 +1219,49 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
       const walk = await sourcesOf(c);
       if (!walk.complete) fail();
       const src = walk.sources;
-      // A section closed for this client is not read at all.
+      const shut = (s: Section) => closed(s) || !grants(c.access, s);
+      const picked = c.access?.resources;
+      // A section closed for this client, or not given to this account, is not read at all.
       const [projects, deliverables, meetings, resources] = await Promise.all([
-        closed("projects")
+        shut("projects")
           ? Promise.resolve([] as Project[])
           : safely(`projects ${c.company}`, [], () => readProjects(src.projects, c.company), fail),
-        closed("deliverables")
+        shut("deliverables")
           ? Promise.resolve([] as Deliverable[])
           : Promise.all([
               safely(`deliverables ${c.company}`, [], () => ownDeliverables(src.deliverables), fail),
               safely(`client deliverables ${c.company}`, [], () => sharedDeliverables(c.id), fail),
             ]).then((found) => toDeliverables(found.flat(), c.company)),
-        closed("meetings")
+        shut("meetings")
           ? Promise.resolve([] as Meeting[])
           : safely(`meetings ${c.company}`, [], () => readMeetings(src.meetings, c.company), fail),
-        closed("resources")
+        shut("resources")
           ? Promise.resolve([] as Resource[])
           : safely(`resources ${c.company}`, [], () => readResources(src.resources, c.company), fail),
       ]);
-      return { projects, deliverables, meetings, resources };
+      return {
+        projects,
+        deliverables,
+        meetings,
+        resources: picked ? resources.filter((r) => picked.includes(resourceKey(r.id))) : resources,
+      };
     }),
   );
   const sharedRead = Promise.all([
-    closed("invoices") ? Promise.resolve([] as Invoice[]) : safely("invoices", [], () => readInvoices(customers), fail),
+    closed("invoices") ? Promise.resolve([] as Invoice[]) : safely("invoices", [], () => readInvoices(given("invoices")), fail),
     closed("contracts")
       ? Promise.resolve([] as Contract[])
-      : safely("contracts", [], () => readContracts(customers), fail),
+      : safely("contracts", [], () => readContracts(given("contracts")), fail),
     ticketFilter && !closed("support")
       ? safely("tickets", [], () => readTickets(ticketFilter), fail)
       : Promise.resolve([] as Ticket[]),
     // The content library lives under «التسليمات».
     closed("deliverables")
       ? Promise.resolve([] as LibraryItem[])
-      : safely("library", [], () => readLibrary(customers), fail),
+      : safely("library", [], () => readLibrary(given("deliverables")), fail),
     closed("deliverables")
       ? Promise.resolve([] as LibraryItem[])
-      : safely("copywrite", [], () => readCopywrite(customers), fail),
+      : safely("copywrite", [], () => readCopywrite(given("deliverables")), fail),
   ]);
   const [perCustomer, [invoices, contracts, tickets, library, copywrite]] = await Promise.all([
     perCustomerRead,
@@ -1229,7 +1269,9 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
   ]);
   const data = {
     linked: customers.length > 0,
+    unread: false,
     open,
+    withheld,
     customers,
     projects: perCustomer.flatMap((x) => x.projects),
     deliverables: perCustomer.flatMap((x) => x.deliverables),
@@ -1263,7 +1305,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v13", key],
+    ["portal-data-v14", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
@@ -1278,7 +1320,7 @@ function remembered(
   return read;
 }
 
-export type PortalAccess = { linked: boolean; open: Section[] };
+export type PortalAccess = { linked: boolean; open: Section[]; withheld: Section[] };
 
 /**
  * Which sections a client may open: one query on KC, kept for a minute like
@@ -1286,19 +1328,19 @@ export type PortalAccess = { linked: boolean; open: Section[] };
  * guards use it, so a closed section costs no further Notion calls.
  */
 export async function getPortalAccess(email: string): Promise<PortalAccess> {
-  if (!isNotionConfigured() || !email) return { linked: false, open: DEFAULT_OPEN };
+  if (!isNotionConfigured() || !email) return { linked: false, open: DEFAULT_OPEN, withheld: [] };
   const address = email.toLowerCase();
   const { value } = await keepComplete(
-    ["portal-access-v2", address],
+    ["portal-access-v3", address],
     DATA_SECONDS,
     async () => {
       let found = true;
       const rows = await safely("customers", [], () => customersFor(address), () => {
         found = false;
       });
-      const customers = rows.map(toCustomer);
+      const customers = rows.map((row) => toCustomer(row, address));
       return {
-        value: { linked: customers.length > 0, open: openFor(customers.map((c) => c.sections)) },
+        value: { linked: customers.length > 0, ...sectionsFor(customers) },
         complete: found && customers.length > 0,
       };
     },
@@ -1320,10 +1362,16 @@ export async function getPortalData(email: string): Promise<PortalData> {
     const rows = await safely("customers", [], () => customersFor(address), () => {
       found = false;
     });
-    const result = await build(rows.map(toCustomer), { property: "Email", email: { equals: address } });
+    const result = await build(
+      rows.map((row) => toCustomer(row, address)),
+      { property: "Email", email: { equals: address } },
+    );
     // An address not linked to any client yet is never kept, so a client the
     // team links in Notion sees their data on the very next visit.
-    return { data: result.data, complete: found && result.complete && rows.length > 0 };
+    return {
+      data: found ? result.data : { ...result.data, unread: true },
+      complete: found && result.complete && rows.length > 0,
+    };
   });
 }
 
@@ -1332,16 +1380,24 @@ export async function getPortalData(email: string): Promise<PortalData> {
  * (/admin/view/<id>) and the team's local preview (app/preview). Kept for a
  * minute like a client's own data, so moving between its tabs answers at
  * once; the director's changes clear it ("portal-data").
+ *
+ * `email`: as one of the accounts linked to it sees it instead, with only
+ * what that account was given. Nothing when it is not linked to this client.
  */
-export async function getPortalDataForCustomer(id: string): Promise<PortalData> {
+export async function getPortalDataForCustomer(id: string, email?: string): Promise<PortalData> {
   if (!isNotionConfigured()) return EMPTY;
-  return remembered(`customer:${id.replace(/-/g, "")}`, async () => {
+  const address = email?.toLowerCase();
+  return remembered(`customer:${id.replace(/-/g, "")}${address ? `:${address}` : ""}`, async () => {
     let found = true;
     const row = await safely("customer", null, () => customerById(id), () => {
       found = false;
     });
-    if (!row) return { data: EMPTY, complete: false };
-    const result = await build([toCustomer(row)], { property: "Customer", relation: { contains: row.id } });
+    if (!row) return { data: { ...EMPTY, unread: !found }, complete: false };
+    if (address && !accountsOf(row).some((a) => a.email === address)) return { data: EMPTY, complete: false };
+    const result = await build(
+      [toCustomer(row, address)],
+      address ? { property: "Email", email: { equals: address } } : { property: "Customer", relation: { contains: row.id } },
+    );
     return { data: result.data, complete: found && result.complete };
   });
 }
@@ -1355,7 +1411,7 @@ export async function listPreviewCustomers() {
   return rows.map((row) => ({
     id: row.id,
     company: companyName(text(prop(row, "Company"))),
-    portalEmails: emailsOf(prop(row, "Portal Emails")).length > 0,
+    portalEmails: accountsOf(row).length > 0,
   }));
 }
 
@@ -1893,6 +1949,8 @@ export type AdminClient = {
   /** KC "Active Projects": the services KMPN runs for them. */
   services: string[];
   emails: string[];
+  /** The same addresses, with what each may see. */
+  accounts: PortalAccount[];
   /** What KC "Portal Sections" picked, or null for the default set. */
   sections: Section[] | null;
   /** The sections this client actually gets. */
@@ -1904,12 +1962,14 @@ export type AdminClient = {
 
 function toAdminClient(row: NotionPage): AdminClient {
   const c = toCustomer(row);
+  const accounts = accountsOf(row);
   return {
     id: c.id,
     company: c.company,
     status: c.status,
     services: c.services,
-    emails: emailsOf(prop(row, "Portal Emails")),
+    emails: accounts.map((a) => a.email),
+    accounts,
     sections: c.sections,
     open: openFor([c.sections]),
     hasDashboard: Boolean(c.dashboardId),
@@ -1956,9 +2016,12 @@ export async function listAllTickets(): Promise<AdminTicket[]> {
 // These writes need the "Update content" capability on the KMPN Portal
 // integration; without it Notion answers 403.
 
-/** Replaces a customer's "Portal Emails". */
-export async function setClientEmails(id: string, emails: string[]) {
-  await notion(`pages/${id}`, { properties: { "Portal Emails": rich(emails.join(", ")) } }, "PATCH");
+/** Replaces a customer's "Portal Emails": the linked accounts and what each may see. */
+export async function setClientAccounts(id: string, accounts: PortalAccount[]) {
+  // Notion takes 2,000 characters in one piece of text; a cut here would drop accounts.
+  const pieces = writeAccounts(accounts).match(/[\s\S]{1,2000}/g) ?? [];
+  const value = { rich_text: pieces.map((content) => ({ type: "text", text: { content } })) };
+  await notion(`pages/${id}`, { properties: { "Portal Emails": value } }, "PATCH");
 }
 
 /** Replaces a customer's "Portal Sections"; null clears it (the default set). */

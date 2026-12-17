@@ -3,11 +3,12 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import { listSignups, setTeamMember } from "@/lib/supabase/admin";
-import { isSection } from "@/lib/portal/layer";
+import { RESOURCES_MAX, isResourceKey, type AccountAccess } from "@/lib/portal/access";
+import { SECTIONS } from "@/lib/portal/layer";
 import {
   getClient,
   saveTicket,
-  setClientEmails,
+  setClientAccounts,
   setClientSections,
   type TicketStatus,
 } from "@/lib/portal/notion";
@@ -20,7 +21,8 @@ import {
 
 export type AdminState = { ok?: boolean; error?: string; message?: string };
 
-const EMAIL = /^[^\s@,;،]+@[^\s@,;،]+\.[^\s@,;،]+$/;
+// No brackets: they hold what an account may see (lib/portal/access.ts).
+const EMAIL = /^[^\s@,;،[\]]+@[^\s@,;،[\]]+\.[^\s@,;،[\]]+$/;
 const TICKET_STATUSES: TicketStatus[] = ["new", "progress", "answered", "closed"];
 
 function failure(err: unknown): AdminState {
@@ -39,17 +41,24 @@ function failure(err: unknown): AdminState {
  * Clients see a change on their next visit, and /admin shows it at once.
  * Saving also walks the clients' Notion pages again, so a database the team
  * just added (a resources list, say) shows now, not when the six-hour walk
- * in lib/portal/notion.ts runs out.
+ * in lib/portal/notion.ts runs out. `walk: false` skips that, the heaviest
+ * read there is, for changes that only touch who sees what.
  */
-function refresh() {
+function refresh({ walk = true } = {}) {
   revalidateTag("admin");
   revalidateTag("portal-access");
   revalidateTag("portal-data");
-  revalidateTag("portal-sources");
+  if (walk) revalidateTag("portal-sources");
   revalidatePath("/admin", "layout");
 }
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+/** The sections ticked, in menu order. */
+function sectionsIn(form: FormData) {
+  const ticked = new Set(form.getAll("section").map(String));
+  return SECTIONS.filter((s) => ticked.has(s));
+}
 
 export async function linkEmail(_: AdminState, form: FormData): Promise<AdminState> {
   await requireAdmin({ strict: true });
@@ -61,7 +70,7 @@ export async function linkEmail(_: AdminState, form: FormData): Promise<AdminSta
     const client = await getClient(id);
     if (!client) return { error: "العميل ده مش موجود في KC." };
     if (client.emails.includes(email)) return { ok: true, message: `مربوط بالفعل بـ ${client.company}.` };
-    await setClientEmails(id, [...client.emails, email]);
+    await setClientAccounts(id, [...client.accounts, { email, access: null }]);
     refresh();
     return { ok: true, message: `اتربط بـ ${client.company}.` };
   } catch (err) {
@@ -76,12 +85,56 @@ export async function unlinkEmail(_: AdminState, form: FormData): Promise<AdminS
   try {
     const client = await getClient(id);
     if (!client) return { error: "العميل ده مش موجود في KC." };
-    await setClientEmails(
+    await setClientAccounts(
       id,
-      client.emails.filter((e) => e !== email),
+      client.accounts.filter((a) => a.email !== email),
     );
     refresh();
     return { ok: true, message: `اتشال من ${client.company}.` };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/**
+ * What one account sees of one client, linking them when they were not: all
+ * the client sees ("all"), or some sections and some resources ("some").
+ * One write, so a new account never opens more than it was given.
+ */
+export async function saveAccess(_: AdminState, form: FormData): Promise<AdminState> {
+  await requireAdmin({ strict: true });
+  const id = field(form, "client");
+  const email = field(form, "email").toLowerCase();
+  const scope = field(form, "scope");
+  if (!id) return { error: "اختار العميل." };
+  if (!EMAIL.test(email)) return { error: "الإيميل مش مظبوط." };
+  if (scope !== "all" && scope !== "some") return { error: "اختار هيشوف إيه." };
+
+  let access: AccountAccess | null = null;
+  if (scope === "some") {
+    const sections = sectionsIn(form);
+    if (!sections.length) return { error: "اختار قسم واحد على الأقل." };
+    let resources: string[] | null = null;
+    if (sections.includes("resources") && field(form, "resources") === "some") {
+      resources = [...new Set(form.getAll("resource").map(String).filter(isResourceKey))];
+      if (!resources.length) return { error: "اختار مورد واحد على الأقل، أو خليها كل الموارد." };
+      if (resources.length > RESOURCES_MAX) return { error: `أقصى عدد ${RESOURCES_MAX} مورد. لو محتاج أكتر، خليها كل الموارد.` };
+    }
+    access = { sections, resources };
+  }
+
+  try {
+    const client = await getClient(id);
+    if (!client) return { error: "العميل ده مش موجود في KC." };
+    const linked = client.emails.includes(email);
+    await setClientAccounts(
+      id,
+      linked
+        ? client.accounts.map((a) => (a.email === email ? { email, access } : a))
+        : [...client.accounts, { email, access }],
+    );
+    refresh({ walk: !linked });
+    return { ok: true, message: linked ? "اتحفظ." : `اتربط بـ ${client.company}.` };
   } catch (err) {
     return failure(err);
   }
@@ -115,7 +168,7 @@ export async function saveSections(_: AdminState, form: FormData): Promise<Admin
   await requireAdmin({ strict: true });
   const id = field(form, "client");
   const reset = field(form, "reset") === "1";
-  const sections = form.getAll("section").map(String).filter(isSection);
+  const sections = sectionsIn(form);
   if (!reset && !sections.length) return { error: "اختار قسم واحد على الأقل، أو رجّع الافتراضي." };
   try {
     const client = await getClient(id);

@@ -27,11 +27,31 @@ export function PageHead({ title, lead }: { title: string; lead?: string }) {
   );
 }
 
-/** Shown while the client's email isn't on any customer in Notion yet. */
-export function NotLinked({ verified }: { verified: boolean }) {
+/** For the director and the team: a client's portal that could not be read just now. Not a 404, the client is there. */
+export function TryAgain() {
+  return (
+    <main className="container" style={{ paddingBlock: "96px", display: "grid", gap: 12, justifyItems: "start" }}>
+      <h1 style={{ fontSize: 26 }}>ماقدرناش نجيب البيانات دلوقتي</h1>
+      <p>غالبًا ضغط مؤقت على نوشن. استنى نص دقيقة وجرّب تاني.</p>
+      <a href="" className="btn-primary">
+        جرّب تاني
+      </a>
+    </main>
+  );
+}
+
+/**
+ * Shown while the client's email isn't on any customer in Notion yet.
+ * `unread`: Notion did not answer, so a linked client is not told otherwise.
+ */
+export function NotLinked({ verified, unread }: { verified: boolean; unread: boolean }) {
   return (
     <div className="p-banner">
-      {verified ? (
+      {verified && unread ? (
+        <>
+          <strong>تعذّر تحميل بياناتك الآن.</strong> حدّث الصفحة بعد نصف دقيقة.
+        </>
+      ) : verified ? (
         <>
           <strong>حسابك جاهز.</strong> لم نربطه بمشاريعك بعد؛ إذا كنت عميلًا لكامبين{" "}
           <Link href="/portal/support" className="p-link">

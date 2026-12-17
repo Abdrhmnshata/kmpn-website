@@ -53,6 +53,15 @@ export function pageOpen(key: string, open: readonly string[]) {
   return !sections || sections.some((s) => open.includes(s));
 }
 
+/**
+ * True when a closed page was not given to this account (`withheld`,
+ * lib/portal/access.ts): it is left out of the menu, not shown as «قريبًا».
+ */
+export function pageWithheld(key: string, open: readonly string[], withheld: readonly string[]) {
+  const sections = PAGE_SECTIONS[key] ?? (isSection(key) ? [key] : []);
+  return !pageOpen(key, open) && sections.length > 0 && sections.every((s) => withheld.includes(s));
+}
+
 /** Each section's name for the director (/admin/clients): where the client sees it. */
 export const SECTION_LABEL: Record<Section, string> = {
   projects: "المشاريع الحالية",
@@ -61,6 +70,18 @@ export const SECTION_LABEL: Record<Section, string> = {
   meetings: "الاجتماعات",
   support: "الدعم الفني",
   deliverables: "التسليمات · مكتبة المحتوى الإعلاني",
+  invoices: "الفواتير",
+  contracts: "العقود",
+};
+
+/** The same in one word, for the director's lists. */
+export const SECTION_SHORT: Record<Section, string> = {
+  projects: "المشاريع",
+  reports: "التسليمات",
+  resources: "الموارد",
+  meetings: "الاجتماعات",
+  support: "الدعم",
+  deliverables: "مكتبة المحتوى",
   invoices: "الفواتير",
   contracts: "العقود",
 };
@@ -103,6 +124,25 @@ export const PORTAL_RAIL: RailItem[] = [
   },
   { key: "support", label: "الدعم", icon: "support", href: "/portal/support" },
 ];
+
+/**
+ * The rail without what this account was not given. A group left with one
+ * page becomes that page: «المشاريع» over nothing but the resources would
+ * name the one thing the account cannot open.
+ */
+export function railFor(open: readonly string[], withheld: readonly string[]): RailItem[] {
+  if (!withheld.length) return PORTAL_RAIL;
+  return PORTAL_RAIL.flatMap((item) => {
+    if (!item.children) return pageWithheld(item.key, open, withheld) ? [] : [item];
+    const children = item.children.filter((c) => !pageWithheld(c.key, open, withheld));
+    if (children.length === item.children.length) return [item];
+    const [only] = children;
+    if (!only) return [];
+    // A page that is «قريبًا» for the client stays a link in its group, which says so.
+    if (children.length > 1 || !pageOpen(only.key, open)) return [{ ...item, children }];
+    return [{ key: item.key, label: only.label, icon: item.icon, href: only.href }];
+  });
+}
 
 /** A link's page or a page under it (a meeting under «الاجتماعات»). */
 export const onPath = (path: string, href: string) => path === href || path.startsWith(`${href}/`);

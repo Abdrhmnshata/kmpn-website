@@ -17,11 +17,11 @@ export const metadata: Metadata = {
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const client = await currentClient(); // redirects to /login when signed out
   const admin = client.verified && isAdminEmail(client.email);
-  const { open } = await portalAccess();
+  const { open, withheld } = await portalAccess();
   return (
     <div className="page ps-page">
       <VisitPing />
-      <PortalShell open={open} admin={admin} name={client.firstName}>
+      <PortalShell open={open} withheld={withheld} admin={admin} name={client.firstName}>
         <div className="container portal portal-wide">
           <div className="portal-main">{children}</div>
         </div>

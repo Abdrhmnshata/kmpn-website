@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getEditThreads, type PortalData } from "@/lib/portal/notion";
+import { customerIdsFor, getEditThreads, type PortalData } from "@/lib/portal/notion";
 import { PortalReport } from "@/components/report/PortalReport";
 import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
@@ -94,10 +94,12 @@ export async function Deliveries({
 }) {
   const reportsOpen = data.open.includes("reports");
   const libraryOpen = data.open.includes("deliverables");
-  const customerIds = data.customers.map((c) => c.id);
+  // A client's deliverables come with either section; its reports only with theirs.
+  const customerIds = customerIdsFor(data, "reports", "deliverables");
+  const reportIds = customerIdsFor(data, "reports");
 
   // What this client has, kind by kind.
-  const hasAds = reportsOpen && data.linked && reportForCustomers(customerIds) !== null;
+  const hasAds = reportsOpen && data.linked && reportForCustomers(reportIds) !== null;
   const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesFor(customerIds) : [];
   // A row shown as a deliverable of its own (its tab above) is not listed again.
   const own = new Set(custom.flatMap((d) => (d.page ? [d.page] : [])));
@@ -106,7 +108,7 @@ export async function Deliveries({
   const others = rows.filter((d) => !isGuide(d));
   const hasLibrary = libraryOpen && data.library.length + others.length > 0;
   const [opsReports, comments] = await Promise.all([
-    reportsOpen && data.linked ? listClientReports(customerIds, "Operations") : [],
+    reportsOpen && data.linked ? listClientReports(reportIds, "Operations") : [],
     custom.length ? listDeliveryComments(customerIds, custom) : {},
   ]);
 
@@ -175,9 +177,9 @@ export async function Deliveries({
       {!view ? (
         <ComingSoon>لا توجد تسليمات لحسابك حتى الآن. أول ما نسلّمك شيئًا سيظهر هنا.</ComingSoon>
       ) : view === "ads" ? (
-        <PortalReport customerIds={customerIds} tab={sheet} hrefFor={sheetHref} />
+        <PortalReport customerIds={reportIds} tab={sheet} hrefFor={sheetHref} />
       ) : view === "content" ? (
-        <CreativeReport customerIds={customerIds} range={range} hrefFor={rangeHref} />
+        <CreativeReport customerIds={reportIds} range={range} hrefFor={rangeHref} />
       ) : view === "ops" ? (
         ops ? <ReportFrame src={`/api/report-page/${ops.id}`} title={ops.name} /> : null
       ) : view === "library" ? (

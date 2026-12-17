@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import Link from "next/link";
+import { startTransition, useActionState } from "react";
 import {
   linkEmail,
   saveSections,
@@ -23,42 +24,6 @@ function Result({ state }: { state: AdminState }) {
   return <Notice error={state.error} message={state.ok ? state.message : undefined} />;
 }
 
-/**
- * A signed-up account: pick a client it belongs to. One account can belong to
- * several clients (one person running more than one brand): `more` is set once
- * it has one, and `clients` then leaves out the ones it already has.
- */
-export function LinkSignup({
-  email,
-  clients,
-  more = false,
-}: {
-  email: string;
-  clients: { id: string; company: string }[];
-  more?: boolean;
-}) {
-  const [state, action] = useActionState<AdminState, FormData>(linkEmail, {});
-  return (
-    <form action={action} className="a-inline">
-      <input type="hidden" name="email" value={email} />
-      <select name="client" className="field a-select" defaultValue="" required aria-label="العميل">
-        <option value="" disabled>
-          {more ? "عميل كمان…" : "اختار العميل…"}
-        </option>
-        {clients.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.company}
-          </option>
-        ))}
-      </select>
-      <Submit pending="…" variant="outline">
-        {more ? "ضيف" : "اربط"}
-      </Submit>
-      <Result state={state} />
-    </form>
-  );
-}
-
 /** A signed-up account: put it on KMPN's team (every client's portal, read-only) or take it off. */
 export function TeamToggle({ id, team }: { id: string; team: boolean }) {
   const [state, action] = useActionState<AdminState, FormData>(setTeam, {});
@@ -66,9 +31,9 @@ export function TeamToggle({ id, team }: { id: string; team: boolean }) {
     <form action={action} className="a-inline">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="team" value={team ? "0" : "1"} />
-      <Submit pending="…" variant="outline">
-        {team ? "شيله من الفريق" : "خليه من فريق كامبين"}
-      </Submit>
+      <button type="submit" className="p-link a-reset">
+        {team ? "شيله من الفريق" : "ضيفه لفريق كامبين"}
+      </button>
       <Result state={state} />
     </form>
   );
@@ -97,14 +62,60 @@ export function AddEmail({ clientId }: { clientId: string }) {
   );
 }
 
-/** One linked email, with a button that unlinks it. */
-export function EmailChip({ clientId, email }: { clientId: string; email: string }) {
+/**
+ * Takes the client off a signed-up account, with whatever it was allowed to
+ * see. A button of its own, not a form: it sits inside the account's form.
+ */
+export function UnlinkClient({ clientId, email }: { clientId: string; email: string }) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(unlinkEmail, {});
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        className="p-link a-reset a-unlink"
+        onClick={() => {
+          const form = new FormData();
+          form.set("client", clientId);
+          form.set("email", email);
+          startTransition(() => action(form));
+        }}
+      >
+        {pending ? "لحظة…" : "فك الربط"}
+      </button>
+      {state.error ? <Result state={state} /> : null}
+    </>
+  );
+}
+
+/**
+ * One linked email, with a button that unlinks it. `sees` is what it may
+ * open; `href` the page that changes it, once the person has an account.
+ */
+export function EmailChip({
+  clientId,
+  email,
+  sees,
+  href,
+}: {
+  clientId: string;
+  email: string;
+  sees: string;
+  href?: string;
+}) {
   const [state, action] = useActionState<AdminState, FormData>(unlinkEmail, {});
   return (
     <form action={action} className="a-chip">
       <input type="hidden" name="client" value={clientId} />
       <input type="hidden" name="email" value={email} />
       <span dir="ltr">{email}</span>
+      {href ? (
+        <Link href={href} prefetch={false} className="a-chip-sees">
+          {sees}
+        </Link>
+      ) : (
+        <span className="a-chip-sees">{sees}</span>
+      )}
       <button type="submit" className="a-chip-x" aria-label={`شيل ${email}`} title="شيل الإيميل">
         ×
       </button>
