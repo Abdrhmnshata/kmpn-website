@@ -3,6 +3,8 @@
 type Name =
   | "home"
   | "projects"
+  | "resources"
+  | "meetings"
   | "deliverables"
   | "finance"
   | "support"
@@ -27,6 +29,18 @@ const PATHS: Record<Name, React.ReactNode> = {
     <>
       <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
       <path d="M3.5 10.5h17" />
+    </>
+  ),
+  resources: (
+    <>
+      <path d="M12 14.5V4M8 8l4-4 4 4" />
+      <path d="M4 13.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4.5" />
+    </>
+  ),
+  meetings: (
+    <>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
     </>
   ),
   deliverables: (
