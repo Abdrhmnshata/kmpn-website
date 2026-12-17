@@ -21,7 +21,11 @@ import "@/app/portal-shell.css";
  * to their ?tab= addresses and the current page given as `current`.
  */
 
-const PHONE_BAR = ["dashboard", "work", "deliverables", "support"];
+/**
+ * The bottom bar's places; the rest is in «الكل». The second one is the
+ * projects or, for an account without them, the next page it was given.
+ */
+const PHONE_BAR = [["dashboard"], ["projects", "resources", "meetings"], ["deliverables"], ["support"]];
 
 function SubLink({
   item,
@@ -287,15 +291,15 @@ export function PortalShell({
 
       {/* --------------------------------------------- phones: bottom bar */}
       <nav className="ps-tabbar" aria-label="بوابة العملاء">
-        {PHONE_BAR.map((key) => {
-          const item = rail.find((r) => r.key === key);
+        {PHONE_BAR.map((keys) => {
+          const found = keys.flatMap((key) => rail.find((r) => r.key === key) ?? []);
+          const item = found.find((r) => groupOpen(r, open)) ?? found[0];
           if (!item) return null;
           const current = railCurrent(item, path);
-          const first = item.children?.find((c) => pageOpen(c.key, open));
           return (
             <Link
-              key={key}
-              href={linkFor((first ?? item).href)}
+              key={item.key}
+              href={linkFor(item.href)}
               className="ps-tab"
               data-current={current || undefined}
               aria-current={current ? "page" : undefined}
@@ -371,11 +375,17 @@ export function PortalShell({
                       </div>
                     ) : null}
                   </>
-                ) : (
+                ) : groupOpen(item, open) ? (
                   <Link href={linkFor(item.href)} className="ps-row" onClick={() => setSheet(false)}>
                     <Icon name={item.icon} />
                     <span>{item.label}</span>
                   </Link>
+                ) : (
+                  <span className="ps-row is-soon" aria-disabled="true">
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
+                    <small>قريبًا</small>
+                  </span>
                 )}
               </li>
             );

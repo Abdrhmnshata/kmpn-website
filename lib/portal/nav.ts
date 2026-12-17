@@ -98,22 +98,15 @@ export const sectionShort = (section: Section, open: readonly Section[]) =>
  * bar with «الكل» on phones. A link whose section is closed shows «قريبًا»
  * (pageOpen); a group with nothing open is dimmed.
  */
-export type RailIcon = "home" | "projects" | "deliverables" | "finance" | "support";
+export type RailIcon = "home" | "projects" | "resources" | "meetings" | "deliverables" | "finance" | "support";
 export type RailItem = { key: string; label: string; icon: RailIcon; href: string; children?: NavItem[] };
 
 export const PORTAL_RAIL: RailItem[] = [
   { key: "dashboard", label: "الرئيسية", icon: "home", href: "/portal" },
-  {
-    key: "work",
-    label: "المشاريع",
-    icon: "projects",
-    href: "/portal/projects",
-    children: [
-      { key: "projects", href: "/portal/projects", label: "المشاريع الحالية" },
-      { key: "resources", href: "/portal/resources", label: "الموارد المطلوبة" },
-      { key: "meetings", href: "/portal/meetings", label: "الاجتماعات" },
-    ],
-  },
+  // What the client follows day to day, each a link of its own, in the director's order.
+  { key: "projects", label: "المشاريع", icon: "projects", href: "/portal/projects" },
+  { key: "resources", label: "الموارد المطلوبة", icon: "resources", href: "/portal/resources" },
+  { key: "meetings", label: "الاجتماعات", icon: "meetings", href: "/portal/meetings" },
   // One link: the page's tabs follow what each client was handed (components/portal/Deliveries.tsx).
   { key: "deliverables", label: "التسليمات", icon: "deliverables", href: "/portal/deliverables" },
   {
@@ -131,8 +124,8 @@ export const PORTAL_RAIL: RailItem[] = [
 
 /**
  * The rail without what this account was not given. A group left with one
- * page becomes that page: «المشاريع» over nothing but the resources would
- * name the one thing the account cannot open.
+ * page becomes that page: «المالية» over nothing but the contracts becomes
+ * «العقود».
  */
 export function railFor(open: readonly string[], withheld: readonly string[]): RailItem[] {
   if (!withheld.length) return PORTAL_RAIL;
