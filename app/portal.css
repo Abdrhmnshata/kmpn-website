@@ -755,6 +755,39 @@
   overflow: hidden;
 }
 
+/* A guide: what it is for, then its video at full width (components/portal/Guides.tsx). */
+.g-list {
+  display: grid;
+  gap: 16px;
+}
+
+.g-note {
+  margin: 0;
+  max-width: 70ch;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.g-media {
+  display: grid;
+  gap: 10px;
+}
+
+.g-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 74vh;
+  border-radius: 14px;
+  background: #0b0b0c;
+  object-fit: contain;
+}
+
+.g-open {
+  justify-self: start;
+  font-size: 14px;
+}
+
 .d-media-img img {
   display: block;
   width: 100%;

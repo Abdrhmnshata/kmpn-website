@@ -51,7 +51,7 @@ function FilePreview({ file }: { file: DeliverableFile }) {
   return null;
 }
 
-function Files({ files }: { files: DeliverableFile[] }) {
+export function Files({ files }: { files: DeliverableFile[] }) {
   if (!files.length) return null;
   let frames = 0;
   const shown = files.filter((f) => {
@@ -111,6 +111,11 @@ function DeliverableCard({
         </div>
         <Status label={label} tone={tone} />
       </div>
+      {d.note ? (
+        <p className="g-note" dir="auto">
+          {d.note}
+        </p>
+      ) : null}
       <Files files={d.files} />
       <ItemComments kind="deliverable" id={d.id} name={d.name} enabled={canRequest} initial={threads} />
     </article>
@@ -121,26 +126,32 @@ function DeliverableCard({
 
 const LIBRARY = "Creative library";
 
+/** Guides have a tab of their own (./Guides.tsx). */
+const CHIPS = DELIVERABLE_TYPES.filter((t) => t.key !== "Guidelines");
+
 export function DeliverablesView({
-  data,
+  deliverables,
+  library,
   threads,
   type,
   hrefFor,
   canRequest,
 }: {
-  data: PortalData;
+  deliverables: Deliverable[];
+  /**
+   * The content library («مكتبة المحتوى») is its own Notion database; it fills the
+   * "Creative library" chip, beside any older deliverables of that type.
+   */
+  library: PortalData["library"];
   threads: Record<string, EditThread[]>;
   type?: string;
   hrefFor: (type: string | null) => string;
   canRequest: boolean;
 }) {
-  const active = DELIVERABLE_TYPES.find((t) => t.key.toLowerCase() === type?.toLowerCase())?.key ?? null;
-  // The content library («مكتبة المحتوى») is its own Notion database; it fills the
-  // "Creative library" chip, beside any older deliverables of that type.
-  const library = data.library;
+  const active = CHIPS.find((t) => t.key.toLowerCase() === type?.toLowerCase())?.key ?? null;
   const count = (key: string) =>
-    data.deliverables.filter((d) => d.types.includes(key)).length + (key === LIBRARY ? library.length : 0);
-  const list = active ? data.deliverables.filter((d) => d.types.includes(active)) : data.deliverables;
+    deliverables.filter((d) => d.types.includes(key)).length + (key === LIBRARY ? library.length : 0);
+  const list = active ? deliverables.filter((d) => d.types.includes(active)) : deliverables;
   const showLibrary = library.length > 0 && (active === null || active === LIBRARY);
 
   // Newest month first; rows are already newest first.
@@ -153,12 +164,12 @@ export function DeliverablesView({
   return (
     <>
       {/* The page head and tabs are «التسليمات»'s (./Deliveries.tsx). Only the library so far: its own filters are enough. */}
-      {data.deliverables.length || !library.length ? (
+      {deliverables.length || !library.length ? (
         <div className="work-chips">
           <Link href={hrefFor(null)} className="work-chip" aria-current={active ? undefined : "page"}>
-            الكل <span className="work-chip-count num">{data.deliverables.length + library.length}</span>
+            الكل <span className="work-chip-count num">{deliverables.length + library.length}</span>
           </Link>
-          {DELIVERABLE_TYPES.map((t) => (
+          {CHIPS.map((t) => (
             <Link
               key={t.key}
               href={hrefFor(t.key)}

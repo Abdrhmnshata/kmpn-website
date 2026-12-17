@@ -27,6 +27,8 @@ import { isClientResource, type CommentKind } from "./format";
  *   meetings,     with only the fields the layer allows (meetings, resources
  *   resources     and tickets are read only when open for the client, see
  *                 openFor in ./layer.ts);
+ *   deliverables  also the rows of the shared "Client Deliverables" related to
+ *                 the customer, not ticked Hide from Portal;
  *   invoices      "Portal - Invoices" rows related to the customer, not Draft;
  *   contracts     "KMPN Dev Tasks" rows with Portal ticked and the customer;
  *   comments      Notion comments the client wrote on a page of theirs, and the
@@ -51,6 +53,9 @@ const DS = {
   // "Copywrite -Tasks": the content team's pieces; rows marked Client Dashboard = Yes
   // show in the client's library with the stage they are at.
   copywrite: process.env.NOTION_PORTAL_COPYWRITE_DS ?? "1d5c45aa-cc37-8170-b1d0-000b4f3cfa38",
+  // "Client Deliverables" on "Clients Portal - NEW - 2027": one database for every
+  // client, each row linked to its KC customer in "Client".
+  deliverables: process.env.NOTION_PORTAL_CENTRAL_DELIVERABLES_DS ?? "436c45aa-cc37-8105-8db5-000bbe018791",
   // "KMPN Dev Tasks" under Business Dev.
   contracts: process.env.NOTION_PORTAL_CONTRACTS_DS ?? "267c45aa-cc37-81c6-b4d9-000b23cc93b0",
 };
@@ -121,6 +126,8 @@ export type DeliverableFile = {
 export type Deliverable = {
   id: string;
   name: string;
+  /** What it is, in the team's words to the client ("Description"). */
+  note: string;
   types: string[];
   status: string;
   date: string | null;
@@ -877,12 +884,26 @@ const filesOf = (p?: NotionProp) =>
     .map((f) => ({ name: f.name ?? "", url: f.file?.url ?? f.external?.url ?? "" }))
     .filter((f) => f.url);
 
-async function readDeliverables(ids: string[], company: string): Promise<Deliverable[]> {
-  const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
+/** Every row of the deliverables databases found under the client's own pages. */
+const ownDeliverables = async (ids: string[]) => (await Promise.all(ids.map((id) => query(id)))).flat();
+
+/** One client's rows of the shared "Client Deliverables", without those ticked "Hide from Portal". */
+const sharedDeliverables = (customerId: string) =>
+  query(DS.deliverables, {
+    filter: {
+      and: [
+        { property: "Client", relation: { contains: customerId } },
+        { property: "Hide from Portal", checkbox: { equals: false } },
+      ],
+    },
+  });
+
+function toDeliverables(rows: NotionPage[], company: string): Deliverable[] {
   return rows
     .map((row) => ({
       id: row.id,
       name: text(prop(row, "title")),
+      note: text(prop(row, "Description")),
       types: (prop(row, "Type")?.multi_select ?? []).map((o) => o.name),
       status: choice(prop(row, "Status")),
       date: prop(row, "Delivery Date")?.date?.start ?? null,
@@ -1172,7 +1193,10 @@ async function build(customers: Customer[], ticketFilter: Record<string, unknown
           : safely(`projects ${c.company}`, [], () => readProjects(src.projects, c.company), fail),
         closed("deliverables")
           ? Promise.resolve([] as Deliverable[])
-          : safely(`deliverables ${c.company}`, [], () => readDeliverables(src.deliverables, c.company), fail),
+          : Promise.all([
+              safely(`deliverables ${c.company}`, [], () => ownDeliverables(src.deliverables), fail),
+              safely(`client deliverables ${c.company}`, [], () => sharedDeliverables(c.id), fail),
+            ]).then((found) => toDeliverables(found.flat(), c.company)),
         closed("meetings")
           ? Promise.resolve([] as Meeting[])
           : safely(`meetings ${c.company}`, [], () => readMeetings(src.meetings, c.company), fail),
@@ -1239,7 +1263,7 @@ function remembered(
   const running = inflight.get(key);
   if (running) return running;
   const read = keepComplete(
-    ["portal-data-v12", key],
+    ["portal-data-v13", key],
     DATA_SECONDS,
     async () => {
       const { data, complete } = await load();
