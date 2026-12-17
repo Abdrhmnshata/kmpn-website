@@ -57,6 +57,14 @@ export const SOON: readonly Section[] = ["deliverables", "invoices", "contracts"
 export const DEFAULT_OPEN: Section[] = SECTIONS.filter((s) => !SOON.includes(s));
 
 /**
+ * The section an account needs for what a client was handed (the tabs of
+ * ./client-deliveries.ts). With "Deliverables" closed for the client, that
+ * comes with its "Reports", the only other section of «التسليمات».
+ */
+export const handedWith = (open: readonly Section[]): Section =>
+  open.includes("deliverables") ? "deliverables" : "reports";
+
+/**
  * The sections open for a signed-in client: everything their KC rows picked,
  * and the default set for a row with nothing picked. A section not open is
  * shown as «قريبًا» and never read from Notion.

@@ -5,11 +5,17 @@ import { Filters, SignupsSetup, SourceErrors } from "@/components/admin/AdminBit
 import { SignupRow, type ClientChoice } from "@/components/admin/SignupRow";
 import type { AdminClient } from "@/lib/portal/notion";
 import { formatDate } from "@/lib/portal/format";
+import { reportForCustomers } from "@/lib/reports/clients";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "المسجّلين · لوحة المدير" };
 
-const choice = (c: AdminClient): ClientChoice => ({ id: c.id, company: c.company, open: c.open });
+const choice = (c: AdminClient): ClientChoice => ({
+  id: c.id,
+  company: c.company,
+  open: c.open,
+  ads: reportForCustomers([c.id]) !== null,
+});
 
 /** Everyone with an account, a line each; `?open=<account>` opens one. */
 export default async function SignupsPage({

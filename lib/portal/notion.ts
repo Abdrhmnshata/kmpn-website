@@ -10,6 +10,7 @@ import {
   SECTIONS,
   SECTION_OPTION,
   categoryOf,
+  handedWith,
   meetingOpens,
   openFor,
   type Category,
@@ -486,6 +487,10 @@ function sectionsFor(customers: Customer[]): { open: Section[]; withheld: Sectio
 /** The clients whose `sections` this account was given (any of them): for what is kept by client id. */
 export const customerIdsFor = (data: PortalData, ...sections: Section[]) =>
   data.customers.filter((c) => sections.some((s) => grants(c.access, s))).map((c) => c.id);
+
+/** The clients whose handed-over work (./client-deliveries.ts) this account was given. */
+export const deliveryCustomerIds = (data: PortalData) =>
+  data.customers.filter((c) => grants(c.access, handedWith(c.sections ?? DEFAULT_OPEN))).map((c) => c.id);
 
 function sectionsOf(p?: NotionProp): Section[] | null {
   const names = new Set((p?.multi_select ?? []).map((o) => o.name.trim().toLowerCase()));
