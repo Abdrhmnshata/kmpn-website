@@ -229,6 +229,7 @@ export const logoBackground = (img: Img) =>
 /** Digital cases that have a full case-study page on this site. */
 const CASE_PAGES: Record<string, string> = {
   "tawheed-wel-nour": "/success-stories/tawheed",
+  "surveying-experts": "/success-stories/surveying-experts",
 };
 export const casePage = (c: DigitalCase) => CASE_PAGES[c.slug] ?? null;
 
