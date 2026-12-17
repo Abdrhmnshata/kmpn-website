@@ -5,6 +5,7 @@ import { removeResourceFileAction, sendResourceFiles, type FormState } from "@/a
 import { receiveResource, type TeamState } from "@/app/team/actions";
 import { RESOURCE_FILE_MAX, RESOURCE_FILES_PER_SEND } from "@/lib/portal/format";
 import { Notice } from "./FormBits";
+import { ResourceText } from "./ResourceText";
 
 /**
  * A row of «الموارد المطلوبة» with its «رفع الملفات» button. Each file goes
@@ -70,7 +71,7 @@ function SentFile({ resourceId, index, file, canRemove }: {
         <form
           action={action}
           onSubmit={(e) => {
-            if (!window.confirm(`حذف «${label}»؟ سيرجع الطلب للمراجعة.`)) e.preventDefault();
+            if (!window.confirm(`حذف «${label}»؟ سيصل التعديل لفريقنا.`)) e.preventDefault();
           }}
         >
           <input type="hidden" name="resource" value={resourceId} />
@@ -103,8 +104,9 @@ export function ReceiveResource({ customer, resourceId }: { customer: string; re
 
 export function ResourceRow({
   resourceId,
-  title,
+  name,
   description,
+  hasText,
   files,
   comments,
   side,
@@ -112,15 +114,18 @@ export function ResourceRow({
   waiting,
 }: {
   resourceId: string;
-  title: React.ReactNode;
+  name: string;
   /** What is asked for, from Notion. */
   description: string;
-  /** What is on the row already (what the client sent). */
+  /** The row has a text column in Notion, so the client can write in it. */
+  hasText: boolean;
+  /** What is on the row already (what the client sent, or the team put there). */
   files: { name: string; url: string }[];
   /** «التعليقات» on the row (./ItemComments.tsx). */
   comments?: React.ReactNode;
   /** The due date and status, rendered by the server. */
   side: React.ReactNode;
+  /** The signed-in client: they can send files, take files off and rewrite the text. */
   canUpload: boolean;
   /** Still awaiting from the client: the button is the primary one. */
   waiting: boolean;
@@ -347,10 +352,10 @@ export function ResourceRow({
   return (
     <article className={open && !sent ? "card p-row ru-row ru-row-open" : "card p-row ru-row"}>
       <div className="p-row-main">
-        {title}
-        {description ? <p className="ru-desc">{description}</p> : null}
+        <h2>{name}</h2>
+        <ResourceText resourceId={resourceId} name={name} text={description} canEdit={canUpload && hasText} />
         {files.length ? (
-          <ul className="ru-files ru-sent" aria-label="ما أرسلته">
+          <ul className="ru-files ru-sent" aria-label="الملفات">
             {files.map((f, i) => (
               <SentFile key={`${i}-${f.name}`} resourceId={resourceId} index={i} file={f} canRemove={canUpload} />
             ))}

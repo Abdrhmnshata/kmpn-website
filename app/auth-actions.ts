@@ -8,12 +8,13 @@ import {
   addComment,
   commentTarget,
   createTicket,
+  editResourceText,
   getPortalData,
   removeResourceFile,
   sendResource,
   threadsTag,
 } from "@/lib/portal/notion";
-import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, canSendResource, isCommentKind } from "@/lib/portal/format";
+import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, RESOURCE_TEXT_MAX, isCommentKind } from "@/lib/portal/format";
 import { commentSubject, deliveriesFor } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
@@ -313,10 +314,9 @@ export async function sendResourceFiles(_: FormState, form: FormData): Promise<F
   }
   if (!uploads.length && !url) return fail("أرفق ملفًا أو ضع رابطًا.");
 
-  // Only one of this client's own rows that still takes files.
+  // Only one of this client's own rows.
   const data = await getPortalData(profile.email);
-  const row = data.resources.find((r) => r.id === resourceId);
-  if (!row || !canSendResource(row.status)) return fail("هذا الطلب غير متاح لحسابك.");
+  if (!data.resources.some((r) => r.id === resourceId)) return fail("هذا الطلب غير متاح لحسابك.");
 
   const ok = await sendResource({
     resourceId,
@@ -334,7 +334,42 @@ export async function sendResourceFiles(_: FormState, form: FormData): Promise<F
   return { ok: true, message: "وصل ما أرسلته لفريق كامبين، وسنراجعه ونحدّث حالة الطلب." };
 }
 
-/** The client takes one file off one of their resource rows; the row goes back to review. */
+/** The client rewrites the text of one of their resource rows (its Description in Notion). */
+export async function editResource(_: FormState, form: FormData): Promise<FormState> {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/portal/resources");
+  const profile = profileOf(user);
+
+  const resourceId = clean(form.get("resource"), 64);
+  const raw = form.get("text");
+  const text = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").trim() : "";
+  const start = form.get("before");
+  const before = typeof start === "string" ? start : "";
+  const fail = (error: string): FormState => ({ error, values: { text, before } });
+  if (!profile.verified) return fail("أكّد بريدك الإلكتروني أولًا.");
+  if (text.length > RESOURCE_TEXT_MAX) return fail("النص أطول من المسموح. اختصره، أو أرفقه في ملف.");
+
+  // Only one of this client's own rows, in a database with a text column.
+  const data = await getPortalData(profile.email);
+  if (!data.resources.some((r) => r.id === resourceId && r.hasText)) return fail("هذا المورد غير متاح لحسابك.");
+
+  const done = await editResourceText({ resourceId, before, text, name: profile.name, email: profile.email });
+  if (done.result === "failed") return fail("تعذّر حفظ التعديل الآن. حاول مرة أخرى، أو راسلنا على a@kmpn.agency.");
+  if (done.result === "changed") {
+    // Shown with what the client typed; saving again then replaces the team's newer text.
+    revalidateTag("portal-data");
+    return {
+      error: "غيّر فريقنا هذا النص بعد أن فتحت الصفحة. راجع نصهم الحالي، ثم احفظ نصك إن أردت استبداله.",
+      values: { text, before: done.current, current: done.current },
+    };
+  }
+  revalidateTag(threadsTag(resourceId));
+  revalidateTag("portal-data");
+  revalidatePath("/portal", "layout");
+  return { ok: true, message: "حُفظ تعديلك، ووصل لفريق كامبين." };
+}
+
+/** The client takes one file off one of their resource rows; what they owe us goes back to review. */
 export async function removeResourceFileAction(_: FormState, form: FormData): Promise<FormState> {
   const user = await getUser();
   if (!user) redirect("/login?next=/portal/resources");
@@ -347,11 +382,16 @@ export async function removeResourceFileAction(_: FormState, form: FormData): Pr
   if (!name || !Number.isInteger(index) || index < 0) return { error: "تعذّر تحديد الملف. حدّث الصفحة وحاول مرة أخرى." };
 
   const data = await getPortalData(profile.email);
-  const row = data.resources.find((r) => r.id === resourceId);
-  if (!row || !canSendResource(row.status)) return { error: "هذا الطلب غير متاح لحسابك." };
+  if (!data.resources.some((r) => r.id === resourceId)) return { error: "هذا الطلب غير متاح لحسابك." };
 
-  const result = await removeResourceFile({ resourceId, index, name });
+  const result = await removeResourceFile({
+    resourceId,
+    index,
+    name,
+    from: { name: profile.name, email: profile.email },
+  });
   if (result === "failed") return { error: "تعذّر حذف الملف الآن. حاول مرة أخرى." };
+  revalidateTag(threadsTag(resourceId));
   revalidateTag("portal-data");
   revalidatePath("/portal", "layout");
   return { ok: true, message: result === "gone" ? "الملف محذوف بالفعل." : "حُذف الملف، وأُبلغ فريقنا بالتعديل." };

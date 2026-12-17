@@ -101,11 +101,12 @@ export const resourceStatus = (raw: string) => lookup(RESOURCE, raw);
 export const isAwaiting = (raw: string) => raw.trim().toLowerCase() === "awaiting from client";
 
 /**
- * Resources the client can send files to, or change what they sent, from the
- * portal: what we asked for, what they sent part of, what we are reviewing,
- * and what we received (a change sends it back to review).
+ * Resources the client owes us: asked for, sent in part, being reviewed or
+ * received. The client can change any resource they see (the director's rule,
+ * 2026-12-16), but only these move with it, back to review; what KMPN
+ * prepares for the client keeps the status the team gave it.
  */
-export const canSendResource = (raw: string) =>
+export const isClientResource = (raw: string) =>
   ["awaiting from client", "partially delivered", "in reviewing", "client delivered"].includes(raw.trim().toLowerCase());
 
 /** «لم يسلّم بعد»: what is still wanted from the client, whole or in part. */
@@ -128,6 +129,10 @@ export const RESOURCE_FILE_MAX = 4 * 1024 * 1024;
 
 /** Files in one send. */
 export const RESOURCE_FILES_PER_SEND = 10;
+
+/** Longest text the client can save on a resource. */
+export const RESOURCE_TEXT_MAX = 6000;
+
 export const isDoneProject = (raw: string) =>
   ["delivered", "approved", "done"].includes(raw.trim().toLowerCase());
 
