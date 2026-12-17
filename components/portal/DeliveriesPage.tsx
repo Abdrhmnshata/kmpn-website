@@ -2,7 +2,7 @@ import { currentClient, portalAccess, portalData } from "@/lib/portal/session";
 import { pageOpen } from "@/lib/portal/nav";
 import { NotLinked } from "./Bits";
 import { Deliveries, deliveryView, type DeliveryView } from "./Deliveries";
-import { ComingSoon } from "./V1Views";
+import { Closed } from "./Closed";
 
 const BASE = "/portal/deliverables";
 
@@ -23,15 +23,15 @@ export async function DeliveriesPage({
   view?: DeliveryView;
   searchParams: Promise<DeliveriesSearch>;
 }) {
-  const { open } = await portalAccess();
-  if (!pageOpen("deliverables", open)) return <ComingSoon title="التسليمات" />;
+  const access = await portalAccess();
+  if (!pageOpen("deliverables", access.open)) return <Closed title="التسليمات" page="deliverables" access={access} />;
   const [client, data, { tab, type, range, report, d }] = await Promise.all([currentClient(), portalData(), searchParams]);
   const view = asked ?? deliveryView(d);
   const href = (v: DeliveryView) => PATHS[v] ?? (v === "ads" ? BASE : `${BASE}?d=${encodeURIComponent(v)}`);
 
   return (
     <>
-      {!data.linked ? <NotLinked verified={client.verified} /> : null}
+      {!data.linked ? <NotLinked verified={client.verified} unread={data.unread} /> : null}
       <Deliveries
         data={data}
         view={view}

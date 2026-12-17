@@ -8,6 +8,7 @@ import {
   addComment,
   commentTarget,
   createTicket,
+  customerIdsFor,
   editResourceText,
   getPortalData,
   removeResourceFile,
@@ -415,7 +416,7 @@ export async function commentOnDelivery(_: FormState, form: FormData): Promise<F
 
   // Only one of this client's own deliverables can take a comment.
   const data = await getPortalData(profile.email);
-  const item = deliveriesFor(data.customers.map((c) => c.id)).find((d) => d.key === key);
+  const item = deliveriesFor(customerIdsFor(data, "reports", "deliverables")).find((d) => d.key === key);
   if (!item) return fail("هذا التسليم غير متاح لحسابك.");
 
   const from = { name: profile.name, email: profile.email };

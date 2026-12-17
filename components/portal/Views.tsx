@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import type { PortalData, Project, Ticket } from "@/lib/portal/notion";
+import { customerIdsFor, type PortalData, type Project, type Ticket } from "@/lib/portal/notion";
 import {
   INVOICE_STATUS,
   TICKET_STATUS,
@@ -22,7 +22,7 @@ import {
   serviceLabel,
 } from "@/lib/portal/format";
 import { meetingOpens, type Section } from "@/lib/portal/layer";
-import { PORTAL_NAV, pageOpen } from "@/lib/portal/nav";
+import { PORTAL_NAV, pageOpen, pageWithheld } from "@/lib/portal/nav";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
 import { ProjectsTimeline } from "./ClientDeliveries";
@@ -120,7 +120,8 @@ export function DashboardView({
   const { top } = tree(data.projects);
   const openProjects = top.filter((p) => !isDoneProject(p.status));
   const awaiting = data.resources.filter((r) => isAwaiting(r.status));
-  const report = reportForCustomers(data.customers.map((c) => c.id));
+  const reportIds = customerIdsFor(data, "reports");
+  const report = reportForCustomers(reportIds);
   const show = (s: Section) => data.open.includes(s);
   const adsSummary = Boolean(report && show("reports") && hasCreativeReport(report.slug));
   const inProgress = data.library.filter((i) => i.stage !== "done" && i.stage !== "paused");
@@ -140,7 +141,9 @@ export function DashboardView({
     { key: "library", show: show("deliverables"), icon: "deliverables", value: inProgress.length, label: "محتوى قيد التنفيذ", href: href("deliverables") },
     { key: "support", show: show("support"), icon: "support", value: openTickets.length, label: "تذكرة مفتوحة", href: href("support") },
   ] as const;
-  const soon = PORTAL_NAV.filter((item) => !pageOpen(item.key, data.open)).map((item) => item.label);
+  const soon = PORTAL_NAV.filter(
+    (item) => !pageOpen(item.key, data.open) && !pageWithheld(item.key, data.open, data.withheld),
+  ).map((item) => item.label);
   const unpaid = data.invoices.filter((i) => i.status === "unpaid" || i.status === "overdue");
   const due = Object.entries(
     unpaid.reduce<Record<string, number>>((acc, i) => {
@@ -162,11 +165,11 @@ export function DashboardView({
           ) : null}
         </div>
       ))}
-      {!data.linked ? <NotLinked verified={verified} /> : null}
+      {!data.linked ? <NotLinked verified={verified} unread={data.unread} /> : null}
 
       {adsSummary ? (
         <Suspense fallback={<AdsSnapshotSkeleton />}>
-          <AdsSnapshot customerIds={data.customers.map((c) => c.id)} reportHref={reportHref} />
+          <AdsSnapshot customerIds={reportIds} reportHref={reportHref} />
         </Suspense>
       ) : null}
 
@@ -367,7 +370,7 @@ export function ProjectsView({ data, canComment = false }: { data: PortalData; c
         </div>
       ) : null}
 
-      <ProjectsTimeline customerIds={data.customers.map((c) => c.id)} />
+      <ProjectsTimeline customerIds={customerIdsFor(data, "projects")} />
 
       {top.length ? (
         <div className="p-list">

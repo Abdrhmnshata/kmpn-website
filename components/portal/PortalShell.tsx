@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { signOut } from "@/app/auth-actions";
-import { PORTAL_RAIL, onPath, pageOpen, previewHref, railCurrent, type NavItem, type RailItem } from "@/lib/portal/nav";
+import { onPath, pageOpen, previewHref, railCurrent, railFor, type NavItem, type RailItem } from "@/lib/portal/nav";
 import { Icon } from "./ShellIcons";
 import "@/app/portal-shell.css";
 
@@ -13,7 +13,8 @@ import "@/app/portal-shell.css";
  * The client portal's app shell. Wide screens: a rail of icons at the
  * start edge; a group opens its links in a panel beside the rail (hover or
  * click). Phones: a bottom bar with the main pages and «الكل», a sheet
- * with every page and a search. Closed sections show «قريبًا».
+ * with every page and a search. Closed sections show «قريبًا»; those this
+ * account was not given (`withheld`) are left out.
  *
  * The director's "view as client" and the team's local preview use it too
  * (`viewer`): read-only, no account or sign-out, links mapped under `base`
@@ -52,12 +53,13 @@ function SubLink({
   );
 }
 
-/** A group is dimmed when none of its links is open. */
+/** A group is dimmed when none of its links is open. A page standing for its group (railFor) is always open. */
 const groupOpen = (item: RailItem, open: readonly string[]) =>
   item.children ? item.children.some((c) => pageOpen(c.key, open)) : pageOpen(item.key, open);
 
 export function PortalShell({
   open,
+  withheld = [],
   admin,
   name,
   children,
@@ -67,6 +69,7 @@ export function PortalShell({
   current: currentPath,
 }: {
   open: readonly string[];
+  withheld?: readonly string[];
   admin: boolean;
   name: string;
   children: React.ReactNode;
@@ -131,7 +134,8 @@ export function PortalShell({
     leave.current = setTimeout(() => setFlyout(null), 220);
   };
 
-  const group = PORTAL_RAIL.find((r) => r.key === flyout && r.children);
+  const rail = railFor(open, withheld);
+  const group = rail.find((r) => r.key === flyout && r.children);
   const themeLabel = theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن";
   const q = query.trim();
   const matches = (label: string) => !q || label.includes(q);
@@ -144,7 +148,7 @@ export function PortalShell({
           <span className="logo-mask" />
         </Link>
         <nav className="ps-items">
-          {PORTAL_RAIL.map((item) => {
+          {rail.map((item) => {
             const current = railCurrent(item, path);
             const dim = !groupOpen(item, open);
             const body = (
@@ -284,12 +288,14 @@ export function PortalShell({
       {/* --------------------------------------------- phones: bottom bar */}
       <nav className="ps-tabbar" aria-label="بوابة العملاء">
         {PHONE_BAR.map((key) => {
-          const item = PORTAL_RAIL.find((r) => r.key === key)!;
+          const item = rail.find((r) => r.key === key);
+          if (!item) return null;
           const current = railCurrent(item, path);
+          const first = item.children?.find((c) => pageOpen(c.key, open));
           return (
             <Link
               key={key}
-              href={linkFor(item.href)}
+              href={linkFor((first ?? item).href)}
               className="ps-tab"
               data-current={current || undefined}
               aria-current={current ? "page" : undefined}
@@ -329,7 +335,7 @@ export function PortalShell({
           />
         </label>
         <ul className="ps-list">
-          {PORTAL_RAIL.map((item) => {
+          {rail.map((item) => {
             const kids = (item.children ?? []).filter((c) => matches(c.label) || matches(item.label));
             if (item.children ? !kids.length : !matches(item.label)) return null;
             const show = Boolean(q) || expanded === item.key;

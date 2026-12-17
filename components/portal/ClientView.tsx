@@ -9,7 +9,8 @@ import {
   TicketsList,
   type Tab,
 } from "@/components/portal/Views";
-import { ComingSoon, ContractsView } from "@/components/portal/V1Views";
+import { Closed } from "@/components/portal/Closed";
+import { ContractsView } from "@/components/portal/V1Views";
 import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
 import { PageHead } from "@/components/portal/Bits";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
@@ -75,6 +76,7 @@ export async function ClientView({
     <div className="page ps-page">
       <PortalShell
         open={data.open}
+        withheld={data.withheld}
         admin={false}
         name={company}
         viewer
@@ -85,7 +87,7 @@ export async function ClientView({
         <div className="container portal portal-wide">
           <div className="portal-main">
             {closed ? (
-              <ComingSoon title={label} />
+              <Closed title={label} page={tab} access={data} />
             ) : tab === "dashboard" ? (
               <DashboardView name={company} data={data} verified href={href} reportHref={`${deliveries}&view=content`} />
             ) : tab === "projects" ? (

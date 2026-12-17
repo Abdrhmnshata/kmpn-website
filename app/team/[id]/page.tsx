@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
 import { requireTeam } from "@/lib/admin/auth";
 import { teamClients } from "@/lib/admin/data";
@@ -21,8 +22,14 @@ export default async function TeamClientView({
   const [{ id }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
   await requireTeam(`/team/${id}`);
   const same = (a: string) => a.replace(/-/g, "") === id.replace(/-/g, "");
-  if (!(await teamClients()).some((c) => same(c.id))) notFound();
+  const clients = await teamClients().catch((err) => {
+    console.error("[team] clients:", err instanceof Error ? err.message : err);
+    return null;
+  });
+  if (!clients) return <TryAgain />;
+  if (!clients.some((c) => same(c.id))) notFound();
   const data = await getPortalDataForCustomer(id);
+  if (data.unread) return <TryAgain />;
   if (!data.linked) notFound();
   const company = data.customers[0]?.company ?? "";
 

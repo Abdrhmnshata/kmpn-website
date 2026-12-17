@@ -1,6 +1,20 @@
 import Link from "next/link";
+import type { AccountAccess } from "@/lib/portal/access";
+import { SECTION_SHORT } from "@/lib/portal/nav";
 
 /** Pieces shared by the /admin pages. */
+
+const resourcesCount = (n: number) => (n === 1 ? "مورد واحد" : n === 2 ? "موردين" : n <= 10 ? `${n} موارد` : `${n} مورد`);
+
+/** What an account sees of its client, in a few words. */
+export function accessLabel(access: AccountAccess | null): string {
+  if (!access) return "الكل";
+  if (!access.sections.length) return "مقفول";
+  const names = access.sections.map((s) =>
+    s === "resources" && access.resources ? resourcesCount(access.resources.length) : SECTION_SHORT[s],
+  );
+  return names.length <= 2 ? names.join(" و") : names.length <= 10 ? `${names.length} أقسام` : `${names.length} قسم`;
+}
 
 export function Stat({
   label,

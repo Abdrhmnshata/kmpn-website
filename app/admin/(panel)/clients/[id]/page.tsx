@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getClient } from "@/lib/portal/notion";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Status } from "@/components/portal/Bits";
+import { accessLabel } from "@/components/admin/AdminBits";
 import { AddEmail, EmailChip, SectionsForm } from "@/components/admin/AdminForms";
 import { customerStatus, serviceLabel } from "@/lib/portal/format";
 
@@ -13,8 +14,14 @@ export const metadata = { title: "العميل · لوحة المدير" };
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // From the dashboard's shared cache; a row added in the last 30 seconds is read fresh.
-  const c = (await adminSnapshot({ signups: false, tickets: false })).clientById(id) ?? (await getClient(id));
+  const { signups, clientById } = await adminSnapshot({ tickets: false });
+  const c = clientById(id) ?? (await getClient(id));
   if (!c) notFound();
+  // What each address may see is changed on its account's page, once it has signed up.
+  const accountPage = (email: string) => {
+    const account = signups?.find((s) => s.email === email);
+    return account ? `/admin/signups?open=${account.id}` : undefined;
+  };
   const [label, tone] = customerStatus(c.status);
   const back = c.internal
     ? { href: "/admin/internal", label: "المشاريع الداخلية" }
@@ -39,12 +46,27 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <strong className="a-block-title">الإيميلات اللي تدخل بوابته</strong>
           <div className="a-chips">
             {c.emails.length ? (
-              c.emails.map((e) => <EmailChip key={e} clientId={c.id} email={e} />)
+              c.accounts.map((a) => (
+                <EmailChip
+                  key={a.email}
+                  clientId={c.id}
+                  email={a.email}
+                  sees={accessLabel(a.access)}
+                  href={accountPage(a.email)}
+                />
+              ))
             ) : (
               <span className="p-meta">مفيش إيميلات لسه.</span>
             )}
           </div>
           <AddEmail clientId={c.id} />
+          <p className="p-meta">
+            الإيميل اللي تضيفه هنا بيشوف كل أقسام العميل. لو موظف ومحتاج أقسام أو موارد معيّنة بس، اربطه من{" "}
+            <Link href="/admin/signups" prefetch={false} className="p-link">
+              المسجّلين
+            </Link>
+            .
+          </p>
         </div>
 
         <div className="a-block">

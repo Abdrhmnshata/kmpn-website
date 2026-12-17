@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
 
@@ -24,6 +25,7 @@ export default async function PreviewPage({
 
   const [{ customer }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
   const data = await getPortalDataForCustomer(customer);
+  if (data.unread) return <TryAgain />;
   if (!data.linked) notFound();
   const company = data.customers[0]?.company ?? "";
 

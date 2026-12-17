@@ -1,0 +1,157 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import type { AccountAccess } from "@/lib/portal/access";
+import type { Section } from "@/lib/portal/layer";
+import { Status } from "@/components/portal/Bits";
+import { AccessForm } from "./AccessForm";
+import { accessLabel } from "./AdminBits";
+import { TeamToggle, UnlinkClient } from "./AdminForms";
+
+export type ClientChoice = { id: string; company: string; open: Section[] };
+
+export type SignupPerson = {
+  id: string;
+  name: string;
+  email: string;
+  verified: boolean;
+  /** KMPN's team; `admin`, the director, cannot be taken off it. */
+  team: boolean;
+  admin: boolean;
+  /** Phone, company and dates, shown only once the row is open. */
+  details: string[];
+  linked: { client: ClientChoice; access: AccountAccess | null }[];
+};
+
+/**
+ * One signed-up account on one line; a click opens, in place, the clients it
+ * belongs to and what it sees of each. A closed row keeps the choices made in
+ * it until the page is left.
+ */
+export function SignupRow({
+  person,
+  clients,
+  startOpen,
+}: {
+  person: SignupPerson;
+  /** Every client it could be linked to. */
+  clients: ClientChoice[];
+  startOpen: boolean;
+}) {
+  const { id, name, email, verified, team, admin, linked } = person;
+  const [open, setOpen] = useState(startOpen);
+  const [seen, setSeen] = useState(startOpen);
+  const [asked, setAsked] = useState("");
+  const panel = useId();
+  const row = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (startOpen) row.current?.scrollIntoView({ block: "center" });
+  }, [startOpen]);
+
+  const has = new Set(linked.map((l) => l.client.id));
+  // Once it is linked, the client is in `linked`, and the choice is done.
+  if (asked && has.has(asked)) setAsked("");
+  const rest = clients.filter((c) => !has.has(c.id));
+  const adding = rest.find((c) => c.id === asked);
+  const waiting = verified && !team && !admin && !linked.length;
+
+  const block = (client: ClientChoice, access: AccountAccess | null, isLinked: boolean) => (
+    <section key={client.id} className="a-person-client">
+      {isLinked && (linked.length > 1 || adding) ? <h3>{client.company}</h3> : null}
+      <AccessForm email={email} client={client} access={access} linked={isLinked}>
+        {isLinked ? (
+          <>
+            <Link href={`/admin/view/${client.id}/${id}`} prefetch={false} className="p-link a-reset">
+              معاينة
+            </Link>
+            <UnlinkClient clientId={client.id} email={email} />
+          </>
+        ) : null}
+      </AccessForm>
+    </section>
+  );
+
+  return (
+    <article ref={row} className="a-person">
+      <h2>
+        <button
+          type="button"
+          className="a-person-row"
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => {
+            setOpen(!open);
+            setSeen(true);
+          }}
+        >
+          <span className="a-person-face" aria-hidden="true">
+            {[...name][0]?.toUpperCase()}
+          </span>
+          <span className="a-person-who">
+            <bdi className="a-person-name">{name}</bdi>
+            {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
+            {waiting ? <Status label="مستني ربط" tone="warn" /> : null}
+            {team || admin ? <Status label="الفريق" tone="info" /> : null}
+            {linked.length ? (
+              <span className="p-meta">
+                {linked.length > 2
+                  ? `${linked.length} عملاء`
+                  : linked.map(({ client, access }, i) => (
+                      <span key={client.id}>
+                        {i ? "، " : ""}
+                        <bdi>{client.company}</bdi> · {accessLabel(access)}
+                      </span>
+                    ))}
+              </span>
+            ) : null}
+          </span>
+          {waiting && !open ? (
+            <span className="btn-primary a-person-go">اربط</span>
+          ) : (
+            <span className="a-person-arrow" aria-hidden="true" />
+          )}
+        </button>
+      </h2>
+
+      {seen ? (
+        <div id={panel} className="a-person-panel" hidden={!open}>
+          {/* One keyed list: the form just used to link stays in place, with its message. */}
+          {[
+            ...linked.map(({ client, access }) => block(client, access, true)),
+            verified && rest.length ? (
+              <select
+                key="pick"
+                className="field a-select"
+                value={asked}
+                onChange={(e) => setAsked(e.target.value)}
+                aria-label={linked.length ? "عميل كمان" : "العميل"}
+              >
+                <option value="">{linked.length ? "+ عميل كمان" : "اختار العميل"}</option>
+                {rest.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.company}
+                  </option>
+                ))}
+              </select>
+            ) : null,
+            adding ? block(adding, null, false) : null,
+          ]}
+          <div className="a-person-foot">
+            <p className="p-meta">
+              <bdi dir="ltr">{email}</bdi>
+              {person.details.map((d) => (
+                <span key={d}>
+                  {" "}
+                  · <bdi>{d}</bdi>
+                </span>
+              ))}
+            </p>
+            {verified && !admin ? <TeamToggle id={id} team={team} /> : null}
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
