@@ -493,6 +493,27 @@
   ],
   "commerce": [
     {
+      "id": "401c45aa-cc37-8099-abb0-c490d322e57b",
+      "slug": "thimar-elzaer",
+      "name": "Thimar Elzaer",
+      "url": "https://store.thimaralzaer.sa/",
+      "year": "2026",
+      "country": "Saudi Arabia",
+      "migratedFrom": null,
+      "image": {
+        "src": "/portfolio/commerce/thimar-elzaer.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011722"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/thimar-elzaer-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": "#0c300c"
+      }
+    },
+    {
       "id": "3e9c45aa-cc37-805f-83cd-fd1410c4ca25",
       "slug": "gilnarosa",
       "name": "Gilnarosa",
@@ -545,7 +566,7 @@
       "country": "Egypt",
       "migratedFrom": null,
       "image": {
-        "src": "/portfolio/commerce/icon-puffs.webp",
+        "src": "/portfolio/commerce/icon-puffs-v2.webp",
         "width": 1200,
         "height": 800,
         "color": "#171717"
@@ -623,6 +644,28 @@
       }
     },
     {
+      "id": "385c45aa-cc37-80f7-b252-e1ef0d6a268e",
+      "slug": "osman-foundation",
+      "name": "Osman Foundation",
+      "url": "https://osmanmobile.com/",
+      "year": "2026",
+      "country": "Egypt",
+      "migratedFrom": null,
+      "image": {
+        "src": "/portfolio/commerce/osman-foundation.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#171717"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/osman-foundation-logo.webp",
+        "width": 400,
+        "height": 133,
+        "color": null,
+        "ink": "dark"
+      }
+    },
+    {
       "id": "2c5c45aa-cc37-817d-accb-ca4b78b8d937",
       "slug": "ip-masr",
       "name": "IP Masr",
@@ -641,28 +684,6 @@
         "width": 400,
         "height": 312,
         "color": "#ffffff"
-      }
-    },
-    {
-      "id": "2c5c45aa-cc37-818c-9ad7-caeffb54a53a",
-      "slug": "kandil",
-      "name": "Kandil",
-      "url": "https://kandiltires.com/",
-      "year": "2025",
-      "country": "Egypt",
-      "migratedFrom": null,
-      "image": {
-        "src": "/portfolio/commerce/kandil.webp",
-        "width": 1200,
-        "height": 758,
-        "color": "#e51f27"
-      },
-      "logo": {
-        "src": "/portfolio/commerce/kandil-logo.webp",
-        "width": 400,
-        "height": 400,
-        "color": null,
-        "ink": "dark"
       }
     },
     {
@@ -688,14 +709,40 @@
       }
     },
     {
+      "id": "2c5c45aa-cc37-8119-9c8a-d50ae00fb98c",
+      "slug": "aroma",
+      "name": "Aroma",
+      "url": "https://drinks-aroma.ae/",
+      "year": "2025",
+      "country": "United Arab Emirates",
+      "migratedFrom": "Salla",
+      "image": {
+        "src": "/portfolio/commerce/aroma.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011925"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/aroma-logo.webp",
+        "width": 400,
+        "height": 409,
+        "color": "#010101"
+      }
+    },
+    {
       "id": "2c5c45aa-cc37-8152-9f8d-de08a2736f21",
       "slug": "dokhun",
-      "name": "Dokhun",
-      "url": "https://dokhon.myshopify.com/",
+      "name": "Dokhon Saudi Arabia",
+      "url": "https://dukhonsaudiarabia.com/",
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
-      "image": null,
+      "image": {
+        "src": "/portfolio/commerce/dokhun.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011722"
+      },
       "logo": {
         "src": "/portfolio/commerce/dokhun-logo.webp",
         "width": 400,
@@ -1167,7 +1214,12 @@
         "color": null,
         "ink": "dark"
       },
-      "cover": null
+      "cover": {
+        "src": "/portfolio/commerce/kandil.webp",
+        "width": 1200,
+        "height": 758,
+        "color": "#e51f27"
+      }
     },
     {
       "id": "2a0c45aa-cc37-80bf-ae41-cd0f7ddc898e",
