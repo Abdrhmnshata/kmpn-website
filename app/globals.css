@@ -1401,6 +1401,257 @@ a.work-card:hover .work-media img {
   margin-bottom: 16px;
 }
 
+/* "+37 متجر على شوبيفاي ● منها 23 متجرًا نشطًا" under the stores page's intro. */
+.page .store-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 4px;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.store-count-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.store-count-active i,
+.store-badge i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.store-card {
+  position: relative;
+}
+
+.store-badge {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  direction: ltr;
+  background: rgba(14, 14, 13, 0.74);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #d9d4ca;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.store-badge i {
+  background: #8f8a80;
+}
+
+.store-badge.is-active {
+  color: #faf7f2;
+}
+
+.store-badge.is-active i {
+  background: #22c55e;
+}
+
+.page .store-industry {
+  margin-top: -4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--fg2);
+}
+
+/* The link covers only the address and the arrow, not the row between them. */
+.page a.store-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  align-self: end;
+  margin-block: -8px -12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.store-link > * {
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.store-link > :last-child {
+  padding-inline: 12px;
+  margin-inline-end: -12px;
+}
+
+@media (hover: hover) {
+  .store-link:hover bdi {
+    text-decoration: underline;
+  }
+}
+
+/* Stores by industry or by country. The bar sticks under the header; on
+   phones only its tabs do. */
+.store-fil {
+  position: sticky;
+  top: 84px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 10px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+
+.store-fil button {
+  font: inherit;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.store-fil-by {
+  display: flex;
+  flex: none;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--sunk);
+}
+
+.store-fil-by button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: var(--fg2);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.store-fil-by button[aria-pressed="true"] {
+  background: var(--page);
+  color: var(--fg);
+  box-shadow: 0 2px 6px rgba(11, 11, 11, 0.14);
+}
+
+[data-tw="dark"] .store-fil-by button[aria-pressed="true"] {
+  background: var(--line2);
+}
+
+.store-fil-nav {
+  flex: 1;
+  min-width: 0;
+}
+
+.store-fil-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.store-fil-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.store-fil-tabs button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.store-fil-tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.store-fil-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .store-fil-tabs button[aria-pressed="false"]:hover {
+    color: var(--fg);
+  }
+}
+
+.page .store-fil-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin-block: 24px 16px;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.store-fil-title small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Hides the cards passing between the header and the stuck bar. */
+[data-stuck="true"] .store-fil::before,
+[data-stuck="true"] .store-fil-nav::before {
+  content: "";
+  position: absolute;
+  inset: -84px 0 100%;
+  background: var(--page);
+}
+
+@media (min-width: 900px) {
+  [data-stuck="true"] .store-fil-nav::before {
+    content: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .store-fil {
+    display: contents;
+  }
+
+  .store-fil-by button {
+    flex: 1;
+  }
+
+  .store-fil-nav {
+    position: sticky;
+    top: 84px;
+    z-index: 20;
+    margin: 6px calc(-1 * clamp(16px, 4vw, 40px)) 0;
+    background: var(--page);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .store-fil-tabs {
+    padding-inline: clamp(16px, 4vw, 40px);
+  }
+
+  .page .store-fil-title {
+    margin-block: 20px 14px;
+  }
+}
+
 .work-body {
   padding: 18px 20px 20px;
   display: grid;

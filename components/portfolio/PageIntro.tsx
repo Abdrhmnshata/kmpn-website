@@ -5,10 +5,12 @@ export function PageIntro({
   pill,
   title,
   text,
+  children,
 }: {
   pill: string;
   title: ReactNode;
   text: string;
+  children?: ReactNode;
 }) {
   return (
     <section
@@ -36,6 +38,7 @@ export function PageIntro({
       <p style={{ fontSize: 16.5, lineHeight: 1.9, color: "var(--fg2)", textWrap: "pretty" }}>
         {text}
       </p>
+      {children}
     </section>
   );
 }

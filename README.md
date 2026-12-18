@@ -73,7 +73,7 @@ page each. Every vertical reads its own database under the Notion page
 | Vertical | Route | Notion database | Shown |
 | --- | --- | --- | --- |
 | كامبين استوديو | `/portfolio/studio`, `/portfolio/studio/<slug>` | KMPN Studio - Branding Case Studies - [Public] | *Status* = Done & Delivered, with a cover |
-| كامبين كومرس | `/portfolio/commerce` | Kampaign Commerce Shopify Portfolio | *Project Status* = Delivered and *Status* = Active & Running (live stores) |
+| كامبين كومرس | `/portfolio/commerce` | none: kept by hand in `lib/portfolio.json` | The stores shown on commerce.kmpn.agency/portfolio, with the same order, status and industry |
 | كامبين ديجيتال | `/portfolio/digital` | Digital Transformation Case Studies | *Company Status* ≠ Closed |
 
 Studio projects are a cover plus *Type*, *Market* / *Date*, *Behance Link*,
@@ -101,8 +101,8 @@ then commit and deploy once the change is approved. Do not add
 
 The token's integration must be connected to the **Kampaign Portfolio** page
 (••• → Connections). Order: studio keeps the order in `lib/portfolio.json`
-with new projects on top, commerce is newest delivery year first, digital
-follows the *Priority* column.
+with new projects on top, digital follows the *Priority* column. The sync
+leaves the stores and their images as they are.
 
 ## Supabase
 

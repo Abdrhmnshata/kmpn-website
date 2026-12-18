@@ -3,6 +3,8 @@
  * images in `public/portfolio/` are written by `scripts/sync-portfolio.mjs`
  * from the Notion databases under "Kampaign Portfolio". Edit the work in
  * Notion, not here; this file only maps Notion's values to Arabic labels.
+ * The stores are the exception: their list is the one on
+ * commerce.kmpn.agency/portfolio, kept by hand, and the sync leaves it alone.
  */
 import data from "./portfolio.json";
 
@@ -40,9 +42,27 @@ export type Store = {
   year: string | null;
   country: string | null;
   migratedFrom: string | null;
+  /** "inactive": closed, or no longer on Shopify. Its card has no link. */
+  status: "active" | "inactive";
+  /** A key of `SECTORS`: the store's tab in the filter. */
+  sector: SectorKey;
+  /** What it sells, in Arabic. */
+  industry: string;
   image: Img | null;
   logo: Img | null;
 };
+
+/** The filter's industry tabs, in the order they show. */
+export const SECTORS = {
+  food: "أغذية ومشروبات",
+  scent: "عطور وبخور",
+  beauty: "عناية وتجميل",
+  fashion: "أزياء وإكسسوارات",
+  tech: "إلكترونيات",
+  home: "المنزل والأثاث",
+  special: "قطاعات متخصصة",
+} as const;
+export type SectorKey = keyof typeof SECTORS;
 
 export type DigitalCase = {
   id: string;
@@ -70,6 +90,15 @@ export const STUDIO = data.studio as StudioProject[];
 export const COMMERCE = data.commerce as Store[];
 export const DIGITAL = data.digital as DigitalCase[];
 
+/**
+ * Every store delivered so far, including the few that have no card. Same
+ * figure as the "+N متجر" on commerce.kmpn.agency: raise both together.
+ */
+export const STORES_DELIVERED = 37;
+export const STORES_ACTIVE = COMMERCE.filter((s) => s.status === "active").length;
+/** Share of active stores, rounded to the nearest 5%. */
+export const STORES_ACTIVE_SHARE = Math.round((STORES_ACTIVE / STORES_DELIVERED) * 20) * 5;
+
 /* ---------------------------------------------------------- verticals ---- */
 
 export type VerticalKey = "studio" | "commerce" | "digital";
@@ -80,7 +109,10 @@ export const VERTICALS: {
   href: string;
   tagline: string;
   unit: string;
+  /** Works listed on the vertical's page. */
   count: number;
+  /** Works delivered, when more than the page lists. */
+  delivered?: number;
 }[] = [
   {
     key: "studio",
@@ -94,9 +126,10 @@ export const VERTICALS: {
     key: "commerce",
     name: "كامبين كومرس",
     href: "/portfolio/commerce",
-    tagline: "متاجر شوبيفاي أطلقناها أو نقلناها، وكلها تعمل وتبيع الآن.",
+    tagline: "متاجر شوبيفاي أطلقناها من الصفر، أو نقلناها من منصات أخرى.",
     unit: "متجر",
     count: COMMERCE.length,
+    delivered: STORES_DELIVERED,
   },
   {
     key: "digital",
@@ -206,6 +239,33 @@ export const industryLabels = (c: DigitalCase) => labels(INDUSTRIES, c.industrie
 export const solutionLabel = (s: string | null) => (s ? SOLUTIONS[s] ?? s : null);
 export const migrationLabel = (s: string | null) => (s ? MIGRATIONS[s] ?? s : null);
 export const countryLabel = (c: string | null) => (c ? COUNTRIES[c] ?? c : null);
+
+/** The filter's country tabs, in the order they show: the Gulf first. */
+const COUNTRY_ORDER = ["السعودية", "الإمارات", "الكويت", "قطر", "البحرين", "عُمان", "الأردن", "مصر"];
+
+/** "متجر واحد"، "متجران"، "9 متاجر"، "32 متجرًا". */
+export const storesLabel = (n: number) =>
+  n === 1 ? "متجر واحد" : n === 2 ? "متجران" : n <= 10 ? `${n} متاجر` : `${n} متجرًا`;
+
+const tab = (key: string, name: string, stores: Store[]) => ({
+  key,
+  label: name,
+  total: storesLabel(stores.length),
+});
+
+export const sectorTabs = () =>
+  (Object.keys(SECTORS) as SectorKey[])
+    .map((k) => ({ k, stores: COMMERCE.filter((s) => s.sector === k) }))
+    .filter(({ stores }) => stores.length)
+    .map(({ k, stores }) => tab(k, SECTORS[k], stores));
+
+export const countryTabs = () => {
+  const rank = (c: string) => (COUNTRY_ORDER.includes(c) ? COUNTRY_ORDER.indexOf(c) : COUNTRY_ORDER.length);
+  const found = new Set(COMMERCE.map((s) => countryLabel(s.country)).filter((c): c is string => Boolean(c)));
+  return [...found]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((c) => tab(c, c, COMMERCE.filter((s) => countryLabel(s.country) === c)));
+};
 
 /** Hosts shown on store cards: "https://www.store.com/" → "store.com". */
 /** The case's store link, only when Notion holds a real address (not "New website" or "-"). */

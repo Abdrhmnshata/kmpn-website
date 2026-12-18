@@ -4,12 +4,21 @@ import { Footer } from "@/components/Footer";
 import { CtaSection } from "@/components/CtaSection";
 import { Accent, PageIntro } from "@/components/portfolio/PageIntro";
 import { VerticalTabs } from "@/components/portfolio/VerticalTabs";
-import { FilterGrid } from "@/components/portfolio/FilterGrid";
+import { StoreFilter } from "@/components/portfolio/StoreFilter";
 import { StoreCard } from "@/components/portfolio/StoreCard";
-import { COMMERCE, chipValues, countryLabel } from "@/lib/portfolio";
+import {
+  COMMERCE,
+  STORES_ACTIVE,
+  STORES_ACTIVE_SHARE,
+  STORES_DELIVERED,
+  countryLabel,
+  countryTabs,
+  sectorTabs,
+  storesLabel,
+} from "@/lib/portfolio";
 
 const DESCRIPTION =
-  "متاجر أطلقناها من الصفر أو نقلناها إلى شوبيفاي من منصات أخرى، لعلامات في مصر والخليج. كل المتاجر هنا تعمل الآن، افتح أي متجر وجرّبه بنفسك.";
+  "متاجر أطلقناها من الصفر أو نقلناها إلى شوبيفاي من منصات أخرى، لعلامات في مصر والخليج. المتاجر التي تحمل علامة Active تعمل الآن، افتحها وجرّبها بنفسك.";
 
 export const metadata: Metadata = {
   title: "كامبين كومرس · أعمالنا · كامبين",
@@ -19,11 +28,6 @@ export const metadata: Metadata = {
 };
 
 export default function CommercePage() {
-  const chips = chipValues(COMMERCE, (s) => (s.country ? [s.country] : [])).map((c) => ({
-    key: c,
-    label: countryLabel(c)!,
-  }));
-
   return (
     <div className="page">
       <Header ctaHref="/contact" />
@@ -39,19 +43,34 @@ export default function CommercePage() {
                 </>
               }
               text={DESCRIPTION}
-            />
+            >
+              <p className="store-count">
+                <span>
+                  <bdi dir="ltr">+{STORES_DELIVERED}</bdi> متجر على شوبيفاي
+                </span>
+                <span className="store-count-active">
+                  <i aria-hidden="true" />
+                  <span>
+                    منها {STORES_ACTIVE} متجرًا نشطًا الآن (<bdi dir="ltr">{STORES_ACTIVE_SHARE}%</bdi>)
+                  </span>
+                </span>
+              </p>
+            </PageIntro>
           </div>
         </div>
 
         <div className="container">
           <VerticalTabs current="commerce" />
 
-          <FilterGrid
-            label="تصنيف المتاجر"
-            chips={chips}
+          <StoreFilter
+            facets={[
+              { key: "sector", label: "حسب الصناعة", all: "كل الصناعات", tabs: sectorTabs() },
+              { key: "country", label: "حسب الدولة", all: "كل الدول", tabs: countryTabs() },
+            ]}
+            total={storesLabel(COMMERCE.length)}
             items={COMMERCE.map((s) => ({
               id: s.id,
-              keys: s.country ? [s.country] : [],
+              values: { sector: s.sector, country: countryLabel(s.country) },
               node: <StoreCard store={s} />,
             }))}
           />
