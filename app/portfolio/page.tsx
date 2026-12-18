@@ -63,7 +63,7 @@ export default function PortfolioPage() {
                 <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
                   <span className="vert-stat">
                     <bdi dir="ltr" className="num">
-                      +{v.count}
+                      +{v.delivered ?? v.count}
                     </bdi>{" "}
                     {v.unit}
                   </span>

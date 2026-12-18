@@ -5,10 +5,12 @@
  *
  *   studio    "KMPN Studio - Branding Case Studies - [Public]"
  *             rows with Status = Done & Delivered that have a cover
- *   commerce  "Kampaign Commerce Shopify Portfolio"
- *             Project Status = Delivered and Status = Active & Running
  *   digital   "Digital Transformation Case Studies"
  *             every row whose Company Status is not Closed
+ *
+ * The stores (commerce) are not synced: lib/portfolio.json holds the same list
+ * as commerce.kmpn.agency/portfolio, with closed stores, industries and an
+ * order Notion does not have. The sync keeps them and their images untouched.
  *
  * Output:
  *   lib/portfolio.json                  data for all three, in display order
@@ -18,8 +20,8 @@
  * and re-encoded here instead of being linked.
  *
  * Order: studio keeps the order already in lib/portfolio.json (reorder it by
- * hand if needed) with newly added projects first; commerce is newest
- * delivery year first; digital follows the "Priority" column.
+ * hand if needed) with newly added projects first; digital follows the
+ * "Priority" column.
  *
  * The site never runs this on its own: the build uses the committed files.
  * Updating "أعمالنا" is a deliberate step: run this, review what it prints
@@ -45,7 +47,6 @@ const NOTION_VERSION = "2025-09-03";
 
 const DATA_SOURCES = {
   studio: process.env.NOTION_STUDIO_DATA_SOURCE ?? "2dac45aa-cc37-8139-9be2-000b01961f46",
-  commerce: process.env.NOTION_COMMERCE_DATA_SOURCE ?? "2c5c45aa-cc37-81f1-b755-000b4f9898bb",
   digital: process.env.NOTION_DIGITAL_DATA_SOURCE ?? "2dac45aa-cc37-807c-aa15-000b2a1d8216",
 };
 
@@ -255,28 +256,6 @@ async function mapStudio(page, files, used) {
   };
 }
 
-async function mapCommerce(page, files, used) {
-  const p = page.properties;
-  const name = plain(prop(p, "Project name"));
-  if (!name) return null;
-  const slug = uniqueSlug(name, page.id, used);
-
-  const shot = fileOf(page.cover) ?? firstFile(prop(p, "Files & media"));
-  const logo = iconUrl(page.icon);
-
-  return {
-    id: page.id,
-    slug,
-    name,
-    url: toUrl(prop(p, "Store Link")?.url),
-    year: selectName(prop(p, "Delivery year")),
-    country: placeName(prop(p, "Place")),
-    migratedFrom: selectName(prop(p, "Migration Source")),
-    image: shot?.url ? await image(files, shot.url, `commerce/${slug}.webp`, 1200) : null,
-    logo: logo ? await image(files, logo, `commerce/${slug}-logo.webp`, 400) : null,
-  };
-}
-
 async function mapDigital(page, files, used) {
   const p = page.properties;
   const brand = plain(prop(p, "Brand"));
@@ -312,15 +291,6 @@ const VERTICALS = {
     filter: { property: "Status", status: { equals: "Done & Delivered" } },
     map: mapStudio,
   },
-  commerce: {
-    filter: {
-      and: [
-        { property: "Project Status", status: { equals: "Delivered" } },
-        { property: "Status", select: { equals: "Active & Running" } },
-      ],
-    },
-    map: mapCommerce,
-  },
   digital: {
     filter: { property: "Company Status", status: { does_not_equal: "Closed" } },
     map: mapDigital,
@@ -337,7 +307,6 @@ function keepOrder(items, previous = []) {
   return [...fresh, ...known];
 }
 
-const byYearDesc = (a, b) => (b.year ?? "0").localeCompare(a.year ?? "0") || a.name.localeCompare(b.name);
 const byPriority = (a, b) =>
   (a.priority ?? Infinity) - (b.priority ?? Infinity) || a.brand.localeCompare(b.brand);
 
@@ -401,7 +370,8 @@ async function main() {
 
   const previous = await readPrevious();
   result.studio = keepOrder(result.studio, previous.studio ?? previous.projects);
-  result.commerce.sort(byYearDesc);
+  if (!previous.commerce?.length) throw new Error("No stores in lib/portfolio.json: restore it from git first.");
+  result.commerce = previous.commerce;
   result.digital.sort(byPriority);
 
   const keep = new Set();
@@ -412,7 +382,7 @@ async function main() {
     keep.add(full);
   }
   for (const full of await listFiles(IMG_DIR)) {
-    if (!keep.has(full)) await rm(full);
+    if (!keep.has(full) && !full.startsWith(join(IMG_DIR, "commerce") + sep)) await rm(full);
   }
 
   const out = {

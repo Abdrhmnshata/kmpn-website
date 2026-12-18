@@ -500,6 +500,9 @@
       "year": "2026",
       "country": "Saudi Arabia",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "food",
+      "industry": "عسل طبيعي",
       "image": {
         "src": "/portfolio/commerce/thimar-elzaer.webp",
         "width": 1200,
@@ -521,6 +524,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "beauty",
+      "industry": "عناية بالبشرة والشعر",
       "image": {
         "src": "/portfolio/commerce/gilnarosa.webp",
         "width": 1200,
@@ -543,6 +549,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "fashion",
+      "industry": "ساعات وإكسسوارات",
       "image": {
         "src": "/portfolio/commerce/corner-watches.webp",
         "width": 1200,
@@ -565,6 +574,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "food",
+      "industry": "أغذية وسناكس",
       "image": {
         "src": "/portfolio/commerce/icon-puffs-v2.webp",
         "width": 1200,
@@ -587,6 +599,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "food",
+      "industry": "توابل وبهارات",
       "image": {
         "src": "/portfolio/commerce/mzian.webp",
         "width": 1200,
@@ -608,6 +623,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "food",
+      "industry": "عسل ومنتجات طبيعية",
       "image": {
         "src": "/portfolio/commerce/ottroja.webp",
         "width": 1200,
@@ -629,6 +647,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "beauty",
+      "industry": "عناية بالشعر",
       "image": {
         "src": "/portfolio/commerce/so-silky.webp",
         "width": 1200,
@@ -651,6 +672,9 @@
       "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "tech",
+      "industry": "موبايلات وإكسسوارات",
       "image": {
         "src": "/portfolio/commerce/osman-foundation.webp",
         "width": 1200,
@@ -673,6 +697,9 @@
       "year": "2025",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "tech",
+      "industry": "شبكات وكاميرات مراقبة",
       "image": {
         "src": "/portfolio/commerce/ip-masr.webp",
         "width": 1200,
@@ -694,6 +721,9 @@
       "year": "2025",
       "country": "Saudi Arabia",
       "migratedFrom": "WooCommerce",
+      "status": "active",
+      "sector": "special",
+      "industry": "أجهزة مساحة ومعدات هندسية",
       "image": {
         "src": "/portfolio/commerce/surveying-experts.webp",
         "width": 1200,
@@ -716,6 +746,9 @@
       "year": "2025",
       "country": "United Arab Emirates",
       "migratedFrom": "Salla",
+      "status": "active",
+      "sector": "food",
+      "industry": "قهوة مختصة وأدوات تحضير",
       "image": {
         "src": "/portfolio/commerce/aroma.webp",
         "width": 1200,
@@ -737,6 +770,9 @@
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "scent",
+      "industry": "عود وبخور وعطور",
       "image": {
         "src": "/portfolio/commerce/dokhun.webp",
         "width": 1200,
@@ -758,6 +794,9 @@
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "tech",
+      "industry": "لابتوبات Workstation",
       "image": {
         "src": "/portfolio/commerce/montag-store.webp",
         "width": 1200,
@@ -779,6 +818,9 @@
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "home",
+      "industry": "عناية بالسجاد والمفروشات",
       "image": {
         "src": "/portfolio/commerce/rugmorph.webp",
         "width": 1200,
@@ -800,6 +842,9 @@
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "home",
+      "industry": "متجر متعدد الأقسام",
       "image": {
         "src": "/portfolio/commerce/t-and-n.webp",
         "width": 1200,
@@ -817,10 +862,13 @@
       "id": "2c5c45aa-cc37-8135-b61e-e8d3b1704198",
       "slug": "zan",
       "name": "Zan",
-      "url": "https://zan-eg.store/",
+      "url": "https://zansetups.com/",
       "year": "2024",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "home",
+      "industry": "أثاث",
       "image": {
         "src": "/portfolio/commerce/zan.webp",
         "width": 1200,
@@ -842,6 +890,9 @@
       "year": "2023",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "tech",
+      "industry": "لابتوبات مستوردة",
       "image": {
         "src": "/portfolio/commerce/smart-laptop.webp",
         "width": 986,
@@ -863,6 +914,9 @@
       "year": "2022",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "scent",
+      "industry": "عطور",
       "image": {
         "src": "/portfolio/commerce/sevilla-fragrances.webp",
         "width": 1200,
@@ -884,6 +938,9 @@
       "year": "2020",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "tech",
+      "industry": "إكسسوارات موبايل وكمبيوتر",
       "image": {
         "src": "/portfolio/commerce/oq-originals.webp",
         "width": 1200,
@@ -905,6 +962,9 @@
       "year": "2019",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "fashion",
+      "industry": "مجوهرات فضة",
       "image": {
         "src": "/portfolio/commerce/koay-silver.webp",
         "width": 1200,
@@ -927,6 +987,9 @@
       "year": null,
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "food",
+      "industry": "قهوة",
       "image": {
         "src": "/portfolio/commerce/40-dash.webp",
         "width": 1200,
@@ -943,6 +1006,9 @@
       "year": null,
       "country": "Egypt",
       "migratedFrom": "WooCommerce",
+      "status": "active",
+      "sector": "fashion",
+      "industry": "أحذية جلدية",
       "image": {
         "src": "/portfolio/commerce/achilles-stores.webp",
         "width": 1200,
@@ -964,6 +1030,9 @@
       "year": null,
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "active",
+      "sector": "beauty",
+      "industry": "عناية بالبشرة والشعر",
       "image": {
         "src": "/portfolio/commerce/dr-rose.webp",
         "width": 1200,
@@ -978,45 +1047,224 @@
       }
     },
     {
-      "id": "2c5c45aa-cc37-8140-a694-c42659b39e5b",
-      "slug": "sutra",
-      "name": "Sutra",
-      "url": "https://sutrastores.com/",
-      "year": null,
+      "id": "385c45aa-cc37-80ff-8cb8-f9793d061cf5",
+      "slug": "batekh-dot-com",
+      "name": "Batekh Dot Com",
+      "url": "https://www.batekh.shop/",
+      "year": "2026",
       "country": "Egypt",
-      "migratedFrom": null,
+      "migratedFrom": "WooCommerce",
+      "status": "inactive",
+      "sector": "food",
+      "industry": "فاكهة طازجة",
       "image": {
-        "src": "/portfolio/commerce/sutra.webp",
+        "src": "/portfolio/commerce/batekh-dot-com.webp",
         "width": 1200,
-        "height": 800,
-        "color": "#011925"
+        "height": 783,
+        "color": "#ffffff"
       },
       "logo": {
-        "src": "/portfolio/commerce/sutra-logo.webp",
+        "src": "/portfolio/commerce/batekh-dot-com-logo.webp",
         "width": 400,
-        "height": 400,
-        "color": "#ffffff"
+        "height": 133,
+        "color": null,
+        "ink": "dark"
       }
     },
     {
-      "id": "2c5c45aa-cc37-8134-9376-c86c221c1a46",
-      "slug": "xzone-stores",
-      "name": "XZone Stores",
-      "url": null,
-      "year": null,
+      "id": "3b9c45aa-cc37-8069-83bf-fd501f2f7101",
+      "slug": "tin-white",
+      "name": "Tin White",
+      "url": "https://tinwhite.com/",
+      "year": "2026",
       "country": "Egypt",
       "migratedFrom": null,
+      "status": "inactive",
+      "sector": "beauty",
+      "industry": "عناية بالبشرة",
       "image": {
-        "src": "/portfolio/commerce/xzone-stores.webp",
+        "src": "/portfolio/commerce/tin-white.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#171717"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/tin-white-logo.webp",
+        "width": 330,
+        "height": 152,
+        "color": null,
+        "ink": "dark"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-81c1-b47d-f2bb376fac41",
+      "slug": "aziz",
+      "name": "Aziz",
+      "url": "https://aziz-honey.com/",
+      "year": "2025",
+      "country": "Oman",
+      "migratedFrom": null,
+      "status": "inactive",
+      "sector": "food",
+      "industry": "عسل",
+      "image": {
+        "src": "/portfolio/commerce/aziz.webp",
+        "width": 1200,
+        "height": 829,
+        "color": "#4f4f4c"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/aziz-logo.webp",
+        "width": 400,
+        "height": 146,
+        "color": null,
+        "ink": "dark"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-81fc-95ee-f75867222039",
+      "slug": "jawa",
+      "name": "Jawa",
+      "url": "https://jawaoud.com/",
+      "year": "2025",
+      "country": "Saudi Arabia",
+      "migratedFrom": "Zid",
+      "status": "inactive",
+      "sector": "scent",
+      "industry": "عود وعطور",
+      "image": {
+        "src": "/portfolio/commerce/jawa.webp",
+        "width": 1200,
+        "height": 719,
+        "color": "#ed5c23"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/jawa-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": null,
+        "ink": "dark"
+      }
+    },
+    {
+      "id": "2dac45aa-cc37-8061-907e-d695e0790af5",
+      "slug": "mukan-luban",
+      "name": "Mukan Luban",
+      "url": "https://mukan-luban.myshopify.com/",
+      "year": "2025",
+      "country": "Oman",
+      "migratedFrom": "WooCommerce",
+      "status": "inactive",
+      "sector": "scent",
+      "industry": "لبان وبخور",
+      "image": {
+        "src": "/portfolio/commerce/mukan-luban.webp",
+        "width": 1200,
+        "height": 900,
+        "color": "#104c43"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/mukan-luban-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": "#104c44"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-816d-94a7-d5c6cd234cb1",
+      "slug": "alkindus-fragrances",
+      "name": "Alkindus Fragrances",
+      "url": "https://alkindusfragrances.net/",
+      "year": "2022",
+      "country": "Egypt",
+      "migratedFrom": null,
+      "status": "inactive",
+      "sector": "scent",
+      "industry": "عطور",
+      "image": {
+        "src": "/portfolio/commerce/alkindus-fragrances.webp",
         "width": 1200,
         "height": 800,
         "color": "#011925"
       },
       "logo": {
-        "src": "/portfolio/commerce/xzone-stores-logo.webp",
+        "src": "/portfolio/commerce/alkindus-fragrances-logo.webp",
         "width": 400,
         "height": 400,
-        "color": "#f25c05"
+        "color": "#1a2747"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-81b1-9692-d01ba88eb9bf",
+      "slug": "diet-time",
+      "name": "Diet Time",
+      "url": null,
+      "year": null,
+      "country": "Saudi Arabia",
+      "migratedFrom": null,
+      "status": "inactive",
+      "sector": "food",
+      "industry": "مكملات غذائية",
+      "image": {
+        "src": "/portfolio/commerce/diet-time.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011925"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/diet-time-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": "#00415d"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-81c4-b75d-f7229993ed0b",
+      "slug": "petjoy",
+      "name": "PetJoy",
+      "url": null,
+      "year": null,
+      "country": "United States",
+      "migratedFrom": null,
+      "status": "inactive",
+      "sector": "special",
+      "industry": "مستلزمات الحيوانات الأليفة",
+      "image": {
+        "src": "/portfolio/commerce/petjoy.webp",
+        "width": 1200,
+        "height": 800,
+        "color": "#011925"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/petjoy-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": "#24bfa3"
+      }
+    },
+    {
+      "id": "2c5c45aa-cc37-818c-9ad7-caeffb54a53a",
+      "slug": "kandil",
+      "name": "Kandil",
+      "url": "https://kandiltires.com/",
+      "year": "2025",
+      "country": "Egypt",
+      "migratedFrom": null,
+      "status": "inactive",
+      "sector": "special",
+      "industry": "إطارات سيارات",
+      "image": {
+        "src": "/portfolio/commerce/kandil.webp",
+        "width": 1200,
+        "height": 758,
+        "color": "#e51f27"
+      },
+      "logo": {
+        "src": "/portfolio/commerce/kandil-logo.webp",
+        "width": 400,
+        "height": 400,
+        "color": null,
+        "ink": "dark"
       }
     }
   ],

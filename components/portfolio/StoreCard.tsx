@@ -6,14 +6,24 @@ import {
   migrationLabel,
   type Store,
 } from "@/lib/portfolio";
-import { CardFooter, LogoMedia, PinIcon } from "./bits";
+import { LogoMedia, PinIcon } from "./bits";
 
+/**
+ * Same card as on commerce.kmpn.agency: only the store's address and the arrow
+ * are links, and only while the store is active.
+ */
 export function StoreCard({ store: s }: { store: Store }) {
+  const active = s.status === "active";
   const country = countryLabel(s.country);
   const migration = migrationLabel(s.migratedFrom);
 
-  const inner = (
-    <>
+  return (
+    <div className="work-card store-card">
+      <span className={active ? "store-badge is-active" : "store-badge"}>
+        <i aria-hidden="true" />
+        {active ? "Active" : "Inactive"}
+      </span>
+
       {s.image ? (
         <div className="work-media" style={{ background: s.image.color ?? "#0E1A1F" }}>
           <Image
@@ -40,6 +50,8 @@ export function StoreCard({ store: s }: { store: Store }) {
           <h3 className="num work-title">{s.name}</h3>
         </div>
 
+        <p className="store-industry">{s.industry}</p>
+
         <div className="work-meta">
           {country && (
             <span>
@@ -51,16 +63,13 @@ export function StoreCard({ store: s }: { store: Store }) {
           {migration && <span>{migration}</span>}
         </div>
 
-        {s.url && <CardFooter label={displayHost(s.url)} external />}
+        {active && s.url && (
+          <a href={s.url} target="_blank" rel="noopener noreferrer" className="store-link">
+            <bdi>{displayHost(s.url)}</bdi>
+            <span aria-hidden="true">↗</span>
+          </a>
+        )}
       </div>
-    </>
-  );
-
-  return s.url ? (
-    <a href={s.url} target="_blank" rel="noopener noreferrer" className="story-card work-card">
-      {inner}
-    </a>
-  ) : (
-    <div className="work-card">{inner}</div>
+    </div>
   );
 }
