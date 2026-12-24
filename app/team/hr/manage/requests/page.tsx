@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireManager } from "@/lib/hr/me";
 import { listLeaves } from "@/lib/hr/store";
 import { waitsFor } from "@/lib/hr/team";
+import { TeamAsks } from "@/components/hr/TeamAsks";
 import { LEAVE_TYPE, dayRange, daysLabel } from "@/lib/hr/labels";
 
 /** Every request from my direct reports, the ones waiting for me first. */
@@ -35,6 +36,7 @@ export default async function TeamRequestsPage() {
         <h2 className="e-h2">مستنية ردّك</h2>
         {mine.length ? list(mine) : <Empty>مفيش حاجة مستنياك.</Empty>}
       </section>
+      <TeamAsks me={me} past />
       {rest.length ? (
         <section className="card p-card">
           <h2 className="e-h2">اللي فات</h2>

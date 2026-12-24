@@ -12,7 +12,7 @@ import { netPay, today, type Employee, type Holiday, type Leave, type PayrollRow
  */
 
 /** PostgREST and Postgres for "no such table / function": the migration has not been run. */
-const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883"]);
+const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883", "42703"]);
 
 export class HrError extends Error {
   constructor(
@@ -24,29 +24,33 @@ export class HrError extends Error {
   }
 }
 
-function fail(error: { code?: string; message: string }): never {
+export function fail(error: { code?: string; message: string }): never {
   const reason = error.message.match(/HR:(\w+)/)?.[1];
   if (reason) throw new HrError(reason);
   if (MISSING.has(error.code ?? "")) throw new HrError("setup", error.message);
+  if (error.message.includes("hr_assets_serial_idx")) throw new HrError("serial", "duplicate serial");
   if (error.message.includes("hr_employees_email_idx")) throw new HrError("email", "duplicate email");
   throw new HrError("failed", `${error.code ?? ""} ${error.message}`);
 }
 
-function client() {
+export function client() {
   const supabase = adminClient();
   if (!supabase) throw new HrError("setup", "SUPABASE_SERVICE_ROLE_KEY is not set");
   return supabase;
 }
 
+/** Tables whose key is not `id`. */
+const KEY: Record<string, string> = { hr_holidays: "day", hr_private: "employee_id", hr_details: "employee_id", hr_months: "month" };
+
 /** PostgREST hands out at most 1000 rows at a time. */
-async function rows<T>(table: string, columns: string, order: string, ascending = true): Promise<T[]> {
+export async function rows<T>(table: string, columns: string, order: string, ascending = true): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await client()
       .from(table)
       .select(columns)
       .order(order, { ascending })
-      .order(table === "hr_holidays" ? "day" : table === "hr_private" ? "employee_id" : "id")
+      .order(KEY[table] ?? "id")
       .range(from, from + 999);
     if (error) fail(error);
     out.push(...(data as T[]));
@@ -152,18 +156,34 @@ export const listLeaves = cache(async (): Promise<Leave[]> => {
   }));
 });
 
-export async function listPayroll(): Promise<PayrollRow[]> {
-  type Row = Omit<PayrollRow, "employeeId" | "penaltyDays" | "net"> & { employee_id: string; penalty_days: number };
-  const list = await rows<Row>(
-    "hr_payroll",
-    "id, employee_id, month, base, bonus, overtime, penalty_days, deductions, final, transfer, notes",
-    "month",
-    false,
-  );
-  return list.map(({ employee_id, penalty_days, ...r }) => {
-    const row = { ...r, employeeId: employee_id, penaltyDays: penalty_days };
-    return { ...row, net: netPay(row) };
-  });
+type PayrollDb = Omit<PayrollRow, "employeeId" | "penaltyDays" | "unpaidDays" | "net"> & {
+  employee_id: string;
+  penalty_days: number;
+  unpaid_days?: number;
+};
+
+const payrollRow = ({ employee_id, penalty_days, unpaid_days, ...r }: PayrollDb): PayrollRow => {
+  // The last four came with 0004_hr_phases.sql; before it they are not there.
+  const row = {
+    ...r,
+    employeeId: employee_id,
+    penaltyDays: penalty_days,
+    unpaidDays: unpaid_days ?? 0,
+    insurance: r.insurance ?? 0,
+    tax: r.tax ?? 0,
+    items: r.items ?? [],
+  };
+  return { ...row, net: netPay(row) };
+};
+
+export const listPayroll = async (): Promise<PayrollRow[]> =>
+  (await rows<PayrollDb>("hr_payroll", "*", "month", false)).map(payrollRow);
+
+/** One person's own months, and nobody else's pay read. */
+export async function payrollOf(employeeId: string): Promise<PayrollRow[]> {
+  const { data, error } = await client().from("hr_payroll").select("*").eq("employee_id", employeeId).order("month", { ascending: false });
+  if (error) fail(error);
+  return (data as PayrollDb[]).map(payrollRow);
 }
 
 export const listHolidays = cache(() => rows<Holiday>("hr_holidays", "day, name", "day"));
@@ -199,7 +219,7 @@ export async function leaveLog(leaveId: string): Promise<LogEntry[]> {
 /** Who is making the change, as hr_log keeps it. */
 export type Actor = { email: string; name: string };
 
-async function call<T>(fn: string, args: Record<string, unknown>, by: Actor): Promise<T> {
+export async function call<T>(fn: string, args: Record<string, unknown>, by: Actor): Promise<T> {
   const { data, error } = await client().rpc(fn, { ...args, p_actor: by.email, p_actor_name: by.name });
   if (error) fail(error);
   return data as T;
@@ -260,9 +280,10 @@ export const prepareMonthRows = (month: string, by: Actor) => call<number>("hr_p
 
 export const savePayroll = (
   id: string,
-  { penaltyDays, ...r }: Pick<PayrollRow, "bonus" | "overtime" | "penaltyDays" | "deductions" | "transfer" | "final" | "notes">,
+  { penaltyDays, unpaidDays, ...r }: Pick<PayrollRow, "bonus" | "overtime" | "penaltyDays" | "deductions" | "transfer" | "final" | "notes"> &
+    Partial<Pick<PayrollRow, "unpaidDays" | "insurance" | "tax">>,
   by: Actor,
-) => call<null>("hr_save_payroll", { p_id: id, p_data: { ...r, penalty_days: penaltyDays } }, by);
+) => call<null>("hr_save_payroll", { p_id: id, p_data: { ...r, penalty_days: penaltyDays, unpaid_days: unpaidDays } }, by);
 
 export const markMonthRows = (month: string, transfer: string, by: Actor) =>
   call<number>("hr_mark_month", { p_month: month, p_transfer: transfer }, by);

@@ -4,7 +4,7 @@ import { Empty, Status } from "@/components/portal/Bits";
 import { Filters, SourceErrors } from "@/components/admin/AdminBits";
 import { EmployeeForm } from "@/components/admin/HrForms";
 import { CONTRACT, CONTRACT_KEY, EMPLOYEE_STATUS, contractLabel, departmentLabel, egp, tenure } from "@/lib/hr/labels";
-import { CONTRACTS } from "@/lib/hr/types";
+import { CONTRACTS, type Employee } from "@/lib/hr/types";
 import { listSignups } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +98,9 @@ export default async function HrTeamPage({ searchParams }: { searchParams: Promi
                     </summary>
                     <div className="h-edit">
                       {signups && isCurrent(e) ? <Account email={e.email} verified={accounts.get(e.email)} /> : null}
+                      <Link href={`/admin/hr/team/${e.id}`} className="p-link">
+                        ملف {e.name}: مستندات، بيانات رسمية، خطابات وأصول ←
+                      </Link>
                       <EmployeeForm employee={e} managers={managers} />
                     </div>
                   </details>
@@ -127,12 +130,35 @@ export default async function HrTeamPage({ searchParams }: { searchParams: Promi
           {showAll ? "اخفي اللي سابوا أو متوقفين" : `اعرض اللي سابوا أو متوقفين (${hidden})`}
         </Link>
       ) : null}
+      <details className="card p-card h-add">
+        <summary>الهيكل</summary>
+        <Tree people={hr.current} under={null} />
+      </details>
       <p className="p-meta h-foot">
         الإجازات = الرصيد المتبقي من السنوي لسنة {hr.today.slice(0, 4)} للدوام الكامل، محسوب من تاريخ التعيين حسب قانون
         العمل (م 124): مفيش قبل 6 شهور، وبعدها بنسبة المدة من 15 يوم، و21 يوم من تاني سنة، و30 بعد 10 سنين أو فوق الـ 50.
         العارضة بتتخصم منه. «—» يعني مش دوام كامل أو ناقص تاريخ التعيين. دوس على أي سطر علشان تعدّله.
       </p>
     </>
+  );
+}
+
+/** Who reports to whom, from the director down. */
+function Tree({ people, under }: { people: Employee[]; under: string | null }) {
+  const ids = new Set(people.map((p) => p.id));
+  // Someone whose manager left shows under the director, as their requests do.
+  const here = people.filter((p) => (p.managerId && ids.has(p.managerId) ? p.managerId : null) === under);
+  if (!here.length) return null;
+  return (
+    <ul className="hx-tree">
+      {here.map((p) => (
+        <li key={p.id}>
+          <strong>{p.name}</strong>
+          <span className="p-meta"> · {p.position || departmentLabel(p.department)}</span>
+          <Tree people={people} under={p.id} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

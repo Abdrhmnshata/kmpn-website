@@ -7,6 +7,12 @@ import { balanceOf } from "@/lib/hr/balance";
 import { waitsFor } from "@/lib/hr/team";
 import { dayRange, daysLabel, longDate } from "@/lib/hr/labels";
 import { CASUAL_MAX, addDays, today } from "@/lib/hr/types";
+import { ClockCard } from "@/components/hr/ClockCard";
+import { RequestLine } from "@/components/hr/MoreParts";
+import { clockTime, isTracked } from "@/lib/hr/attendance";
+import { currentRules, listAttendance, listDetails, listNotices, listRequests, moreReady } from "@/lib/hr/more";
+import { nowMinutes } from "@/lib/hr/month";
+import { leaveOn } from "@/lib/hr/team";
 
 /** Mine: what is left, what is waiting, and what is coming. */
 export default async function MyHr() {
@@ -17,6 +23,16 @@ export default async function MyHr() {
   const mine = leaves.filter((l) => l.employeeId === p.id);
   const b = balanceOf(p, leaves, now);
   const open = mine.filter((l) => l.status === "Pending" || (l.status === "Approved" && l.end >= now));
+
+  const more = (await moreReady())
+    ? await Promise.all([currentRules(), listDetails(), listNotices(), listRequests(), listAttendance(addDays(now, -1), now, p.id)])
+    : null;
+  const [rules, details, notices, requests, days] = more ?? [null, null, [], [], []];
+  const clocks = rules && rules.clock.method !== "off" && isTracked(p, details?.get(p.id)?.clocks);
+  // Before 5 in the morning, last evening may still be open.
+  const late = nowMinutes() < 300 ? days.find((d) => d.day < now && d.inAt && !d.outAt) : undefined;
+  const record = days.find((d) => d.day === now) ?? late;
+  const asked = requests.filter((r) => r.employeeId === p.id && r.status === "Pending");
 
   // Teammates under the same manager: that they are away and when, never the kind of leave.
   const mates = new Map(
@@ -37,12 +53,29 @@ export default async function MyHr() {
       <header className="p-head">
         <h1>أهلًا يا {firstName(p.name)}</h1>
       </header>
+      {notices.map((n) => (
+        <div key={n.id} className="p-banner">
+          <strong>{n.title}</strong> {n.body}
+        </div>
+      ))}
+      {clocks ? (
+        <ClockCard
+          inAt={clockTime(record?.inAt ?? null)}
+          outAt={clockTime(record?.outAt ?? null)}
+          place={rules.clock.method === "place" && leaveOn(leaves, p.id, now)?.type !== "Remote"}
+        />
+      ) : null}
       <div className="e-cols">
         <div className="e-col">
           <BalanceCard b={b} mine />
           <Link href="/team/hr/new" className="btn-primary e-cta">
             + اطلب إجازة
           </Link>
+          {more ? (
+            <Link href="/team/hr/ask" className="btn-outline e-cta">
+              إذن، أوفرتايم، مصاريف، سلفة أو خطاب
+            </Link>
+          ) : null}
           <div className="e-pair">
             {b.allowance ? (
               <div className="card p-card">
@@ -61,8 +94,11 @@ export default async function MyHr() {
         <div className="e-col">
           <section className="card p-card">
             <h2 className="e-h2">طلباتك الحالية</h2>
-            {open.length ? (
+            {open.length || asked.length ? (
               <div className="e-lines">
+                {asked.map((r) => (
+                  <RequestLine key={r.id} r={r} waiting={firstName(waitsFor(r, me.people)?.name ?? "الإدارة")} />
+                ))}
                 {open.map((l) => (
                   <LeaveLine key={l.id} leave={l} href={`/team/hr/requests/${l.id}`} waiting={firstName(waitsFor(l, me.people)?.name ?? "الإدارة")} />
                 ))}

@@ -15,7 +15,7 @@ export const leaveOn = (leaves: readonly Leave[], personId: string, day: string)
  * The working manager a pending request waits for; null means the director:
  * it was passed on, or there is no manager who can answer.
  */
-export function waitsFor(l: Leave, people: readonly Person[]): Person | null {
+export function waitsFor(l: Pick<Leave, "stage" | "employeeId">, people: readonly Person[]): Person | null {
   if (l.stage === "director") return null;
   const managerId = people.find((p) => p.id === l.employeeId)?.managerId;
   return people.find((p) => p.id === managerId) ?? null;

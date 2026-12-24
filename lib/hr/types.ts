@@ -71,6 +71,15 @@ export type Person = Omit<Employee, "salary" | "bank" | "notes">;
 
 export type Holiday = { day: string; name: string };
 
+/** One named line of a month's pay; the amount carries its sign. */
+export type PayLine = {
+  label: string;
+  kind: "bonus" | "allowance" | "deduction" | "expense" | "loan";
+  amount: number;
+  /** The loan an installment belongs to. */
+  loan?: string;
+};
+
 export type PayrollRow = {
   id: string;
   employeeId: string;
@@ -80,15 +89,34 @@ export type PayrollRow = {
   overtime: number;
   penaltyDays: number;
   deductions: number;
+  unpaidDays: number;
+  insurance: number;
+  tax: number;
+  items: PayLine[];
   net: number;
   final: boolean;
   transfer: Transfer;
   notes: string;
 };
 
-/** Net pay: base + bonus + overtime − a day's pay (base ÷ 30) per penalty day − deductions. */
-export const netPay = (r: Pick<PayrollRow, "base" | "bonus" | "overtime" | "penaltyDays" | "deductions">) =>
-  Math.round(r.base + r.bonus + r.overtime - (r.base / 30) * r.penaltyDays - r.deductions);
+type NetInput = Pick<PayrollRow, "base" | "bonus" | "overtime" | "penaltyDays" | "deductions"> &
+  Partial<Pick<PayrollRow, "unpaidDays" | "insurance" | "tax" | "items">>;
+
+/**
+ * Net pay: base + bonus + overtime + the named lines − a day's pay (base ÷ 30)
+ * per penalty or unpaid day − deductions − insurance − tax.
+ */
+export const netPay = (r: NetInput) =>
+  Math.round(
+    r.base +
+      r.bonus +
+      r.overtime +
+      (r.items ?? []).reduce((s, l) => s + l.amount, 0) -
+      (r.base / 30) * (r.penaltyDays + (r.unpaidDays ?? 0)) -
+      r.deductions -
+      (r.insurance ?? 0) -
+      (r.tax ?? 0),
+  );
 
 /** Casual leave (عارضة) a year, out of the annual (Labour Law 14/2025, art. 128). */
 export const CASUAL_MAX = 7;
