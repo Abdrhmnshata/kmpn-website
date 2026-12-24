@@ -4,6 +4,8 @@ import { Empty } from "@/components/portal/Bits";
 import { SourceErrors } from "@/components/admin/AdminBits";
 import { MarkMonth, PayrollRowForm, PrepareMonth } from "@/components/admin/HrForms";
 import { Money } from "@/components/admin/HrBits";
+import { MonthTools, PayExtras } from "@/components/admin/PayExtras";
+import { listItems, listLoans, listLocked, moreReady } from "@/lib/hr/more";
 import { workingDays, type Holiday } from "@/lib/hr/types";
 import { contractLabel, egp, monthLabel, shiftMonth } from "@/lib/hr/labels";
 
@@ -21,9 +23,11 @@ function daysIn(month: string, start: string, end: string, holidays: Holiday[]) 
  * A month's pay, for the director (/admin/hr/payroll) and the accountant
  * (/team/hr/payroll). The page that shows it checks who is asking first.
  */
-export async function PayrollMonth({ base, month: asked }: { base: string; month?: string }) {
-  const hr = await hrSnapshot();
+export async function PayrollMonth({ base, month: asked, director = false }: { base: string; month?: string; director?: boolean }) {
+  const [hr, more] = await Promise.all([hrSnapshot(), moreReady()]);
+  const [items, loans, closed] = more ? await Promise.all([listItems(), listLoans(), listLocked()]) : [[], [], new Set<string>()];
   const month = asked && /^\d{4}-\d{2}$/.test(asked) ? asked : hr.month;
+  const locked = closed.has(month);
   const rows = hr.payroll
     .filter((r) => r.month === month)
     .map((r) => ({ r, e: hr.employee(r.employeeId) }))
@@ -40,8 +44,15 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
   const sum = (pick: (r: (typeof rows)[number]["r"]) => number) => rows.reduce((s, { r }) => s + pick(r), 0);
   const totals = {
     base: sum((r) => r.base),
-    extra: sum((r) => r.bonus + r.overtime),
-    cut: sum((r) => (r.base / 30) * r.penaltyDays + r.deductions),
+    extra: sum((r) => r.bonus + r.overtime + r.items.reduce((s, l) => s + Math.max(0, l.amount), 0)),
+    cut: sum(
+      (r) =>
+        (r.base / 30) * (r.penaltyDays + r.unpaidDays) +
+        r.deductions +
+        r.insurance +
+        r.tax +
+        r.items.reduce((s, l) => s + Math.max(0, -l.amount), 0),
+    ),
     net: sum((r) => r.net),
   };
   const done = rows.filter(({ r }) => r.transfer === "Done").length;
@@ -67,11 +78,11 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
               <strong className="num"><Money n={totals.base} /></strong>
             </div>
             <div className="card a-stat">
-              <span className="a-stat-label">بونص وأوفرتايم</span>
+              <span className="a-stat-label">إضافات</span>
               <strong className="num"><Money n={totals.extra} sign="+" /></strong>
             </div>
             <div className="card a-stat">
-              <span className="a-stat-label">جزاءات وخصومات</span>
+              <span className="a-stat-label">خصومات وضرايب</span>
               <strong className="num"><Money n={totals.cut} sign="−" /></strong>
             </div>
             <div className="card a-stat a-stat-alert">
@@ -83,6 +94,11 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
             </div>
           </div>
 
+          {locked ? (
+            <p className="p-notice p-notice-ok">الشهر ده مقفول، ومفردات المرتب ظاهرة لكل موظف.</p>
+          ) : more ? (
+            <MonthTools month={month} director={director} ready={rows.every(({ r }) => r.final)} />
+          ) : null}
           <div className="h-pr-list">
             {rows.map(({ r, e }) => (
               <PayrollRowForm
@@ -101,15 +117,22 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
                   transfer: r.transfer,
                   final: r.final,
                   notes: r.notes,
-                  unpaidDays: unpaid(r.employeeId),
+                  unpaidLeave: unpaid(r.employeeId),
+                  unpaidDays: r.unpaidDays,
+                  insurance: r.insurance,
+                  tax: r.tax,
+                  items: r.items,
+                  slip: `${base}/slip/${r.id}`,
+                  more,
+                  locked,
                 }}
               />
             ))}
           </div>
 
           <div className="h-pr-foot">
-            <MarkMonth month={month} />
-            {missing.length ? (
+            {locked ? null : <MarkMonth month={month} />}
+            {missing.length && !locked ? (
               <div className="a-inline">
                 <span className="p-meta">مش موجودين في الشهر ده: {missing.map((e) => e.name).join("، ")}</span>
                 <PrepareMonth month={month} people={missing.length} />
@@ -117,7 +140,8 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
             ) : null}
           </div>
           <p className="p-meta h-foot">
-            الصافي = الأساسي + البونص + الأوفرتايم − (الأساسي ÷ 30 × أيام الجزاء) − الخصومات. أيام الجزاء حسب KMPN
+            الصافي = الأساسي + الإضافات − (الأساسي ÷ 30 × أيام الجزاء والغياب بدون مرتب) − الخصومات والتأمينات والضريبة. «احسب من
+            النظام» بيجيب الجزاءات المعتمدة والأوفرتايم والبنود والأقساط للسطور اللي مش نهائية. أيام الجزاء حسب KMPN
             Working Policy (تأخير +15 د = ربع يوم، +30 د = نص يوم، +ساعة = يوم، +ساعتين = يومين).
           </p>
         </>
@@ -132,6 +156,17 @@ export async function PayrollMonth({ base, month: asked }: { base: string; month
           {missing.length ? <PrepareMonth month={month} people={missing.length} /> : <Empty>مفيش حد في الفريق بمرتب.</Empty>}
         </section>
       )}
+      {more ? (
+        <PayExtras
+          month={month}
+          locked={locked}
+          director={director}
+          people={hr.team.map((e) => ({ id: e.id, name: e.name }))}
+          items={items}
+          loans={loans}
+          payroll={hr.payroll}
+        />
+      ) : null}
     </>
   );
 }

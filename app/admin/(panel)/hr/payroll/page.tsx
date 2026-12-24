@@ -7,5 +7,5 @@ export const metadata = { title: "المرتبات · الموارد البشر�
 export default async function HrPayrollPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   await requireAdmin();
   const { month } = await searchParams;
-  return <PayrollMonth base="/admin/hr/payroll" month={month} />;
+  return <PayrollMonth base="/admin/hr/payroll" month={month} director />;
 }

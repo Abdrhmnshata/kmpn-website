@@ -7,11 +7,20 @@ import { Money } from "@/components/admin/HrBits";
 import { CONTRACT, LEAVE_TYPE, dayRange, daysLabel, departmentLabel, egp, monthLabel, shortDate } from "@/lib/hr/labels";
 import { CONTRACTS } from "@/lib/hr/types";
 import { waitsFor } from "@/lib/hr/team";
+import { Act } from "@/components/hr/Act";
+import { Fold, In, L, NeedsMore } from "@/components/hr/Fields";
+import { saveNotice } from "@/app/admin/hr-more-actions";
+import { alertsNow, missingPapers } from "@/lib/hr/alerts";
+import { undecided } from "@/lib/hr/attendance";
+import type { HrSnapshot } from "@/lib/hr/data";
+import { listDocuments, listNotices, moreReady } from "@/lib/hr/more";
+import { judgeMonth, overtimeMinutes } from "@/lib/hr/month";
 
 export const dynamic = "force-dynamic";
 
 export default async function HrHome() {
-  const hr = await hrSnapshot();
+  const [hr, ready] = await Promise.all([hrSnapshot(), moreReady()]);
+  const more = ready ? await laterPhases(hr) : null;
   const { current, offToday, birthdays, payroll, month, employee, errors } = hr;
 
   // Only what waits for the director; the rest is with each person's manager.
@@ -88,6 +97,57 @@ export default async function HrHome() {
           alert={!monthRows.length}
         />
       </div>
+
+      {more ? (
+        <>
+          <div className="a-stats h-stats">
+            <Stat label="طلبات تانية مستنية" value={more.waiting} sub="تصحيح، إذن، أوفرتايم، سلفة، خطاب" href="/admin/hr/requests" alert={more.waiting > 0} />
+            <Stat
+              label="جزاءات مستنية قرارك"
+              value={more.penalties}
+              sub={more.clockOn ? "محسوبة من الحضور" : "تسجيل الحضور لسه مقفول"}
+              href="/admin/hr/attendance"
+              alert={more.penalties > 0}
+            />
+            <Stat label="ملفات ناقصة" value={more.noPapers.length} sub={more.noPapers.slice(0, 3).join("، ") || "كله كامل"} href="/admin/hr/team" />
+          </div>
+          {more.alerts.length ? (
+            <section className="card p-card h-banner">
+              <h2 className="e-h2">تنبيهات</h2>
+              <ul className="p-mini">
+                {more.alerts.map((a, i) => (
+                  <li key={i}>
+                    <Link href={`/admin/hr/team/${a.personId}`}>{a.text}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          <Fold title={more.notices.length ? `إعلانات الفريق (${more.notices.length})` : "+ إعلان للفريق"}>
+            {more.notices.length ? (
+              <ul className="p-mini h-mini">
+                {more.notices.map((n) => (
+                  <li key={n.id}>
+                    <span>{n.title}</span>
+                    <Act action={saveNotice} hidden={{ id: n.id, title: n.title }} className="h-answer" buttons={[{ label: "شيله", outline: true }]} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Act action={saveNotice} buttons={[{ label: "انشر للفريق" }]} reset>
+              <div className="h-fields">
+                <In label="العنوان" name="title" required dir="auto" />
+                <In label="يفضل ظاهر لحد" name="until" type="date" />
+              </div>
+              <L label="النص" wide>
+                <textarea name="body" className="field" rows={3} dir="auto" />
+              </L>
+            </Act>
+          </Fold>
+        </>
+      ) : (
+        <NeedsMore />
+      )}
 
       <div className="p-grid">
         <section className="card p-card">
@@ -184,4 +244,28 @@ export default async function HrHome() {
       </div>
     </>
   );
+}
+
+/** What waits and what to watch, from the tables of 0004_hr_phases.sql. */
+async function laterPhases(hr: HrSnapshot) {
+  const [m, docs, notices] = await Promise.all([
+    judgeMonth(hr.month, hr.current, hr.leaves, hr.holidays),
+    listDocuments(),
+    listNotices(),
+  ]);
+  return {
+    waiting: m.requests.filter((r) => r.status === "Pending" && !waitsFor(r, hr.current)).length,
+    penalties: m.rows.reduce((n, r) => n + undecided(r.person.id, r.days, m.penalties).length, 0),
+    clockOn: m.rules.clock.method !== "off",
+    noPapers: hr.current.filter((e) => missingPapers(e.id, m.rules, docs).length).map((e) => e.name),
+    alerts: alertsNow({
+      rules: m.rules,
+      people: hr.current,
+      docs,
+      month: m.rows,
+      overtime: (id) => overtimeMinutes(m.requests, id, hr.month),
+      today: hr.today,
+    }),
+    notices,
+  };
 }

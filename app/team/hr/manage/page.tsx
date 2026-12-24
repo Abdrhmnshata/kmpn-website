@@ -3,6 +3,9 @@ import { Empty, Status } from "@/components/portal/Bits";
 import { Face, Warn, clashText, firstName } from "@/components/hr/HrParts";
 import { AnswerForm } from "@/components/hr/LeaveRequest";
 import { requireManager } from "@/lib/hr/me";
+import { TeamAsks } from "@/components/hr/TeamAsks";
+import { clockTime } from "@/lib/hr/attendance";
+import { listAttendance, orEmpty } from "@/lib/hr/more";
 import { listHolidays, listLeaves } from "@/lib/hr/store";
 import { isLive, leaveOn, waitsFor } from "@/lib/hr/team";
 import { LEAVE_TYPE, dayRange, daysLabel, departmentLabel, longDate } from "@/lib/hr/labels";
@@ -13,6 +16,7 @@ export default async function ManagerToday() {
   const me = await requireManager();
   const [leaves, holidays] = await Promise.all([listLeaves(), listHolidays()]);
   const now = today();
+  const came = new Map((await orEmpty(() => listAttendance(now, now))).map((a) => [a.employeeId, clockTime(a.inAt)]));
   const waiting = leaves
     .filter((l) => l.status === "Pending" && waitsFor(l, me.people)?.id === me.person.id)
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -34,7 +38,7 @@ export default async function ManagerToday() {
         <p>{longDate(now)}</p>
       </header>
       <section className="card p-card">
-        <h2 className="e-h2">{waiting.length ? `مستني ردّك (${waiting.length})` : "مفيش طلبات مستنية ردّك"}</h2>
+        <h2 className="e-h2">{waiting.length ? `مستني ردّك (${waiting.length})` : "مفيش إجازات مستنية ردّك"}</h2>
         {waiting.length ? (
           <div className="e-lines">
             {waiting.map((l) => {
@@ -57,6 +61,7 @@ export default async function ManagerToday() {
           </div>
         ) : null}
       </section>
+      <TeamAsks me={me} />
       <div className="e-cols">
         <section className="card p-card">
           <h2 className="e-h2">الفريق دلوقتي</h2>
@@ -72,6 +77,8 @@ export default async function ManagerToday() {
                   </span>
                   {l ? (
                     <Status label={l.type === "Annual" ? "إجازة" : LEAVE_TYPE[l.type]} tone={l.type === "Remote" ? "info" : "warn"} />
+                  ) : came.get(p.id) ? (
+                    <Status label={`حضر ${came.get(p.id)}`} tone="ok" />
                   ) : (
                     <Status label="مفيش إجازة" tone="ok" />
                   )}

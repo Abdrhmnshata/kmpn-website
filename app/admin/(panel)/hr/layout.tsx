@@ -1,4 +1,5 @@
 import { PageHead } from "@/components/portal/Bits";
+import { Flash } from "@/components/hr/Flash";
 import { HrTabs } from "@/components/admin/HrTabs";
 import { ImportForm } from "@/components/admin/HrForms";
 import { hrStage } from "@/lib/hr/data";
@@ -10,7 +11,7 @@ export default async function HrLayout({ children }: { children: React.ReactNode
   const stage = await hrStage();
   return (
     <>
-      <PageHead title="الموارد البشرية" lead="فريق كامبين: الناس، الإجازات والمرتبات." />
+      <PageHead title="الموارد البشرية" lead="فريق كامبين: الناس، الحضور، الإجازات، المرتبات والخطابات." />
       {stage === "setup" ? (
         <div className="p-banner">
           <strong>جداول الـ HR لسه متعملتش.</strong> شغّل <code dir="ltr">supabase/migrations/0003_hr.sql</code> مرة واحدة في
@@ -29,6 +30,7 @@ export default async function HrLayout({ children }: { children: React.ReactNode
             </div>
           ) : null}
           {children}
+          <Flash />
         </>
       )}
     </>

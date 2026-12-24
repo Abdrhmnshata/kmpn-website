@@ -223,6 +223,10 @@ export async function savePayrollRow(_: AdminState, form: FormData): Promise<Adm
         transfer: (oneOf(TRANSFERS, field(form, "transfer"), "Not started") || "Not started") as Transfer,
         final: field(form, "final") === "1",
         notes: field(form, "notes"),
+        // Only a form that shows these sends them; otherwise they stay as they are.
+        ...(form.has("unpaidDays") ? { unpaidDays: Math.max(0, amount(form, "unpaidDays")) } : {}),
+        ...(form.has("insurance") ? { insurance: Math.max(0, amount(form, "insurance")) } : {}),
+        ...(form.has("tax") ? { tax: Math.max(0, amount(form, "tax")) } : {}),
       },
       by,
     );

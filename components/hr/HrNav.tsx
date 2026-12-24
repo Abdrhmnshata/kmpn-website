@@ -5,17 +5,33 @@ import { usePathname } from "next/navigation";
 
 type Item = { href: string; label: string; exact?: boolean; count?: number };
 
-const MINE: Item[] = [
-  { href: "/team/hr", label: "إجازاتي", exact: true },
+const mine = (more: boolean, clocks: boolean): Item[] => [
+  { href: "/team/hr", label: more ? "الرئيسية" : "إجازاتي", exact: true },
   { href: "/team/hr/requests", label: "طلباتي" },
+  ...(clocks ? [{ href: "/team/hr/attendance", label: "حضوري" }] : []),
+  ...(more ? [{ href: "/team/hr/pay", label: "مرتبي" }] : []),
   { href: "/team/hr/me", label: "ملفي" },
 ];
 
 /** The team's HR menu: a side list on wide screens, chips above the page on phones. */
-export function HrNav({ manager, accountant, waiting }: { manager: boolean; accountant: boolean; waiting: number }) {
+export function HrNav({
+  manager,
+  accountant,
+  waiting,
+  more,
+  clocks,
+}: {
+  manager: boolean;
+  accountant: boolean;
+  waiting: number;
+  /** Whether the later phases' tables are there. */
+  more: boolean;
+  /** Whether I clock in. */
+  clocks: boolean;
+}) {
   const path = usePathname();
   const link = (i: Item) => {
-    const current = i.exact ? path === i.href : path.startsWith(i.href);
+    const current = i.exact ? path === i.href : path === i.href || path.startsWith(`${i.href}/`);
     return (
       <Link key={i.href} href={i.href} aria-current={current ? "page" : undefined}>
         {i.label}
@@ -35,7 +51,7 @@ export function HrNav({ manager, accountant, waiting }: { manager: boolean; acco
       ) : null}
       {accountant ? link({ href: "/team/hr/payroll", label: "المرتبات" }) : null}
       {manager || accountant ? <span className="e-nav-title">حسابي أنا</span> : null}
-      {MINE.map(link)}
+      {mine(more, clocks).map(link)}
     </nav>
   );
 }

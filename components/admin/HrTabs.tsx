@@ -6,9 +6,15 @@ import { usePathname } from "next/navigation";
 /** The HR pages' tabs, in the portal's chip style. */
 const TABS = [
   { href: "/admin/hr", label: "نظرة عامة" },
+  { href: "/admin/hr/requests", label: "الطلبات" },
   { href: "/admin/hr/team", label: "الفريق" },
   { href: "/admin/hr/leaves", label: "الإجازات" },
+  { href: "/admin/hr/attendance", label: "الحضور" },
   { href: "/admin/hr/payroll", label: "المرتبات" },
+  { href: "/admin/hr/letters", label: "الخطابات" },
+  { href: "/admin/hr/assets", label: "الأصول" },
+  { href: "/admin/hr/reports", label: "التقارير" },
+  { href: "/admin/hr/settings", label: "الإعدادات" },
   { href: "/admin/hr/log", label: "سجل التعديلات" },
 ];
 

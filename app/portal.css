@@ -4637,7 +4637,7 @@ li.a-tr:hover {
 }
 
 .page a.e-line,
-.page .e-ask a {
+.page .e-ask a:not(.btn-primary, .p-link) {
   color: inherit;
 }
 
@@ -5085,4 +5085,319 @@ li.a-tr:hover {
 .h-undo > summary {
   cursor: pointer;
   font-size: 14px;
+}
+
+/* ---------- HR: tables, clock, printed pages -------------- */
+
+.hx-scroll {
+  overflow-x: auto;
+}
+
+.hx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.hx-table th,
+.hx-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.hx-table th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hx-table tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.hx-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.hx-clock > div {
+  display: grid;
+  gap: 2px;
+}
+
+.hx-clock strong {
+  font-size: 19px;
+}
+
+.hx-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.hx-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.h-pr-more {
+  grid-column: 1 / -1;
+}
+
+.h-pr-more > summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.h-pr-more[open] > summary {
+  margin-bottom: 10px;
+}
+
+.hx-days {
+  width: 84px;
+  padding: 9px 11px;
+}
+
+.hx-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.hx-tree {
+  margin: 0;
+  padding-inline-start: 18px;
+  line-height: 2;
+}
+
+.page textarea.hx-letter {
+  min-height: 340px;
+  line-height: 1.9;
+}
+
+/* A page of paper: white in dark mode too, because it is what prints. */
+.page .sheet,
+.sheet {
+  position: relative;
+  max-width: 794px;
+  padding: 48px clamp(20px, 7vw, 64px) 64px;
+  border: 1px solid #e3e3e3;
+  border-radius: 6px;
+  background: #fff;
+  color: #17171a;
+  font-size: 16px;
+  line-height: 1.95;
+}
+
+.page .sheet :is(h1, h2, p, dt, dd, strong, span) {
+  color: inherit;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 2px solid #17171a;
+}
+
+.sheet-head img {
+  width: auto;
+  height: 38px;
+}
+
+.sheet-head div {
+  display: grid;
+  text-align: end;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin: 14px 0;
+  font-size: 14px;
+}
+
+.page .sheet h1 {
+  margin: 28px 0 22px;
+  font-size: 24px;
+  text-align: center;
+}
+
+.page .sheet h2 {
+  font-size: 16px;
+}
+
+.sheet-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.page .sheet .sheet-void {
+  position: absolute;
+  inset: 40% 0 auto;
+  color: #c8102e;
+  font-size: 72px;
+  font-weight: 800;
+  text-align: center;
+  opacity: 0.35;
+  transform: rotate(-18deg);
+}
+
+.sheet-cols {
+  display: grid;
+  gap: 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin-top: 20px;
+}
+
+.sheet-cols dl {
+  margin: 8px 0 0;
+}
+
+.sheet-cols dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #e3e3e3;
+  font-size: 14.5px;
+}
+
+.sheet-cols dd {
+  margin: 0;
+  direction: ltr;
+}
+
+.sheet-cols .sheet-sum {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.sheet-net {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 26px;
+  padding: 14px 18px;
+  border: 2px solid #17171a;
+  font-size: 18px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  /* Only the paper: everything that does not hold it goes. */
+  body:has(.sheet) *:not(:has(.sheet)):not(.sheet):not(.sheet *) {
+    display: none !important;
+  }
+
+  body:has(.sheet),
+  body:has(.sheet) *:has(.sheet) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .page .sheet {
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.hx-tier {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 84px 84px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.hx-settings {
+  gap: 16px;
+}
+
+.h-asset > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.h-asset > summary::-webkit-details-marker {
+  display: none;
+}
+
+.h-asset + .h-asset {
+  border-top: 1px solid var(--line);
+}
+
+.h-asset-line {
+  border-top: 0;
+}
+
+details.e-ask[open] > .h-form {
+  flex-basis: 100%;
+  width: 100%;
+  margin-top: 12px;
+}
+
+details.e-ask {
+  display: block;
+}
+
+[hidden].h-fields,
+[hidden].h-field {
+  display: none;
+}
+
+.hx-flash {
+  position: fixed;
+  z-index: 60;
+  inset: auto 0 24px;
+  display: grid;
+  justify-items: center;
+  padding-inline: 16px;
+  pointer-events: none;
+}
+
+.page .hx-flash p {
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: #1c6b3c;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+/* A folded form inside a card is part of it, not a card of its own. */
+.card .h-add {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.h-pr .field {
+  padding-inline: 8px;
 }

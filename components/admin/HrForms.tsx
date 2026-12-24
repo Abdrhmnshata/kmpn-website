@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { AdminState } from "@/app/admin/actions";
 import {
@@ -15,7 +16,7 @@ import {
 } from "@/app/admin/hr-actions";
 import { Notice, Submit } from "@/components/portal/FormBits";
 import { CONTRACT, DEPARTMENT, EMPLOYEE_STATUS, LEAVE_TYPE, TRANSFER, daysLabel, egp } from "@/lib/hr/labels";
-import { workingDays, type Holiday } from "@/lib/hr/types";
+import { netPay, workingDays, type Holiday, type PayLine } from "@/lib/hr/types";
 
 /** The director's HR forms on /admin/hr; the payroll ones also serve the accountant (/team/hr/payroll). */
 
@@ -336,6 +337,7 @@ export function ImportForm() {
       <div className="h-form">
         <Result state={state} />
         {/* A full load, so every HR page is read again. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/admin/hr/team" className="p-link">
           افتح الفريق ←
         </a>
@@ -394,8 +396,16 @@ export type PayrollFields = {
   transfer: string;
   final: boolean;
   notes: string;
-  /** Approved unpaid leave days that month, shown as a hint. */
+  /** Approved unpaid leave days that month, shown as a hint until they are on the line. */
+  unpaidLeave: number;
   unpaidDays: number;
+  insurance: number;
+  tax: number;
+  items: PayLine[];
+  slip: string;
+  /** Whether the columns of 0004_hr_phases.sql are there. */
+  more: boolean;
+  locked: boolean;
 };
 
 const toNum = (v: string) => {
@@ -411,10 +421,28 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
     overtime: String(row.overtime || ""),
     penaltyDays: String(row.penaltyDays || ""),
     deductions: String(row.deductions || ""),
+    unpaidDays: String(row.unpaidDays || ""),
+    insurance: String(row.insurance || ""),
+    tax: String(row.tax || ""),
   });
-  const net = Math.round(
-    row.base + toNum(v.bonus) + toNum(v.overtime) - (row.base / 30) * toNum(v.penaltyDays) - toNum(v.deductions),
-  );
+  const net = netPay({
+    base: row.base,
+    bonus: toNum(v.bonus),
+    overtime: toNum(v.overtime),
+    penaltyDays: toNum(v.penaltyDays),
+    deductions: toNum(v.deductions),
+    unpaidDays: toNum(v.unpaidDays),
+    insurance: toNum(v.insurance),
+    tax: toNum(v.tax),
+    items: row.items,
+  });
+  const lines = row.items.reduce((s, l) => s + l.amount, 0);
+  const extras = [
+    toNum(v.unpaidDays) ? `${v.unpaidDays} يوم بدون مرتب` : "",
+    toNum(v.insurance) ? `تأمينات ${egp(toNum(v.insurance))}` : "",
+    toNum(v.tax) ? `ضريبة ${egp(toNum(v.tax))}` : "",
+    row.items.length ? `بنود ${egp(lines)}` : "",
+  ].filter(Boolean);
   const input = (name: keyof typeof v, label: string) => (
     <label className="h-cell">
       <span className="h-cell-label">{label}</span>
@@ -425,6 +453,7 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
         dir="ltr"
         placeholder="0"
         value={v[name]}
+        readOnly={row.locked}
         onChange={(e) => setV({ ...v, [name]: e.target.value })}
       />
     </label>
@@ -436,10 +465,10 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
         <strong>{row.name}</strong>
         <span className="p-meta">
           {[row.type, row.position, row.bank].filter(Boolean).join(" · ")}
-          {row.unpaidDays ? (
+          {row.unpaidLeave && row.unpaidLeave !== row.unpaidDays ? (
             <span className="h-hint">
               {" "}
-              · {row.unpaidDays} يوم بدون مرتب ≈ {egp((row.base / 30) * row.unpaidDays)}
+              · {row.unpaidLeave} يوم بدون مرتب ≈ {egp((row.base / 30) * row.unpaidLeave)}
             </span>
           ) : null}
         </span>
@@ -458,11 +487,11 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
       </span>
       <label className="h-cell">
         <span className="h-cell-label">التحويل</span>
-        <select name="transfer" className="field" defaultValue={row.transfer}>
+        <select name="transfer" className="field" defaultValue={row.transfer} disabled={row.locked}>
           <Options map={TRANSFER} />
         </select>
       </label>
-      <div className="h-pr-save">
+      {row.locked ? null : <div className="h-pr-save">
         <label className="h-final" title="نهائي">
           <input type="checkbox" name="final" value="1" defaultChecked={row.final} />
           <span>نهائي</span>
@@ -471,7 +500,30 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
         <Submit pending="…" variant="outline">
           احفظ
         </Submit>
-      </div>
+      </div>}
+      {row.more ? (
+        <details className="h-pr-more">
+          <summary className="p-meta">{extras.length ? extras.join(" · ") : "تأمينات وضريبة وأيام بدون مرتب"}</summary>
+          <div className="h-fields">
+            {input("unpaidDays", "أيام بدون مرتب")}
+            {input("insurance", "تأمينات")}
+            {input("tax", "ضريبة")}
+          </div>
+          {row.items.length ? (
+            <ul className="hx-lines">
+              {row.items.map((l, i) => (
+                <li key={i}>
+                  <span>{l.label}</span>
+                  <span className="num">{egp(l.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <Link href={row.slip} className="p-link">
+            مفردات المرتب ←
+          </Link>
+        </details>
+      ) : null}
       {state.error || state.ok ? (
         <div className="h-pr-note">
           <Result state={state} />
