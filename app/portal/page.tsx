@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentClient, portalData } from "@/lib/portal/session";
 import { DashboardView } from "@/components/portal/Views";
 import { isAdminEmail, isTeamMember } from "@/lib/admin/auth";
+import { partnerFor } from "@/lib/partners/notion";
 
 export default async function Dashboard() {
   const [client, data] = await Promise.all([currentClient(), portalData()]);
@@ -13,7 +15,11 @@ export default async function Dashboard() {
   if (client.verified && !data.linked && (await isTeamMember())) {
     return <TeamHome name={client.firstName} />;
   }
-  return (
+  // A partner lands here after signing in. One that is also a client keeps this page, with a way to the other.
+  // Notion not answering must not take the client's own page down.
+  const partner = client.verified ? await partnerFor(client.email).catch(() => null) : null;
+  if (partner && !data.linked && !data.unread) redirect("/partner");
+  const dashboard = (
     <DashboardView
       name={client.firstName}
       data={data}
@@ -21,6 +27,18 @@ export default async function Dashboard() {
       href={(tab) => `/portal/${tab}`}
       reportHref="/portal/deliverables/content"
     />
+  );
+  if (!partner) return dashboard;
+  return (
+    <>
+      <div className="p-banner">
+        <strong>أنتم أيضًا شركاء لكامبين.</strong>{" "}
+        <Link href="/partner" prefetch={false} className="p-link">
+          افتح بوابة الشركاء
+        </Link>
+      </div>
+      {dashboard}
+    </>
   );
 }
 

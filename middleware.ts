@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isPrivatePath } from "@/lib/auth-paths";
 import { sessionClaims } from "@/lib/supabase/claims";
 
 /**
- * Keeps the client-portal session fresh and guards /portal, /admin and /team.
+ * Keeps the client-portal session fresh and guards /portal, /admin, /team and /partner.
  *
  * Runs only on the portal and auth routes (see `config.matcher`), so the
  * marketing pages stay static and never touch Supabase.
@@ -57,7 +58,7 @@ export async function middleware(request: NextRequest) {
     return res;
   };
 
-  if (!user && (path.startsWith("/portal") || path.startsWith("/admin") || path.startsWith("/team"))) {
+  if (!user && isPrivatePath(path)) {
     const target = new URL("/login", request.url);
     target.searchParams.set("next", path + request.nextUrl.search);
     const res = redirectTo(target);
@@ -67,7 +68,7 @@ export async function middleware(request: NextRequest) {
 
   if (user && GUEST_ONLY.includes(path)) {
     const next = request.nextUrl.searchParams.get("next");
-    const back = next?.startsWith("/portal") || next?.startsWith("/admin") || next?.startsWith("/team") ? next : "/portal";
+    const back = isPrivatePath(next) ? next : "/portal";
     return redirectTo(new URL(back, request.url));
   }
 
@@ -89,5 +90,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/portal/:path*", "/admin/:path*", "/team/:path*", "/login", "/signup", "/forgot-password", "/auth/:path*"],
+  matcher: ["/", "/portal/:path*", "/admin/:path*", "/team/:path*", "/partner/:path*", "/login", "/signup", "/forgot-password", "/auth/:path*"],
 };
