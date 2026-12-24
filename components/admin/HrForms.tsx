@@ -5,15 +5,19 @@ import type { AdminState } from "@/app/admin/actions";
 import {
   addLeave,
   answerLeave,
+  importFromNotion,
   markMonth,
   prepareMonth,
   saveEmployee,
+  saveHoliday,
   savePayrollRow,
+  undoLeave,
 } from "@/app/admin/hr-actions";
 import { Notice, Submit } from "@/components/portal/FormBits";
 import { CONTRACT, DEPARTMENT, EMPLOYEE_STATUS, LEAVE_TYPE, TRANSFER, daysLabel, egp } from "@/lib/hr/labels";
+import { workingDays, type Holiday } from "@/lib/hr/types";
 
-/** The director's HR forms on /admin/hr; each writes to Notion. */
+/** The director's HR forms on /admin/hr; the payroll ones also serve the accountant (/team/hr/payroll). */
 
 function Result({ state }: { state: AdminState }) {
   return <Notice error={state.error} message={state.ok ? state.message : undefined} />;
@@ -33,9 +37,15 @@ export type EmployeeFields = {
   email?: string;
   salary?: number;
   bank?: string;
-  allowance?: number;
+  /** This year's annual leave as worked out (law or set by hand). */
+  allowance?: number | null;
+  allowanceWhy?: string;
+  /** The number set by hand; empty = follow the law. */
+  allowanceSet?: number | null;
   contract?: string;
   notes?: string;
+  managerId?: string | null;
+  accountant?: boolean;
 };
 
 function Labelled({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
@@ -61,7 +71,13 @@ function Options({ map, empty }: { map: Record<string, string | [string, string]
 }
 
 /** Add a person (no id) or edit one. */
-export function EmployeeForm({ employee = {} }: { employee?: EmployeeFields }) {
+export function EmployeeForm({
+  employee = {},
+  managers,
+}: {
+  employee?: EmployeeFields;
+  managers: { id: string; name: string }[];
+}) {
   const [state, action] = useActionState<AdminState, FormData>(saveEmployee, {});
   const e = employee;
   return (
@@ -84,6 +100,18 @@ export function EmployeeForm({ employee = {} }: { employee?: EmployeeFields }) {
             <Options map={EMPLOYEE_STATUS} />
           </select>
         </Labelled>
+        <Labelled label="المدير المباشر">
+          <select name="manager" className="field" defaultValue={e.managerId ?? ""}>
+            <option value="">المدير العام</option>
+            {managers
+              .filter((m) => m.id !== e.id)
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
+        </Labelled>
         <Labelled label="المرتب الأساسي (ج.م)">
           <input name="salary" className="field num" inputMode="numeric" defaultValue={e.salary || ""} dir="ltr" />
         </Labelled>
@@ -97,10 +125,18 @@ export function EmployeeForm({ employee = {} }: { employee?: EmployeeFields }) {
           <input name="birthday" type="date" className="field" defaultValue={e.birthday ?? ""} />
         </Labelled>
         <Labelled label="رصيد الإجازات السنوي">
-          <input name="allowance" className="field num" inputMode="numeric" defaultValue={e.allowance ?? 21} dir="ltr" />
+          <input
+            name="allowance"
+            className="field num"
+            inputMode="numeric"
+            defaultValue={e.allowanceSet ?? ""}
+            placeholder={e.allowanceSet == null && e.allowance != null ? `حسب القانون: ${e.allowance}` : "حسب القانون"}
+            title="سيبه فاضي يتحسب من تاريخ التعيين (قانون العمل م 124). اكتب رقم أكبر بس لو متفق على أكتر، أو 45 لذوي الإعاقة."
+            dir="auto"
+          />
         </Labelled>
         <Labelled label="نوع التعاقد">
-          <select name="contract" className="field" defaultValue={e.contract ?? ""}>
+          <select name="contract" className="field" defaultValue={e.id ? (e.contract ?? "") : "Full-time"}>
             <Options map={CONTRACT} empty="—" />
           </select>
         </Labelled>
@@ -115,6 +151,10 @@ export function EmployeeForm({ employee = {} }: { employee?: EmployeeFields }) {
         </Labelled>
       </div>
       <div className="a-inline">
+        <label className="a-check" title="بيفتحله صفحة المرتبات كلها">
+          <input type="checkbox" name="accountant" value="1" defaultChecked={e.accountant} />
+          <span>محاسب: يشوف المرتبات ويعدّلها</span>
+        </label>
         <Submit pending="جارٍ الحفظ…">{e.id ? "احفظ" : "ضيف للفريق"}</Submit>
       </div>
       <Result state={state} />
@@ -124,24 +164,21 @@ export function EmployeeForm({ employee = {} }: { employee?: EmployeeFields }) {
 
 /* ------------------------------------------------------------- leaves ---- */
 
-const WEEKEND = new Set([5, 6]);
-function countDays(start: string, end: string) {
-  if (!start) return 0;
-  const a = new Date(`${start}T00:00:00Z`);
-  const b = new Date(`${(end || start)}T00:00:00Z`);
-  if (b < a) return 0;
-  let n = 0;
-  for (const d = new Date(a); d <= b && n < 400; d.setUTCDate(d.getUTCDate() + 1)) if (!WEEKEND.has(d.getUTCDay())) n++;
-  return n;
-}
-
 /** Record a leave for someone; ticked «وافق علطول» saves it as approved. */
-export function LeaveForm({ team, today }: { team: { id: string; name: string; balance: number }[]; today: string }) {
+export function LeaveForm({
+  team,
+  today,
+  holidays,
+}: {
+  team: { id: string; name: string; balance: number | null; note: string }[];
+  today: string;
+  holidays: Holiday[];
+}) {
   const [state, action] = useActionState<AdminState, FormData>(addLeave, {});
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState(today);
   const [who, setWho] = useState("");
-  const days = countDays(start, end);
+  const days = workingDays(start, end || start, holidays);
   const person = team.find((t) => t.id === who);
   return (
     <form action={action} className="h-form" key={state.ok ? state.message : "form"}>
@@ -184,11 +221,18 @@ export function LeaveForm({ team, today }: { team: { id: string; name: string; b
         </Labelled>
       </div>
       <p className="p-meta">
-        <span className="num">{daysLabel(days)}</span> شغل (من غير الجمعة والسبت)
+        <span className="num">{daysLabel(days)}</span> شغل (من غير الجمعة والسبت والإجازات الرسمية)
         {person ? (
           <>
             {" "}
-            · رصيد {person.name}: <span className="num">{person.balance}</span> يوم
+            · رصيد {person.name}:{" "}
+            {person.balance === null ? (
+              person.note
+            ) : (
+              <>
+                <span className="num">{person.balance}</span> يوم
+              </>
+            )}
           </>
         ) : null}
       </p>
@@ -218,6 +262,89 @@ export function LeaveAnswer({ id, compact }: { id: string; compact?: boolean }) 
       <button type="submit" name="status" value="Rejected" className="btn-outline p-submit h-btn">
         ارفض
       </button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Cancel an approved leave, asked twice. */
+export function LeaveUndo({ id }: { id: string }) {
+  const [state, action] = useActionState<AdminState, FormData>(undoLeave, {});
+  if (state.ok) return <Result state={state} />;
+  return (
+    <details className="h-undo">
+      <summary className="p-link">إلغاء</summary>
+      <form action={action} className="h-answer">
+        <input type="hidden" name="leave" value={id} />
+        <Submit pending="…" variant="outline">
+          ألغيها ورجّع الأيام
+        </Submit>
+        <Result state={state} />
+      </form>
+    </details>
+  );
+}
+
+/** Public holidays: they never count against a leave. */
+export function HolidayForm({ holidays }: { holidays: { day: string; name: string; label: string }[] }) {
+  const [state, action] = useActionState<AdminState, FormData>(saveHoliday, {});
+  return (
+    <div className="h-form">
+      {holidays.length ? (
+        <ul className="p-mini">
+          {holidays.map((h) => (
+            <li key={h.day}>
+              <span>
+                {h.name} <span className="p-meta">· {h.label}</span>
+              </span>
+              <form action={action}>
+                <input type="hidden" name="day" value={h.day} />
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="a-chip-x" aria-label={`شيل ${h.name}`} title="شيل">
+                  ×
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form action={action} className="h-form">
+        <div className="h-fields">
+          <Labelled label="اليوم">
+            <input name="day" type="date" className="field" required />
+          </Labelled>
+          <Labelled label="الاسم">
+            <input name="name" className="field" required maxLength={120} dir="auto" />
+          </Labelled>
+        </div>
+        <div className="a-inline">
+          <Submit pending="…" variant="outline">
+            ضيف
+          </Submit>
+        </div>
+      </form>
+      <Result state={state} />
+    </div>
+  );
+}
+
+/** The one-time copy of the old Notion databases. */
+export function ImportForm() {
+  const [state, action] = useActionState<AdminState>(importFromNotion, {});
+  if (state.ok) {
+    return (
+      <div className="h-form">
+        <Result state={state} />
+        {/* A full load, so every HR page is read again. */}
+        <a href="/admin/hr/team" className="p-link">
+          افتح الفريق ←
+        </a>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="a-inline">
+      <Submit pending="جارٍ النقل…">انقل البيانات من نوشن</Submit>
       <Result state={state} />
     </form>
   );
@@ -257,6 +384,8 @@ export type PayrollFields = {
   name: string;
   position: string;
   bank: string;
+  /** Employment type label (دوام كامل / دوام جزئي / متعاقد). */
+  type: string;
   base: number;
   bonus: number;
   overtime: number;
@@ -306,7 +435,7 @@ export function PayrollRowForm({ row }: { row: PayrollFields }) {
       <div className="h-pr-who">
         <strong>{row.name}</strong>
         <span className="p-meta">
-          {[row.position, row.bank].filter(Boolean).join(" · ")}
+          {[row.type, row.position, row.bank].filter(Boolean).join(" · ")}
           {row.unpaidDays ? (
             <span className="h-hint">
               {" "}

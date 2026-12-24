@@ -4,18 +4,34 @@ import { Empty, Status } from "@/components/portal/Bits";
 import { SourceErrors, Stat } from "@/components/admin/AdminBits";
 import { LeaveAnswer } from "@/components/admin/HrForms";
 import { Money } from "@/components/admin/HrBits";
-import { LEAVE_TYPE, dayRange, daysLabel, departmentLabel, egp, monthLabel, shortDate } from "@/lib/hr/labels";
+import { CONTRACT, LEAVE_TYPE, dayRange, daysLabel, departmentLabel, egp, monthLabel, shortDate } from "@/lib/hr/labels";
+import { CONTRACTS } from "@/lib/hr/types";
+import { waitsFor } from "@/lib/hr/team";
 
 export const dynamic = "force-dynamic";
 
 export default async function HrHome() {
   const hr = await hrSnapshot();
-  const { current, pending, offToday, birthdays, payroll, month, employee, errors } = hr;
+  const { current, offToday, birthdays, payroll, month, employee, errors } = hr;
+
+  // Only what waits for the director; the rest is with each person's manager.
+  const pending = hr.pending.filter((l) => !waitsFor(l, current));
+  const withManagers = hr.pending.length - pending.length;
 
   const monthRows = payroll.filter((r) => r.month === month);
   const totalNet = monthRows.reduce((s, r) => s + r.net, 0);
   const transferred = monthRows.filter((r) => r.transfer === "Done").length;
   const baseTotal = current.reduce((s, e) => s + e.salary, 0);
+
+  const byType = CONTRACTS.map((t) => [t, current.filter((e) => e.contract === t).length] as const);
+  const untyped = current.filter((e) => !(CONTRACTS as readonly string[]).includes(e.contract)).length;
+  const typeSummary =
+    [
+      ...byType.filter(([, n]) => n).map(([t, n]) => `${n} ${CONTRACT[t]}`),
+      untyped ? `${untyped} مش متحدد` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—";
 
   const departments = new Map<string, number>();
   for (const e of current) departments.set(e.department, (departments.get(e.department) ?? 0) + 1);
@@ -23,18 +39,28 @@ export default async function HrHome() {
   const maxDept = Math.max(1, ...deptList.map(([, n]) => n));
 
   const soon = hr.leaves
-    .filter((l) => l.status === "Approved" && l.start && l.start > hr.today)
-    .sort((a, b) => (a.start! < b.start! ? -1 : 1))
+    .filter((l) => l.status === "Approved" && l.start > hr.today)
+    .sort((a, b) => (a.start < b.start ? -1 : 1))
     .slice(0, 5);
 
   return (
     <>
       <SourceErrors errors={errors} />
+      {untyped ? (
+        <div className="p-banner h-banner">
+          <strong>{untyped === current.length ? "نوع التعاقد لسه مش متحدد لحد." : `${untyped} من الفريق نوع تعاقدهم مش متحدد.`}</strong>{" "}
+          حدد كل واحد دوام كامل ولا جزئي ولا متعاقد من{" "}
+          <Link href="/admin/hr/team?type=none" className="p-link">
+            صفحة الفريق
+          </Link>
+          .
+        </div>
+      ) : null}
       <div className="a-stats h-stats">
         <Stat
           label="الفريق"
           value={current.length}
-          sub={`${deptList.filter(([d]) => d).length} أقسام`}
+          sub={typeSummary}
           href="/admin/hr/team"
         />
         <Stat
@@ -46,7 +72,7 @@ export default async function HrHome() {
         <Stat
           label="طلبات إجازة مستنية"
           value={pending.length}
-          sub={pending.length ? "محتاجة ردّك" : "مفيش حاجة مستنية"}
+          sub={withManagers ? `و${withManagers} عند المديرين` : pending.length ? "محتاجة ردّك" : "مفيش حاجة مستنية"}
           href="/admin/hr/leaves"
           alert={pending.length > 0}
         />

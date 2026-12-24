@@ -1,54 +1,58 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
 import {
   CONTRACTS,
   DEPARTMENTS,
   EMPLOYEE_STATUSES,
-  LEAVE_STATUSES,
   LEAVE_TYPES,
   TRANSFERS,
-  createEmployee,
-  createLeave,
-  createPayrollRows,
-  decideLeave,
-  listPayroll,
-  listTeam,
-  setTransfer,
-  updateEmployee,
-  updatePayrollRow,
   workingDays,
-  type EmployeeInput,
-  type LeaveStatus,
   type LeaveType,
   type Transfer,
-} from "@/lib/hr/notion";
-import { isCurrent } from "@/lib/hr/data";
-import { daysLabel } from "@/lib/hr/labels";
+} from "@/lib/hr/types";
+import {
+  HrError,
+  cancelLeave,
+  decideLeave,
+  importHr,
+  listHolidays,
+  listPeople,
+  markMonthRows,
+  prepareMonthRows,
+  requestLeave,
+  saveEmployeeRow,
+  savePayroll,
+  setHoliday,
+  type Actor,
+  type EmployeeInput,
+} from "@/lib/hr/store";
+import { requirePayroll } from "@/lib/hr/me";
+import { HR_REASON, daysLabel, shortDate } from "@/lib/hr/labels";
 import type { AdminState } from "./actions";
 
 /**
- * The director's HR changes, written to Notion ("KMPN HR"). Every action
- * checks the director again: a server action is a public POST endpoint.
+ * The director's HR changes (and the accountant's, for payroll), written to
+ * Supabase. Every action checks who is asking again: a server action is a
+ * public POST endpoint.
  */
 
 function failure(err: unknown): AdminState {
-  const status = (err as { status?: number } | null)?.status;
-  if (status === 403) {
-    return {
-      error:
-        "نوشن رفض التعديل: فعّل «Insert content» و«Update content» لـ KMPN Portal من notion.so/profile/integrations.",
-    };
-  }
-  if (status === 404) return { error: "الصف ده مش موجود أو القاعدة مش متوصلة بـ KMPN Portal." };
+  const known = err instanceof HrError ? HR_REASON[err.reason] : undefined;
+  if (known) return { error: known };
   console.error("[hr]", err instanceof Error ? err.message : err);
   return { error: "حصل خطأ ومتحفظش. جرّب تاني." };
 }
 
 function refresh() {
-  revalidateTag("admin-hr");
   revalidatePath("/admin/hr", "layout");
+  revalidatePath("/team/hr", "layout");
+}
+
+async function director(): Promise<Actor> {
+  const { email, name } = await requireAdmin({ strict: true });
+  return { email, name };
 }
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -76,20 +80,21 @@ function employeeFrom(form: FormData): EmployeeInput | string {
     email,
     salary: Math.max(0, amount(form, "salary")),
     bank: field(form, "bank"),
-    allowance: field(form, "allowance") ? Math.max(0, amount(form, "allowance")) : 21,
+    allowance: field(form, "allowance") ? Math.max(0, amount(form, "allowance")) : null,
     contract: oneOf(CONTRACTS, field(form, "contract")),
     notes: field(form, "notes"),
+    managerId: field(form, "manager") || null,
+    accountant: field(form, "accountant") === "1",
   };
 }
 
 export async function saveEmployee(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const by = await director();
   const input = employeeFrom(form);
   if (typeof input === "string") return { error: input };
   const id = field(form, "id");
   try {
-    if (id) await updateEmployee(id, input);
-    else await createEmployee(input);
+    await saveEmployeeRow(id || null, input, by);
     refresh();
     return { ok: true, message: id ? "اتحفظ." : `${input.name} اتضاف للفريق.` };
   } catch (err) {
@@ -98,24 +103,26 @@ export async function saveEmployee(_: AdminState, form: FormData): Promise<Admin
 }
 
 export async function addLeave(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const by = await director();
   const start = isoDay(field(form, "start"));
   const end = isoDay(field(form, "end")) ?? start;
   const type = oneOf(LEAVE_TYPES, field(form, "type"), "Annual") as LeaveType;
   if (!start || !end) return { error: "اختار تاريخ البداية." };
   if (end < start) return { error: "تاريخ النهاية قبل البداية." };
-  const days = workingDays(start, end);
-  if (!days) return { error: "الأيام دي كلها جمعة وسبت." };
+  const approve = field(form, "approve") === "1";
   try {
-    const team = await listTeam();
-    const employee = team.find((e) => e.id.replace(/-/g, "") === field(form, "employee").replace(/-/g, ""));
-    if (!employee) return { error: "اختار الموظف." };
-    const status: LeaveStatus = field(form, "approve") === "1" ? "Approved" : "Pending";
-    await createLeave({ employee, type, start, end, days, reason: field(form, "reason"), status });
+    const [people, holidays] = await Promise.all([listPeople(), listHolidays()]);
+    const person = people.find((p) => p.id === field(form, "employee"));
+    if (!person) return { error: "اختار الموظف." };
+    await requestLeave(
+      { employeeId: person.id, type, start, end, reason: field(form, "reason"), allowance: null },
+      by,
+      { approve },
+    );
     refresh();
     return {
       ok: true,
-      message: `اتسجّلت ${daysLabel(days)} لـ ${employee.name}${status === "Approved" ? " وموافَق عليها" : ""}.`,
+      message: `اتسجّلت ${daysLabel(workingDays(start, end, holidays))} لـ ${person.name}${approve ? " وموافَق عليها" : ""}.`,
     };
   } catch (err) {
     return failure(err);
@@ -123,51 +130,102 @@ export async function addLeave(_: AdminState, form: FormData): Promise<AdminStat
 }
 
 export async function answerLeave(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const by = await director();
   const id = field(form, "leave");
-  const status = oneOf(LEAVE_STATUSES, field(form, "status")) as LeaveStatus | "";
-  if (!id || !status) return { error: "اختار موافقة أو رفض." };
+  const status = field(form, "status");
+  if (!id || (status !== "Approved" && status !== "Rejected")) return { error: "اختار موافقة أو رفض." };
   try {
-    await decideLeave(id, status, field(form, "reply").slice(0, 2000));
+    await decideLeave(id, status === "Approved", field(form, "reply"), by, "director");
     refresh();
-    return { ok: true, message: status === "Approved" ? "اتوافق عليها." : status === "Rejected" ? "اترفضت." : "اتحفظ." };
+    return { ok: true, message: status === "Approved" ? "اتوافق عليها." : "اترفضت." };
   } catch (err) {
     return failure(err);
   }
 }
 
+/** Cancels an approved leave: its days go back to the balance. */
+export async function undoLeave(_: AdminState, form: FormData): Promise<AdminState> {
+  const by = await director();
+  try {
+    await cancelLeave(field(form, "leave"), by, "director");
+    refresh();
+    return { ok: true, message: "اتلغت." };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+export async function saveHoliday(_: AdminState, form: FormData): Promise<AdminState> {
+  const by = await director();
+  const day = isoDay(field(form, "day"));
+  const remove = field(form, "remove") === "1";
+  const name = field(form, "name").slice(0, 120);
+  if (!day) return { error: "اختار اليوم." };
+  if (!remove && !name) return { error: "اكتب اسم الإجازة." };
+  try {
+    const changed = await setHoliday(day, remove ? null : name, by);
+    refresh();
+    const counted = changed ? ` واتحسب من جديد ${changed} طلب.` : "";
+    return { ok: true, message: `${shortDate(day)} ${remove ? "اتشال" : "اتضاف"}.${counted}` };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** The one-time copy from Notion; the database refuses it once anyone is on the team. */
+export async function importFromNotion(): Promise<AdminState> {
+  const by = await director();
+  try {
+    const { readNotionHr } = await import("@/lib/hr/notion");
+    const { data, skipped } = await readNotionHr();
+    if (!data.people.length) return { error: "نوشن رجّع قايمة فاضية. مفيش حاجة اتنقلت." };
+    const n = await importHr({ ...data, skipped }, by);
+    // No refresh here: it would take the form away, and with it the list of
+    // what was not copied. The form links to the filled pages instead.
+    return {
+      ok: true,
+      message:
+        `اتنقل ${n.people} موظف و${n.leaves} إجازة و${n.payroll} سطر مرتب.` +
+        (skipped.length ? ` ماتنقلش: ${skipped.join("، ")}.` : ""),
+    };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/* ------------------------------------------------------------ payroll ---- */
+
 export async function prepareMonth(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const by = await requirePayroll();
   const month = field(form, "month");
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "الشهر مش مظبوط." };
   try {
-    const [team, payroll] = await Promise.all([listTeam(), listPayroll()]);
-    const done = new Set(payroll.filter((r) => r.month === month).map((r) => r.employeeId?.replace(/-/g, "")));
-    const people = team.filter((e) => isCurrent(e) && e.salary > 0 && !done.has(e.id.replace(/-/g, "")));
-    if (!people.length) return { ok: true, message: "كل الفريق متجهّز في الشهر ده بالفعل." };
-    await createPayrollRows(month, people);
+    const n = await prepareMonthRows(month, by);
     refresh();
-    return { ok: true, message: `اتجهّز ${people.length} سطر مرتب.` };
+    return { ok: true, message: n ? `اتجهّز ${n} سطر مرتب.` : "كل الفريق متجهّز في الشهر ده بالفعل." };
   } catch (err) {
-    refresh();
     return failure(err);
   }
 }
 
 export async function savePayrollRow(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const by = await requirePayroll();
   const id = field(form, "row");
   if (!id) return { error: "السطر ده مش موجود." };
   try {
-    await updatePayrollRow(id, {
-      bonus: Math.max(0, amount(form, "bonus")),
-      overtime: Math.max(0, amount(form, "overtime")),
-      penaltyDays: Math.max(0, amount(form, "penaltyDays")),
-      deductions: Math.max(0, amount(form, "deductions")),
-      transfer: (oneOf(TRANSFERS, field(form, "transfer"), "Not started") || "Not started") as Transfer,
-      final: field(form, "final") === "1",
-      notes: field(form, "notes"),
-    });
+    await savePayroll(
+      id,
+      {
+        bonus: Math.max(0, amount(form, "bonus")),
+        overtime: Math.max(0, amount(form, "overtime")),
+        penaltyDays: Math.max(0, amount(form, "penaltyDays")),
+        deductions: Math.max(0, amount(form, "deductions")),
+        transfer: (oneOf(TRANSFERS, field(form, "transfer"), "Not started") || "Not started") as Transfer,
+        final: field(form, "final") === "1",
+        notes: field(form, "notes"),
+      },
+      by,
+    );
     refresh();
     return { ok: true, message: "اتحفظ." };
   } catch (err) {
@@ -177,16 +235,13 @@ export async function savePayrollRow(_: AdminState, form: FormData): Promise<Adm
 
 /** Marks every row of a month as transferred (or submitted to the bank). */
 export async function markMonth(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
-  const month = field(form, "month");
+  const by = await requirePayroll();
   const transfer = (oneOf(TRANSFERS, field(form, "transfer")) || "Done") as Transfer;
   try {
-    const rows = (await listPayroll()).filter((r) => r.month === month && r.transfer !== transfer);
-    for (const r of rows) await setTransfer(r.id, transfer);
+    const n = await markMonthRows(field(form, "month"), transfer, by);
     refresh();
-    return { ok: true, message: rows.length ? `اتعلّم على ${rows.length} سطر.` : "كله متعلّم عليه بالفعل." };
+    return { ok: true, message: n ? `اتعلّم على ${n} سطر.` : "كله متعلّم عليه بالفعل." };
   } catch (err) {
-    refresh();
     return failure(err);
   }
 }
