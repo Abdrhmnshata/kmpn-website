@@ -18,7 +18,7 @@ export function Empty({ children, action }: { children: React.ReactNode; action?
   );
 }
 
-export function PageHead({ title, lead }: { title: string; lead?: string }) {
+export function PageHead({ title, lead }: { title: React.ReactNode; lead?: string }) {
   return (
     <header className="p-head">
       <h1>{title}</h1>

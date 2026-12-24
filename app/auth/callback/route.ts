@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { getAuthClient } from "@/lib/supabase/auth";
+import { isPrivatePath } from "@/lib/auth-paths";
 import { homeOf } from "@/lib/hr/me";
 
 /**
@@ -12,7 +13,7 @@ import { homeOf } from "@/lib/hr/me";
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const nextParam = searchParams.get("next") ?? "/portal";
-  const next = ["/portal", "/admin", "/team"].some((p) => nextParam.startsWith(p)) ? nextParam : "/portal";
+  const next = isPrivatePath(nextParam) ? nextParam : "/portal";
 
   // Supabase sends ?error=… instead of a code when the link was already used
   // or expired; nothing was confirmed then.

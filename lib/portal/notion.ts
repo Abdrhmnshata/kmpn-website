@@ -2160,6 +2160,8 @@ export async function saveTicket(id: string, input: { status: TicketStatus; repl
 
 // The director's HR pages (lib/hr) use the same token, retries and paging.
 export { notion as notionCall, query as notionQuery };
+// For the partner portal (lib/partners/notion.ts), which reads its own databases the same way.
+export { choice as notionChoice, isTransient, keepComplete, postComment, prop as notionProp, rich as notionRich, text as notionText };
 export type { NotionPage, NotionProp };
 
 /** "Portal - Support Tickets": comments on deliverables go there too (lib/portal/client-deliveries.ts). */
