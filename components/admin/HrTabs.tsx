@@ -9,6 +9,7 @@ const TABS = [
   { href: "/admin/hr/team", label: "الفريق" },
   { href: "/admin/hr/leaves", label: "الإجازات" },
   { href: "/admin/hr/payroll", label: "المرتبات" },
+  { href: "/admin/hr/log", label: "سجل التعديلات" },
 ];
 
 export function HrTabs() {

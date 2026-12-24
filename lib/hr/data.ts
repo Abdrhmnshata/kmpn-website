@@ -1,31 +1,12 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
-import {
-  listLeaves,
-  listPayroll,
-  listTeam,
-  thisMonth,
-  today,
-  type Employee,
-  type Leave,
-  type PayrollRow,
-} from "./notion";
+import { balanceOf } from "./balance";
+import { HrError, listHolidays, listLeaves, listPayroll, listPeople, listTeam } from "./store";
+import { thisMonth, today, type Employee, type Holiday, type Leave, type PayrollRow, type Person } from "./types";
 
-/**
- * What the HR pages read, kept like the rest of /admin (lib/admin/data.ts):
- * 30 seconds, never older than five minutes, cleared at once by every change
- * made from the dashboard (revalidateTag "admin-hr").
- */
-const SECONDS = 30;
-const MAX_AGE_MS = 5 * 60 * 1000;
-
-function kept<T>(key: string, load: () => Promise<T>): Promise<T> {
-  const window = String(Math.floor(Date.now() / MAX_AGE_MS));
-  return unstable_cache(load, [key, window], { revalidate: SECONDS, tags: ["admin", "admin-hr"] })();
-}
+/** What the director's HR pages read, straight from Supabase on every visit. */
 
 const ACTIVE = new Set(["Active", "Probation"]);
-export const isCurrent = (e: Employee) => ACTIVE.has(e.status);
+export const isCurrent = (e: Pick<Person, "status">) => ACTIVE.has(e.status);
 
 export async function hrSnapshot({ payroll: withPayroll = true } = {}) {
   const errors: string[] = [];
@@ -38,29 +19,20 @@ export async function hrSnapshot({ payroll: withPayroll = true } = {}) {
       return fallback;
     }
   };
-  const [team, leaves, payroll] = await Promise.all([
-    guard("الفريق من نوشن", [] as Employee[], () => kept("hr-team-v1", listTeam)),
-    guard("الإجازات من نوشن", [] as Leave[], () => kept("hr-leaves-v1", listLeaves)),
-    withPayroll ? guard("المرتبات من نوشن", [] as PayrollRow[], () => kept("hr-payroll-v1", listPayroll)) : [],
+  const [team, leaves, payroll, holidays] = await Promise.all([
+    guard("الفريق", [] as Employee[], listTeam),
+    guard("الإجازات", [] as Leave[], listLeaves),
+    withPayroll ? guard("المرتبات", [] as PayrollRow[], listPayroll) : [],
+    guard("الإجازات الرسمية", [] as Holiday[], listHolidays),
   ]);
 
   const now = today();
-  const year = now.slice(0, 4);
-  const byId = new Map(team.map((e) => [e.id.replace(/-/g, ""), e]));
-  const employee = (id: string | null) => (id ? (byId.get(id.replace(/-/g, "")) ?? null) : null);
+  const byId = new Map(team.map((e) => [e.id, e]));
+  const employee = (id: string | null) => (id ? (byId.get(id) ?? null) : null);
   const current = team.filter(isCurrent);
 
-  /** Approved annual leave taken this year, per person. */
-  const used = new Map<string, number>();
-  for (const l of leaves) {
-    if (l.status !== "Approved" || l.type !== "Annual" || !l.employeeId || l.start?.slice(0, 4) !== year) continue;
-    const key = l.employeeId.replace(/-/g, "");
-    used.set(key, (used.get(key) ?? 0) + l.days);
-  }
-  const usedBy = (e: Employee) => used.get(e.id.replace(/-/g, "")) ?? 0;
-
   const offToday = leaves.filter(
-    (l) => l.status === "Approved" && l.start && l.start <= now && (l.end ?? l.start) >= now,
+    (l) => l.status === "Approved" && l.start <= now && l.end >= now,
   );
 
   return {
@@ -72,8 +44,10 @@ export async function hrSnapshot({ payroll: withPayroll = true } = {}) {
     today: now,
     month: thisMonth(),
     employee,
-    usedBy,
-    balanceOf: (e: Employee) => e.allowance - usedBy(e),
+    holidays,
+    usedBy: (e: Employee) => balanceOf(e, leaves, now).used,
+    /** Annual leave left this year; null while the start date is missing. */
+    balanceOf: (e: Employee) => balanceOf(e, leaves, now).left,
     offToday,
     pending: leaves.filter((l) => l.status === "Pending"),
     birthdays: upcomingBirthdays(current, now, 30),
@@ -102,3 +76,13 @@ function upcomingBirthdays(people: Employee[], now: string, days: number) {
 }
 
 export type HrSnapshot = Awaited<ReturnType<typeof hrSnapshot>>;
+
+/** Whether the HR tables are there and filled: decides what /admin/hr shows. */
+export async function hrStage(): Promise<"setup" | "empty" | "ready"> {
+  try {
+    return (await listPeople()).length ? "ready" : "empty";
+  } catch (err) {
+    if (err instanceof HrError && err.reason === "setup") return "setup";
+    return "ready"; // The page itself says what could not be read.
+  }
+}

@@ -15,6 +15,7 @@ import {
   threadsTag,
 } from "@/lib/portal/notion";
 import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, RESOURCE_TEXT_MAX, isCommentKind } from "@/lib/portal/format";
+import { homeOf } from "@/lib/hr/me";
 import { commentSubject, deliveriesOf } from "@/lib/portal/client-deliveries";
 
 export type FormState = {
@@ -40,6 +41,12 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const safeNext = (v: FormDataEntryValue | null) => {
   const next = clean(v, 300);
   return next.startsWith("/portal") || next.startsWith("/admin") || next.startsWith("/team") ? next : "/portal";
+};
+
+/** After signing in: the page asked for; with none, KMPN's own people go to their HR page. */
+const landing = async (v: FormDataEntryValue | null, email: string) => {
+  const next = safeNext(v);
+  return next === "/portal" ? homeOf(email) : next;
 };
 
 async function origin() {
@@ -120,7 +127,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return fail(arabic(error));
-  redirect(safeNext(form.get("next")));
+  redirect(await landing(form.get("next"), email));
 }
 
 /** Step 1 of the password-less login: email the client a one-time code. */
@@ -157,7 +164,7 @@ export async function verifyCode(_: FormState, form: FormData): Promise<FormStat
 
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
   if (error) return { step: "code", email, error: arabic(error) };
-  redirect(safeNext(form.get("next")));
+  redirect(await landing(form.get("next"), email));
 }
 
 export async function sendPasswordReset(_: FormState, form: FormData): Promise<FormState> {
