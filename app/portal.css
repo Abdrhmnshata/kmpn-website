@@ -1899,6 +1899,12 @@ li.a-tr:hover {
   gap: 12px;
 }
 
+.a-sections h4 {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .a-checks {
   display: flex;
   flex-wrap: wrap;

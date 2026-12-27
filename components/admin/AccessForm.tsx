@@ -6,6 +6,7 @@ import { Notice } from "@/components/portal/FormBits";
 import type { AccountAccess } from "@/lib/portal/access";
 import { handedWith, type Section } from "@/lib/portal/layer";
 import { sectionShort } from "@/lib/portal/nav";
+import { SolutionNotes, type SolutionChoice } from "./SolutionPicks";
 
 /** A resource or a deliverable of the client's, as the director picks it (`key`: lib/portal/access.ts). */
 type Choice = { key: string; name: string; group?: string };
@@ -56,6 +57,7 @@ export function AccessForm({
   client,
   access,
   linked,
+  solutions,
   children,
 }: {
   email: string;
@@ -63,6 +65,8 @@ export function AccessForm({
   client: { id: string; company: string; open: Section[]; ads: boolean };
   access: AccountAccess | null;
   linked: boolean;
+  /** Given with the link, each on its own: «الكل» does not bring them. None once it is linked. */
+  solutions: SolutionChoice[];
   /** Links beside the button. */
   children?: React.ReactNode;
 }) {
@@ -71,6 +75,7 @@ export function AccessForm({
   const [sections, setSections] = useState<ReadonlySet<Section>>(new Set(access?.sections ?? []));
   const resources = usePicks(access?.resources);
   const deliverables = usePicks(access?.deliverables);
+  const [given, setGiven] = useState<ReadonlySet<string>>(() => new Set(solutions.filter((s) => s.on).map((s) => s.id)));
   const chosen = (s: Section) => some && sections.has(s) && client.open.includes(s);
   /** The section the deliverables come with; picked one by one, they leave its reports out. */
   const carrier = handedWith(client.open);
@@ -91,6 +96,7 @@ export function AccessForm({
         for (const key of resources.picked ?? []) form.append("resource", key);
         form.set("deliverables", deliverables.picked ? "some" : "all");
         for (const key of deliverables.picked ?? []) form.append("deliverable", key);
+        for (const s of solutions) form.append(given.has(s.id) ? "give" : "keep", s.id);
         startTransition(() => action(form));
       }}
     >
@@ -121,6 +127,18 @@ export function AccessForm({
           allLabel={carrier === "reports" ? "كل التسليمات والتقارير" : undefined}
           {...deliverables}
         />
+      ) : null}
+
+      {solutions.length ? (
+        <>
+          <h4>ويشوف كمان</h4>
+          <div className="a-checks" role="group" aria-label={`الحلول اللي يشوفها من ${client.company}`}>
+            {solutions.map((s) => (
+              <Pill key={s.id} label={s.label} checked={given.has(s.id)} onChange={() => setGiven(toggled(given, s.id))} />
+            ))}
+          </div>
+          <SolutionNotes solutions={solutions} given={given} whole={!some} />
+        </>
       ) : null}
 
       <div className="a-inline">

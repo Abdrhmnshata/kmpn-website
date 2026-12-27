@@ -11,7 +11,14 @@ import { TeamToggle, UnlinkClient } from "./AdminForms";
 import { SolutionPicks, type SolutionChoice } from "./SolutionPicks";
 
 /** `ads`: its reports hold the ad figures (a performance sheet, lib/reports/clients.ts). */
-export type ClientChoice = { id: string; company: string; open: Section[]; ads: boolean };
+export type ClientChoice = {
+  id: string;
+  company: string;
+  open: Section[];
+  ads: boolean;
+  /** The solutions that hold its data. */
+  solutions: Omit<SolutionChoice, "on">[];
+};
 
 export type SignupPerson = {
   id: string;
@@ -26,6 +33,8 @@ export type SignupPerson = {
   linked: { client: ClientChoice; access: AccountAccess | null }[];
   /** The solutions this account could have; empty when there are none for it. */
   solutions: SolutionChoice[];
+  /** Ids of the solutions it was given, seen or not. */
+  given: string[];
 };
 
 /**
@@ -69,10 +78,18 @@ export function SignupRow({
   const adding = rest.find((c) => c.id === asked);
   const waiting = verified && !team && !admin && !linked.length;
 
+  /** Chosen with the link itself; the ones it could have already are under its clients. */
+  const withLink = (client: ClientChoice) =>
+    team || admin
+      ? []
+      : client.solutions
+          .filter((s) => !person.solutions.some((mine) => mine.id === s.id))
+          .map((s) => ({ ...s, on: person.given.includes(s.id) }));
+
   const block = (client: ClientChoice, access: AccountAccess | null, isLinked: boolean) => (
     <section key={client.id} className="a-person-client">
       {isLinked && (linked.length > 1 || adding || all) ? <h3>{client.company}</h3> : null}
-      <AccessForm email={email} client={client} access={access} linked={isLinked}>
+      <AccessForm email={email} client={client} access={access} linked={isLinked} solutions={isLinked ? [] : withLink(client)}>
         {isLinked ? (
           <>
             <Link href={`/admin/view/${client.id}/${id}`} prefetch={false} className="p-link a-reset">
@@ -172,7 +189,10 @@ export function SignupRow({
               <TeamToggle id={id} team={false} every />
             </section>
           ) : null}
-          {person.solutions.length ? <SolutionPicks account={id} solutions={person.solutions} /> : null}
+          {person.solutions.length ? (
+            // A client linked just now can bring a solution, given with the link: start again from what is saved.
+            <SolutionPicks key={person.solutions.map((s) => s.id).join()} account={id} solutions={person.solutions} />
+          ) : null}
           <div className="a-person-foot">
             <p className="p-meta">
               <bdi dir="ltr">{email}</bdi>
