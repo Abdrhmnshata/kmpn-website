@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/creative/AccountForms";
 import { problemText } from "@/components/creative/problems";
 import type { SyncState } from "@/components/creative/SyncButton";
-import { requireAdmin, requireTeam } from "@/lib/admin/auth";
+import { requireAdmin } from "@/lib/admin/auth";
+import { CREATIVE } from "@/lib/solutions/registry";
+import { requireSolution } from "@/lib/solutions/team";
 import { clientChoices } from "@/lib/solutions/clients";
 import { MetaError, listMetaAccounts } from "@/lib/creative/meta";
 import { accountBySlug, loadCreativeDays } from "@/lib/creative/report";
@@ -91,9 +93,9 @@ export async function saveGoals(slug: string, _: FormState, form: FormData): Pro
   return { ok: true, message: "اتحفظ." };
 }
 
-/** One round of the sync, for anyone on the team; the button calls again while there is more. */
+/** One round of the sync, for anyone given this solution; the button calls again while there is more. */
 export async function syncNow(slug: string): Promise<SyncState> {
-  await requireTeam(`${PATH}/${slug}`);
+  await requireSolution(CREATIVE, `${PATH}/${slug}`);
   const account = await accountBySlug(slug);
   if (!account) return { ok: false, more: false, message: "الحساب ده مش موجود." };
   const r = await syncAccount(account, Date.now() + SYNC_MS);
@@ -106,7 +108,7 @@ export async function syncNow(slug: string): Promise<SyncState> {
 
 /** One creative's days, for its window. */
 export async function creativeDays(slug: string, from: string, to: string, adIds: string[]): Promise<DayTotals[] | null> {
-  await requireTeam(`${PATH}/${slug}`);
+  await requireSolution(CREATIVE, `${PATH}/${slug}`);
   const ids = Array.isArray(adIds) ? adIds.filter((id) => typeof id === "string" && /^\d{1,30}$/.test(id)).slice(0, 500) : [];
   if (!isDay(from) || !isDay(to) || !ids.length) return null;
   const account = await accountBySlug(slug);

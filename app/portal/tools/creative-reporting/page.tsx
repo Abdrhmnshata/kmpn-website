@@ -35,7 +35,7 @@ export default async function ClientCreativePage({ searchParams }: { searchParam
         </nav>
       ) : null}
       {report ? (
-        <div className="cx cx-inside-portal">
+        <div className="cx">
           <ReportBody
             account={account}
             report={forClient(report)}

@@ -2,9 +2,10 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
-import { adminSnapshot } from "@/lib/admin/data";
-import { clientHref, listSolutions } from "@/lib/solutions/registry";
+import { adminSnapshot, teamAccounts } from "@/lib/admin/data";
+import { TABS, clientHref, listSolutions } from "@/lib/solutions/registry";
 import { SHARES_TAG, bare, isId, setShares } from "@/lib/solutions/shares";
+import { TEAM_TAG, setGrant } from "@/lib/solutions/team";
 
 export type ShareState = { ok?: boolean; error?: string; message?: string };
 
@@ -30,4 +31,21 @@ export async function shareSolution(_: ShareState, form: FormData): Promise<Shar
   revalidatePath("/team/solutions", "layout");
   revalidatePath("/portal", "layout");
   return { ok: true, message: picked.length ? `مشترك مع ${picked.length === 1 ? "عميل واحد" : `${picked.length} عملاء`}.` : "بقى للفريق بس." };
+}
+
+/** Whether one person on the team sees a solution. The director only. */
+export async function giveSolution(solution: string, member: string, on: boolean): Promise<boolean> {
+  const me = await requireAdmin({ strict: true });
+  if (!TABS.some((t) => t.id === solution) || typeof on !== "boolean") return false;
+  try {
+    // Taking back always works; giving is only to someone on the team now.
+    if (on && !(await teamAccounts()).some((a) => a.id === member)) return false;
+    await setGrant(solution, String(member), on, me.email);
+  } catch (err) {
+    console.error("[solutions] give:", err instanceof Error ? err.message : err);
+    return false;
+  }
+  revalidateTag(TEAM_TAG);
+  revalidatePath("/team/solutions", "layout");
+  return true;
 }

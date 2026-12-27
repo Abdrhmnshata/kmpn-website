@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AccountsView } from "@/components/creative/AccountsView";
-import { isAdminEmail, requireTeam } from "@/lib/admin/auth";
+import { CREATIVE } from "@/lib/solutions/registry";
+import { requireSolution } from "@/lib/solutions/team";
 import { MetaError, listMetaAccounts } from "@/lib/creative/meta";
 import { loadAccounts } from "@/lib/creative/report";
 import { StoreError } from "@/lib/creative/store";
@@ -16,7 +17,7 @@ const HOME = "/team/solutions";
 const HISTORY_DAYS = 90;
 
 export default async function CreativeAccountsPage() {
-  const me = await requireTeam(`${HOME}/creative-reporting`);
+  const me = await requireSolution(CREATIVE, `${HOME}/creative-reporting`);
   let accounts;
   try {
     accounts = await loadAccounts();
@@ -24,7 +25,7 @@ export default async function CreativeAccountsPage() {
     if (err instanceof StoreError && err.reason === "setup") return <AccountsView accounts={[]} home={HOME} setup />;
     throw err;
   }
-  if (!isAdminEmail(me.email)) return <AccountsView accounts={accounts} home={HOME} />;
+  if (!me.admin) return <AccountsView accounts={accounts} home={HOME} />;
 
   try {
     const have = new Set(accounts.map((a) => a.account.metaId));

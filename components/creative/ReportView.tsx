@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Header } from "@/components/Header";
 import { Empty } from "@/components/portal/Bits";
 import type { Report } from "@/lib/creative/report";
 import type { Account } from "@/lib/creative/types";
@@ -36,7 +35,6 @@ export function ReportView({
   home,
   actions,
   videoBase,
-  banner,
 }: {
   account: Account;
   others: Pick<Account, "slug" | "name">[];
@@ -45,39 +43,27 @@ export function ReportView({
   home: string;
   actions: ReportActions;
   videoBase: string | null;
-  banner?: React.ReactNode;
 }) {
   const base = `${home}/creative-reporting`;
   const here = `${base}/${account.slug}`;
 
   return (
-    <div className="page">
-      <Header ctaHref="/contact" />
-      <main className="container cx">
-        {banner}
-        <nav className="cx-crumbs" aria-label="المسار">
-          <Link href={home} prefetch={false}>
-            حلول كامبين
-          </Link>
-          <span aria-hidden="true">/</span>
+    <div className="cx">
+        <nav className="cx-accounts-nav" aria-label="الحساب الإعلاني">
           <Link href={base} prefetch={false}>
-            <bdi>Creative reporting</bdi>
+            كل الحسابات
           </Link>
+          {[account, ...others]
+            .sort((a, b) => a.name.localeCompare(b.name, "ar"))
+            .map((o) => (
+              <Link key={o.slug} href={`${base}/${o.slug}`} prefetch={false} aria-current={o.slug === account.slug ? "page" : undefined}>
+                {o.name}
+              </Link>
+            ))}
         </nav>
 
         <header className="cx-head">
-          <div>
-            <h1>{account.name}</h1>
-            {others.length ? (
-              <p className="cx-others">
-                {others.map((o) => (
-                  <Link key={o.slug} href={`${base}/${o.slug}`} prefetch={false} className="p-link">
-                    {o.name}
-                  </Link>
-                ))}
-              </p>
-            ) : null}
-          </div>
+          <h1>{account.name}</h1>
           <div className="cx-head-side">
             {actions.sync ? <SyncButton action={actions.sync} first={!account.syncedTo} /> : null}
             {account.lastSyncAt ? <span className="p-meta">آخر تحديث {WHEN.format(new Date(account.lastSyncAt))}</span> : null}
@@ -94,7 +80,6 @@ export function ReportView({
         ) : (
           <Empty>لسه مفيش أرقام للحساب ده. دوس «هات الأرقام من ميتا» وسيب الصفحة مفتوحة لحد ما تخلص.</Empty>
         )}
-      </main>
     </div>
   );
 }

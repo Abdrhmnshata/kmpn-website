@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { listAllTickets, listClients, type AdminClient, type AdminTicket } from "@/lib/portal/notion";
 import { listPartnerRequests, listSignups, type PartnerRequest, type Signup } from "@/lib/supabase/admin";
 import { listVisitSummaries } from "@/lib/supabase/visits";
+import { isAdminEmail } from "./auth";
 
 /**
  * What the director's dashboard reads. Each source is kept for 30 seconds and
@@ -41,6 +42,13 @@ export const activitySources = {
  */
 export async function teamClients(): Promise<AdminClient[]> {
   return (await clientsSource()).filter((c) => !c.internal && c.hasDashboard);
+}
+
+/** The accounts marked as on KMPN's team, by name; the director's own is not one to give things to. */
+export async function teamAccounts(): Promise<Signup[]> {
+  return ((await signupsSource()) ?? [])
+    .filter((s) => s.team && s.verified && !isAdminEmail(s.email))
+    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, "ar"));
 }
 
 /**

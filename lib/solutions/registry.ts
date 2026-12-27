@@ -51,6 +51,12 @@ function words(row: NotionPage, name: string) {
     .trim();
 }
 
+/** The solutions that are tabs on /team/solutions, in order; `path` is under it. */
+export const TABS = [
+  { id: CREATIVE, path: "creative-reporting", label: "Creative reporting" },
+  { id: FAWRY, path: "fawry", label: "أكواد فوري" },
+] as const;
+
 /** The pages clients have for a solution that is part of the portal; the rest of INSIDE is for the team alone. */
 export const CLIENT_PAGE: Record<string, string> = {
   [CREATIVE]: "/portal/tools/creative-reporting",

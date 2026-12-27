@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReportView } from "@/components/creative/ReportView";
-import { isAdminEmail, requireTeam } from "@/lib/admin/auth";
+import { CREATIVE } from "@/lib/solutions/registry";
+import { requireSolution } from "@/lib/solutions/team";
 import { loadReport, type ReportQuery } from "@/lib/creative/report";
 import { StoreError, store } from "@/lib/creative/store";
 import { clientChoices } from "@/lib/solutions/clients";
@@ -22,7 +23,7 @@ export default async function CreativeReportPage({
   searchParams: Promise<ReportQuery>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
-  const me = await requireTeam(`${HOME}/creative-reporting/${slug}`);
+  const me = await requireSolution(CREATIVE, `${HOME}/creative-reporting/${slug}`);
   const accounts = await store()
     .accounts()
     .catch((err) => {
@@ -42,7 +43,7 @@ export default async function CreativeReportPage({
       videoBase="/api/solutions/creative-video/"
       actions={{
         sync: syncNow.bind(null, slug),
-        goals: isAdminEmail(me.email) ? { save: saveGoals.bind(null, slug), clients: await clientChoices() } : undefined,
+        goals: me.admin ? { save: saveGoals.bind(null, slug), clients: await clientChoices() } : undefined,
         loadDays: creativeDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
       }}
     />

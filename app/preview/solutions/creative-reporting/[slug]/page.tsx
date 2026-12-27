@@ -30,7 +30,6 @@ export default async function CreativeReportPreview({
       home="/preview/solutions"
       videoBase={null}
       actions={{ loadDays: previewDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? "") }}
-      banner={<p className="p-preview">معاينة على جهازك، مش على الموقع.</p>}
     />
   );
 }

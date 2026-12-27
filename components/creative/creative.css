@@ -6,7 +6,6 @@
   --poor: var(--accent2);
   display: grid;
   gap: 24px;
-  padding-block: 32px 96px;
 }
 
 [data-tw="dark"] .cx,
@@ -17,10 +16,6 @@
 
 .cx > * {
   min-width: 0;
-}
-
-.cx-inside-portal {
-  padding-block: 0;
 }
 
 .page .cx .p-meta,
@@ -81,19 +76,25 @@
 
 /* ---------- head ---------------------------------------- */
 
-.cx-crumbs {
+.cx-accounts-nav {
   display: flex;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 14.5px;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.page .cx-crumbs a {
+.page .cx-accounts-nav a {
+  padding-block: 4px;
   color: var(--fg2);
 }
 
-.page .cx-crumbs a:hover {
+.page .cx-accounts-nav a[aria-current="page"] {
   color: var(--accent2);
+}
+
+.page .cx-lead {
+  color: var(--fg2);
 }
 
 .cx-head {
@@ -108,13 +109,6 @@
   font-size: clamp(32px, 5vw, 48px);
   font-weight: 700;
   line-height: 1.3;
-}
-
-.page .cx-others {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 15px;
 }
 
 .cx-head-side {

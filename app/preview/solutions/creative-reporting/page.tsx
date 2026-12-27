@@ -10,6 +10,6 @@ export const metadata: Metadata = { title: "معاينة Creative reporting", ro
 export default async function CreativeAccountsPreview() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
-    <AccountsView accounts={await loadAccounts()} home="/preview/solutions" banner={<p className="p-preview">معاينة على جهازك، مش على الموقع.</p>} />
+    <AccountsView accounts={await loadAccounts()} home="/preview/solutions" />
   );
 }

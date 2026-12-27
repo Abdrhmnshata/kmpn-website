@@ -1,9 +1,5 @@
 /* Fawry codes dashboard; the rest of its look is creative.css (.cx). */
 
-.fw.cx {
-  padding-block: 0;
-}
-
 .fw-stamp {
   display: flex;
   flex-wrap: wrap;

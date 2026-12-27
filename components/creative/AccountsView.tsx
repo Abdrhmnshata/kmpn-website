@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { Header } from "@/components/Header";
-import { Empty, PageHead } from "@/components/portal/Bits";
+import { Empty } from "@/components/portal/Bits";
 import type { MetaAccount } from "@/lib/creative/meta";
 import type { AccountSummary } from "@/lib/creative/report";
 import { fmt, fmtDay, moneyUnit, rates } from "@/lib/creative/verdict";
@@ -24,7 +23,6 @@ export function AccountsView({
   setup,
   add,
   addProblem,
-  banner,
 }: {
   accounts: AccountSummary[];
   home: string;
@@ -34,19 +32,10 @@ export function AccountsView({
   add?: AddProps;
   /** Why Meta's accounts could not be listed. */
   addProblem?: string;
-  banner?: React.ReactNode;
 }) {
   return (
-    <div className="page">
-      <Header ctaHref="/contact" />
-      <main className="container cx">
-        {banner}
-        <nav className="cx-crumbs" aria-label="المسار">
-          <Link href={home} prefetch={false}>
-            حلول كامبين
-          </Link>
-        </nav>
-        <PageHead title="Creative reporting" lead="أداء كل كرييتيف في كل حساب إعلاني، من ميتا على طول. الأرقام هنا لآخر 7 أيام." />
+    <div className="cx">
+        <p className="cx-lead">أداء كل كرييتيف في كل حساب إعلاني، من ميتا على طول. الأرقام هنا لآخر 7 أيام.</p>
 
         {setup ? (
           <div className="p-banner">
@@ -105,7 +94,6 @@ export function AccountsView({
             مش هينفع تضيف حسابات دلوقتي: {problemText(addProblem)}
           </p>
         ) : null}
-      </main>
     </div>
   );
 }

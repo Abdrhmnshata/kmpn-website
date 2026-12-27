@@ -1,6 +1,7 @@
 "use server";
 
-import { requireTeam } from "@/lib/admin/auth";
+import { FAWRY } from "@/lib/solutions/registry";
+import { requireSolution } from "@/lib/solutions/team";
 import { isDay } from "@/lib/creative/types";
 import { fawryAccounts, setBase, setCodeStatus, setPlannedSpend, type WriteResult } from "@/lib/fawry/data";
 
@@ -9,7 +10,7 @@ import { fawryAccounts, setBase, setCodeStatus, setPlannedSpend, type WriteResul
 const MAX = 10_000_000;
 
 async function open(slug: string) {
-  const me = await requireTeam(`/team/solutions/fawry/${slug}`);
+  const { profile: me } = await requireSolution(FAWRY, `/team/solutions/fawry/${slug}`);
   const account = (await fawryAccounts())?.find((a) => a.slug === slug);
   return account ? { me, account } : null;
 }

@@ -50,6 +50,13 @@ export async function isTeamMember(): Promise<boolean> {
   return team || isAdminEmail(user.email ?? "");
 }
 
+/** The signed-in account when it is on KMPN's team, with its id; null for anyone else. */
+export async function teamMember(): Promise<{ id: string; admin: boolean; profile: Profile } | null> {
+  if (!(await isTeamMember())) return null;
+  const user = await freshUser();
+  return user ? { id: user.id, admin: isAdminEmail(user.email ?? ""), profile: profileOf(user) } : null;
+}
+
 /**
  * For the team's pages (/team) and the receipt action: KMPN's team and the
  * director. A redirect to /login when signed out, a plain 404 for clients.

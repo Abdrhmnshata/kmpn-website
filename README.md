@@ -195,12 +195,18 @@ the code login. Edit the file first, then paste it into Supabase.
 
 ## KMPN's own solutions (حلول كامبين)
 
-`/team/solutions`, for KMPN's team and the director (`requireTeam`); clients
-get a 404. It opens the tools that live in the portal and lists everything in
-the Notion database *KMPN Tech Solutions* (AI Hub), read with
-`NOTION_PORTAL_TOKEN`: the **KMPN Portal** integration must be connected to
-that database, or the page says so. A solution that becomes a page here gets
-its Notion row in `INSIDE` (`lib/solutions/registry.ts`).
+`/team/solutions`: a tab for each solution, with the open one under it. A
+person on KMPN's team sees only the solutions the director gave them, and a
+404 for the others (`requireSolution`, `lib/solutions/team.ts`); clients get a
+404. A new solution becomes a tab in `TABS`, `INSIDE` and, if clients may have
+it, `CLIENT_PAGE` (`lib/solutions/registry.ts`).
+
+«الإدارة», the director's tab, says who on the team sees what
+(`solution_team`, `supabase/migrations/0007_solution_team.sql`), shares
+solutions with clients (below), and lists everything in the Notion database
+*KMPN Tech Solutions* (AI Hub), read with `NOTION_PORTAL_TOKEN`: the **KMPN
+Portal** integration must be connected to it. That database's *Portal* tag
+turns a solution on: only *Active* ones show to the team and to clients.
 
 **Creative reporting**, `/team/solutions/creative-reporting`: how each ad
 creative performs, per ad account.
@@ -234,13 +240,13 @@ sheet, so it must be shared with that account as **Editor**; `fw_log` keeps who
 did it. Each account is a row in `fw_accounts` (added in Supabase). The
 arithmetic is in `lib/fawry/calc.ts`.
 
-**Sharing with clients** is the director's: each solution on
-`/team/solutions` can be given to chosen clients (`solution_shares`, from
+**Sharing with clients** is the director's: in «الإدارة», each solution can
+be given to chosen clients (`solution_shares`, from
 `supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It
 shows in their portal under «أدواتك» (`/portal/tools`), read only, with the data
 of the ad accounts tied to that client (`customer_id`) and nothing of KMPN's
-own (verdicts, campaign names). Its *Portal* tag in Notion must be *Active*;
-taking the tag off hides it from clients within five minutes. An account that
+own (verdicts, campaign names). Taking the *Portal* tag off in
+Notion hides it from them within five minutes. An account that
 was given only part of its client's portal does not get them
 (`lib/solutions/shares.ts`).
 

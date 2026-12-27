@@ -25,10 +25,8 @@ export default async function FawryPreview({ searchParams }: { searchParams: Pro
     <FawryPage
       name={account.name}
       data={await loadFawry(account, month)}
-      home="/preview/solutions"
       here="/preview/solutions/fawry"
       actions={as === "client" ? undefined : { status: noWrite, plan: noWrite, base: noBase }}
-      banner={<p className="p-preview">معاينة على جهازك: الأكواد من الشيت، ورصيد ميتا وصرفها أرقام تجريبية.</p>}
     />
   );
 }
