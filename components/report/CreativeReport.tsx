@@ -9,7 +9,7 @@ import "@/app/report/report.css";
 /**
  * «تقارير أداء المحتوى الإعلاني»: the client's ad creatives ranked on their
  * Meta results over a date range, against the same length just before it.
- * Data: lib/reports/creative.ts (the team's creative-report artifact).
+ * Data: lib/reports/creative.ts (the team's Creative reporting).
  */
 
 const day = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -98,6 +98,8 @@ export async function CreativeReport({
     return <Empty>تعذّر تحميل التقرير. حدّث الصفحة بعد دقيقة.</Empty>;
   }
 
+  if (!s) return <Empty>التقرير قيد التجهيز، وستظهر الأرقام هنا قريبًا.</Empty>;
+
   return (
     <div className="cr">
       <div className="cr-head">
@@ -141,7 +143,6 @@ export async function CreativeReport({
           currency={s.currency}
           target={s.target}
           floor={s.floor}
-          media={`/api/creative/${client.slug}/`}
           compared={s.prevRange !== null}
         />
       ) : (

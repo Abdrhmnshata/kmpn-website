@@ -66,7 +66,7 @@ export function ReportView({
           <h1>{account.name}</h1>
           <div className="cx-head-side">
             {actions.sync ? <SyncButton action={actions.sync} first={!account.syncedTo} /> : null}
-            {account.lastSyncAt ? <span className="p-meta">آخر تحديث {WHEN.format(new Date(account.lastSyncAt))}</span> : null}
+            {account.lastSyncAt ? <span className="p-meta">آخر تحديث {WHEN.format(new Date(account.lastSyncAt))}، وبيتحدّث لوحده كل ساعة تقريبًا</span> : null}
           </div>
         </header>
         {account.lastError ? (

@@ -5,6 +5,8 @@ import {
   addTo,
   daysBetween,
   isDay,
+  lastFullDay,
+  todayIn,
   zero,
   type Account,
   type Ad,
@@ -16,7 +18,7 @@ import { barFor, verdictOf, type Bar, type Verdict } from "./verdict";
 
 /** One account's creatives over a period, against the period just before it. */
 
-export type RangeId = "yd" | "7d" | "14d" | "30d" | "tm" | "lm" | "all" | "custom";
+export type RangeId = "today" | "yd" | "7d" | "14d" | "30d" | "tm" | "lm" | "all" | "custom";
 export type Range = { id: RangeId; label: string; from: string; to: string };
 export type ReportQuery = { range?: string; from?: string; to?: string; ads?: string };
 
@@ -43,6 +45,8 @@ export type Report = {
   range: Range & { days: number };
   presets: Range[];
   before: { from: string; to: string } | null;
+  /** The last day held from start to end; every period but today's ends by it. */
+  lastDay: string;
   /** Sales campaigns only, or every campaign. */
   salesOnly: boolean;
   /** Whether the account ran anything but sales campaigns in the period. */
@@ -72,11 +76,12 @@ export function presetsFor(first: string, last: string): Range[] {
   return list.filter((p) => p.to >= first).map((p) => (p.from < first ? { ...p, from: first } : p));
 }
 
-function pickRange(q: ReportQuery, presets: Range[], first: string, last: string): Range {
+/** `newest` is the last day held at all: today, when its first hours are in. */
+function pickRange(q: ReportQuery, presets: Range[], first: string, newest: string): Range {
   if (q.range === "custom" && isDay(q.from) && isDay(q.to)) {
     const [a, b] = [q.from, q.to].sort();
     const from = a < first ? first : a;
-    const to = b > last ? last : b;
+    const to = b > newest ? newest : b;
     if (from <= to) return { id: "custom", label: "مدة مختارة", from, to };
   }
   return presets.find((p) => p.id === q.range) ?? presets.find((p) => p.id === "14d") ?? presets[presets.length - 1];
@@ -107,12 +112,17 @@ const cleanName = (name: string) =>
     .trim();
 
 export async function loadReport(account: Account, q: ReportQuery): Promise<Report | null> {
-  const { loadedFrom: first, syncedTo: last } = account;
-  if (!first || !last) return null;
+  const { loadedFrom: first, syncedTo: newest } = account;
+  const last = lastFullDay(account);
+  if (!first || !newest || !last || last < first) return null;
   const db = store();
   const presets = presetsFor(first, last);
-  const range = pickRange(q, presets, first, last);
-  const before = periodBefore(range, first);
+  const today = todayIn(account.timezone);
+  if (newest === today) presets.unshift({ id: "today", label: "النهارده", from: today, to: today });
+  const range = pickRange(q, presets, first, newest);
+  // Hours against whole days would show a drop that is not there, and are too few to judge a creative on.
+  const partial = range.to > last;
+  const before = partial ? null : periodBefore(range, first);
   const salesOnly = q.ads !== "all";
 
   const [ads, now, was] = await Promise.all([
@@ -171,7 +181,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
         .map((a) => ({ id: a.adId, name: a.name, campaign: a.campaign, active: a.status === "ACTIVE", spend: spend(a) })),
       now: t,
       before: old,
-      verdict: bar ? verdictOf(t, old, bar) : null,
+      verdict: bar && !partial ? verdictOf(t, old, bar) : null,
     });
   }
   creatives.sort((a, b) => b.now.spend - a.now.spend);
@@ -181,6 +191,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
     range: { ...range, days: daysBetween(range.from, range.to) },
     presets,
     before,
+    lastDay: last,
     salesOnly,
     hasOther: ads.some((a) => !isSales(a) && now.has(a.adId)),
     total,
@@ -208,8 +219,9 @@ export async function loadAccounts(): Promise<AccountSummary[]> {
   const accounts = await db.accounts();
   return Promise.all(
     accounts.map(async (account) => {
-      const { syncedTo: to, loadedFrom: first } = account;
-      if (!to || !first) return { account, now: null, before: null };
+      const { loadedFrom: first } = account;
+      const to = lastFullDay(account);
+      if (!to || !first || to < first) return { account, now: null, before: null };
       const from = addDays(to, -6);
       const whole = addDays(to, -13) >= first;
       const [ads, now, was] = await Promise.all([

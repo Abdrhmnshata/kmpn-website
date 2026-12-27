@@ -1013,6 +1013,11 @@ a.pj-chip:focus-visible,
   font-size: 14px;
 }
 
+.p-preview-note {
+  display: block;
+  margin-top: 4px;
+}
+
 [data-tw="dark"] .p-preview {
   background: rgba(245, 170, 40, 0.16);
   color: #f3c36b;

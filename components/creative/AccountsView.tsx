@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Empty } from "@/components/portal/Bits";
 import type { MetaAccount } from "@/lib/creative/meta";
 import type { AccountSummary } from "@/lib/creative/report";
+import { lastFullDay } from "@/lib/creative/types";
 import { fmt, fmtDay, moneyUnit, rates } from "@/lib/creative/verdict";
 import { AddAccount, type ClientChoice, type FormState } from "./AccountForms";
 import { Delta } from "./Delta";
@@ -77,7 +78,7 @@ export function AccountsView({
                       <p className="p-meta">لسه مفيش أرقام. افتحه وهات الأرقام من ميتا.</p>
                     )}
                     <p className={a.lastError ? "cx-account-foot is-bad" : "cx-account-foot"}>
-                      {a.lastError ? problemText(a.lastError) : a.syncedTo ? <>البيانات لحد {fmtDay(a.syncedTo)}</> : null}
+                      {a.lastError ? problemText(a.lastError) : lastFullDay(a) ? <>آخر 7 أيام لحد {fmtDay(lastFullDay(a) ?? "")}</> : null}
                     </p>
                   </Link>
                 </li>

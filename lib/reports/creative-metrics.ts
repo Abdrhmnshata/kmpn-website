@@ -1,17 +1,17 @@
-import type { Totals } from "./creative";
+import type { Totals } from "@/lib/creative/types";
 
 /** The ratios the creative report shows, from summed Meta numbers (null when undefined). */
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
 export const metrics = (t: Totals) => ({
   spend: t.spend,
-  value: t.purchase_value,
+  value: t.value,
   purchases: t.purchases,
   impressions: t.impressions,
-  clicks: t.link_clicks,
-  roas: ratio(t.purchase_value, t.spend),
+  clicks: t.clicks,
+  roas: ratio(t.value, t.spend),
   cpa: ratio(t.spend, t.purchases),
-  ctr: ratio(t.link_clicks, t.impressions),
+  ctr: ratio(t.clicks, t.impressions),
   /** Hook rate: 3-second plays per impression. */
   hook: t.v3s > 0 ? ratio(t.v3s, t.impressions) : null,
   /** Hold rate: ThruPlays per 3-second play. */

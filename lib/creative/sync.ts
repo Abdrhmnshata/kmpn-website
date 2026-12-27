@@ -2,13 +2,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { MetaError, fetchAds, fetchCover, fetchInsights, type InsightDay } from "./meta";
 import { store, type AdStub, type Store } from "./store";
-import { addDays, daysBetween, yesterdayIn, type Account } from "./types";
+import { addDays, daysBetween, todayIn, type Account } from "./types";
 
 /**
  * Brings an ad account's days from Meta into the store.
  *
- *   newest first   the last days are read again every time, because Meta keeps
- *                  adding purchases to a day for a week after it;
+ *   newest first   today so far, and the last days again every time, because
+ *                  Meta keeps adding purchases to a day for a week after it;
  *   then older     history is filled backwards, a stretch at a time, to the
  *                  account's first day;
  *   then covers    each creative's image is copied once.
@@ -17,8 +17,8 @@ import { addDays, daysBetween, yesterdayIn, type Account } from "./types";
  * of time (`deadline`) goes on from there the next time.
  */
 
-/** Meta's default attribution is 7 days after the click: days this recent still change. */
-const REREAD_DAYS = 8;
+/** Meta's default attribution is 7 days after the click: days this recent still change. Today is one of them. */
+const REREAD_DAYS = 9;
 /** One request's stretch of days. */
 const STRETCH = 14;
 /** A new stretch needs this much time left. */
@@ -127,7 +127,7 @@ export async function syncAccount(account: Account, deadline: number): Promise<S
   const db = store();
   if (!(await db.lock(account.id))) return { ok: false, more: false, reason: "busy" };
   try {
-    const last = yesterdayIn(account.timezone);
+    const last = todayIn(account.timezone);
     let { loadedFrom, syncedTo } = account;
     const seen = new Set<string>();
     const room = () => Date.now() < deadline - ROOM_MS;
@@ -203,7 +203,7 @@ async function settleMissing(db: Store, account: Account, asked: string[]) {
   for (const a of lost) await db.saveThumb(account.id, `ad:${a.adId}`, "");
 }
 
-/** The daily run: every active account, the one that waited longest first. */
+/** The hourly run: every active account, the one that waited longest first. */
 export async function syncAll(deadline: number) {
   const accounts = (await store().accounts())
     .filter((a) => a.active)

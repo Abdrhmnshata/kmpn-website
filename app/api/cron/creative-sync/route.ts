@@ -3,7 +3,8 @@ import { syncAll } from "@/lib/creative/sync";
 import { StoreError } from "@/lib/creative/store";
 
 /**
- * The daily read from Meta (vercel.json). Vercel sends CRON_SECRET with its
+ * The hourly read from Meta (vercel.json: one entry per hour, because the
+ * Hobby plan runs an entry once a day, some time within its hour). Vercel sends CRON_SECRET with its
  * own calls; without it set, nothing gets in. Each run takes the accounts
  * that waited longest, so what one run has no time for, the next one does.
  */

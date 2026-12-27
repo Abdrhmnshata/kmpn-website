@@ -4,7 +4,9 @@ import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
-import { toolsAs, toolsLink } from "@/lib/solutions/shares";
+import { isAdminEmail } from "@/lib/admin/auth";
+import { adminSnapshot } from "@/lib/admin/data";
+import { bare, toolsLink, toolsOfClient } from "@/lib/solutions/shares";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "عرض كالعميل · لوحة المدير" };
@@ -17,11 +19,18 @@ export default async function ViewAsClient({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string; month?: string }>;
 }) {
-  const [{ id }, { tab, view, sheet, type, range, report, meeting, month }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, view, sheet, type, range, report, meeting, month }, { signups, clientsOf }] = await Promise.all([
+    params,
+    searchParams,
+    adminSnapshot({ tickets: false }),
+  ]);
   const data = await getPortalDataForCustomer(id);
   if (data.unread) return <TryAgain />;
   if (!data.linked) notFound();
-  const tools = await toolsAs(data.customers, null);
+  const people = (signups ?? [])
+    .filter((s) => s.verified && !s.team && !isAdminEmail(s.email) && clientsOf(s.email).some((c) => bare(c.id) === bare(id)))
+    .map((s) => ({ id: s.id, name: s.name || s.email }));
+  const { tools, some } = await toolsOfClient(data.customers, people);
   const company = data.customers[0]?.company ?? "";
 
   return (
@@ -45,6 +54,11 @@ export default async function ViewAsClient({
             <Link href={`/admin/clients/${id}`} prefetch={false} className="p-link">
               رجوع لصفحة العميل
             </Link>
+            {some.map((s) => (
+              <span key={s.label} className="p-preview-note">
+                «{s.label}» ظاهرة هنا ليك، ومن عندهم بيشوفها {s.names.join(" و")} بس.
+              </span>
+            ))}
           </p>
         </div>
       }

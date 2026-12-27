@@ -20,23 +20,17 @@ const SORTS: { key: Sort; label: string }[] = [
 ];
 const PAGE = 24;
 
-const seconds = (s: number | null) =>
-  s === null ? null : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-
 export function CreativeGrid({
   creatives,
   currency,
   target,
   floor,
-  media,
   compared,
 }: {
   creatives: CreativeRow[];
   currency: string;
   target: number | null;
   floor: number | null;
-  /** Base of /api/creative/<slug>/ for covers and videos. */
-  media: string;
   compared: boolean;
 }) {
   const [filter, setFilter] = useState<CreativeFormat | "all">("all");
@@ -44,6 +38,7 @@ export function CreativeGrid({
   const [shown, setShown] = useState(PAGE);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [broken, setBroken] = useState<Record<string, true>>({});
+  const [noVideo, setNoVideo] = useState<Record<string, true>>({});
   const money = currency === "EGP" ? "ج.م" : currency;
 
   const formats = (["video", "image", "catalog"] as const).filter((f) => creatives.some((c) => c.format === f));
@@ -60,7 +55,7 @@ export function CreativeGrid({
   }, [creatives, filter, sort, totalSpend]);
 
   const open = creatives.find((c) => c.key === openKey) ?? null;
-  const cover = (c: CreativeRow) => (c.thumb && !broken[c.key] ? media + c.thumb : null);
+  const cover = (c: CreativeRow) => (c.cover && !broken[c.key] ? c.cover : null);
 
   return (
     <section className="cr-board" aria-label="الكريتيفز">
@@ -110,7 +105,7 @@ export function CreativeGrid({
               <button type="button" className="cr-card" onClick={() => setOpenKey(c.key)}>
                 <span className="cr-cover">
                   {src ? (
-                    // Served by /api/creative (signed-in only); no next/image.
+                    // A signed link that ends within the hour; no next/image.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={src} alt="" loading="lazy" onError={() => setBroken((b) => ({ ...b, [c.key]: true }))} />
                   ) : (
@@ -120,12 +115,6 @@ export function CreativeGrid({
                   {c.format === "video" && c.video ? <span className="lib-play" aria-hidden="true" /> : null}
                   <span className="cr-badge">
                     {FORMAT[c.format]}
-                    {c.lengthS ? (
-                      <>
-                        {" · "}
-                        <bdi className="num">{seconds(c.lengthS)}</bdi>
-                      </>
-                    ) : null}
                   </span>
                   {c.active ? <span className="cr-live">نشط</span> : null}
                 </span>
@@ -159,7 +148,8 @@ export function CreativeGrid({
         c={open}
         onClose={() => setOpenKey(null)}
         cover={open ? cover(open) : null}
-        video={open?.video ? media + open.video : null}
+        video={open?.video && !noVideo[open.key] ? open.video : null}
+        onNoVideo={(key) => setNoVideo((v) => ({ ...v, [key]: true }))}
         money={money}
         target={target}
         floor={floor}
@@ -174,6 +164,7 @@ function CreativeDialog({
   onClose,
   cover,
   video,
+  onNoVideo,
   money,
   target,
   floor,
@@ -183,6 +174,8 @@ function CreativeDialog({
   onClose: () => void;
   cover: string | null;
   video: string | null;
+  /** Meta did not hand the video out: its cover shows instead. */
+  onNoVideo: (key: string) => void;
   money: string;
   target: number | null;
   floor: number | null;
@@ -234,7 +227,15 @@ function CreativeDialog({
           </button>
           <div className={`lib-stage lib-stage-${video ? "video" : "static"}`}>
             {video ? (
-              <video key={video} src={video} poster={cover ?? undefined} controls playsInline preload="metadata" />
+              <video
+                key={video}
+                src={video}
+                poster={cover ?? undefined}
+                controls
+                playsInline
+                preload="metadata"
+                onError={() => onNoVideo(c.key)}
+              />
             ) : cover ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={cover} alt={c.name} />
@@ -245,7 +246,6 @@ function CreativeDialog({
           <div className="lib-info">
             <div className="lib-tags">
               <span className="lib-tag">{FORMAT[c.format]}</span>
-              {c.lengthS ? <span className="lib-tag num">{seconds(c.lengthS)}</span> : null}
               {c.active ? <span className="lib-tag lib-tag-live">نشط في الإعلانات الآن</span> : null}
               <span className={`lib-tag cr-tag-${roasTone(m.roas, target, floor) || "none"}`}>
                 العائد {fmtRoas(m.roas)}
