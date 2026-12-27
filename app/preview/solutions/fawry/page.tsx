@@ -1,32 +1,44 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ClientCodes } from "@/components/fawry/ClientCodes";
 import { FawryPage } from "@/components/fawry/FawryPage";
-import { fawryAccounts, loadFawry } from "@/lib/fawry/data";
+import { plain, type CodeState, type NewCode, type WriteResult } from "@/lib/fawry/codes";
+import { addCode, deleteCode, fawryAccounts, loadCodes, setCodeStatus } from "@/lib/fawry/data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "معاينة أكواد فوري", robots: { index: false } };
 
-const noWrite = async () => {
-  "use server";
-  return "failed" as const;
-};
-const noBase = async () => {
-  "use server";
-  return false;
-};
+const TEAM = { email: "team@example.test", name: "موظف كامبين" };
+const CLIENT = { email: "client@example.test", name: "محاسب العميل" };
 
-/** Local preview (see ../page.tsx), from .data/fawry.json. Its buttons write nothing; ?as=client is what a client sees. */
-export default async function FawryPreview({ searchParams }: { searchParams: Promise<{ month?: string; as?: string }> }) {
+/** Never on the live site: these have no sign-in. */
+async function open() {
   if (process.env.NODE_ENV === "production") notFound();
-  const { month, as } = await searchParams;
   const account = (await fawryAccounts())?.[0];
   if (!account) notFound();
-  return (
-    <FawryPage
-      name={account.name}
-      data={await loadFawry(account, month)}
-      here="/preview/solutions/fawry"
-      actions={as === "client" ? { status: noWrite } : { status: noWrite, plan: noWrite, base: noBase }}
-    />
-  );
+  return account;
+}
+async function add(c: NewCode) {
+  "use server";
+  return addCode(await open(), { ...c, code: plain(c.code) }, TEAM);
+}
+async function status(id: number, to: CodeState) {
+  "use server";
+  return setCodeStatus(await open(), id, to, TEAM);
+}
+async function remove(id: number) {
+  "use server";
+  return deleteCode(await open(), id, TEAM);
+}
+async function pay(id: number, to: "Paid" | "Pending"): Promise<WriteResult> {
+  "use server";
+  return setCodeStatus(await open(), id, to, CLIENT, true);
+}
+
+/** Local preview (see ../page.tsx): both sides over .data/fawry.json. ?as=client is the client's. */
+export default async function FawryPreview({ searchParams }: { searchParams: Promise<{ month?: string; as?: string }> }) {
+  const account = await open();
+  const { month, as } = await searchParams;
+  if (as === "client") return <ClientCodes data={await loadCodes(account, month, CLIENT.email)} here="/preview/solutions/fawry?as=client" setStatus={pay} />;
+  return <FawryPage account={account} data={await loadCodes(account, month)} here="/preview/solutions/fawry" actions={{ add, status, remove }} />;
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { currentClient, portalAccess } from "@/lib/portal/session";
 import { isAdminEmail } from "@/lib/admin/auth";
-import { myTools } from "@/lib/solutions/shares";
+import { myTools, toolsLink } from "@/lib/solutions/shares";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { VisitPing } from "@/components/portal/VisitPing";
 
@@ -22,7 +22,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="page ps-page">
       <VisitPing />
-      <PortalShell open={open} withheld={withheld} tools={tools.length > 0} admin={admin} name={client.firstName}>
+      <PortalShell open={open} withheld={withheld} tools={toolsLink(tools)} admin={admin} name={client.firstName}>
         <div className="container portal portal-wide">
           <div className="portal-main">{children}</div>
         </div>

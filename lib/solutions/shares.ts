@@ -5,7 +5,8 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { currentAccountId, currentClient, portalData } from "@/lib/portal/session";
 import { adminClient } from "@/lib/supabase/admin";
-import { clientHref, listSolutions, type Solution } from "./registry";
+import type { PortalData } from "@/lib/portal/notion";
+import { CLIENT_LABEL, clientHref, listSolutions, type Solution } from "./registry";
 import { listGrants } from "./team";
 
 /**
@@ -84,35 +85,56 @@ type Mine = {
   shares: Share[];
 };
 
-const readMine = cache(async (): Promise<Mine> => {
-  const client = await currentClient();
-  if (!client.verified) return { customers: [], given: new Set(), shares: [] };
-  const [data, id, shares, grants] = await Promise.all([portalData(), currentAccountId(), listShares(), listGrants()]);
+/** One account's; `id` is null for the client as a whole, who has what is shared with it. */
+async function mineOf(customers: PortalData["customers"], id: string | null): Promise<Mine> {
+  const [shares, grants] = await Promise.all([listShares(), listGrants()]);
   return {
-    customers: data.customers.map((c) => ({ id: bare(c.id), whole: c.access === null })),
+    customers: customers.map((c) => ({ id: bare(c.id), whole: c.access === null })),
     given: new Set(grants.filter((g) => g.member === id).map((g) => g.solution)),
     shares,
   };
+}
+
+const readMine = cache(async (): Promise<Mine> => {
+  const client = await currentClient();
+  if (!client.verified) return { customers: [], given: new Set(), shares: [] };
+  const [data, id] = await Promise.all([portalData(), currentAccountId()]);
+  return mineOf(data.customers, id);
 });
 
 const sees = ({ given, shares }: Mine, solution: string, customer: { id: string; whole: boolean }) =>
   given.has(solution) || (customer.whole && shares.some((s) => s.solution === solution && s.customer === customer.id));
 
+async function toolsIn(mine: Mine): Promise<ClientTool[]> {
+  if (!mine.customers.length || (!mine.given.size && !mine.shares.length)) return [];
+  return (await listSolutions()).solutions.flatMap((solution) => {
+    const href = mine.customers.some((c) => sees(mine, solution.id, c)) ? clientHref(solution) : null;
+    return href ? [{ solution, href }] : [];
+  });
+}
+
+const none = (err: unknown): ClientTool[] => {
+  console.error("[solutions] shared with a client:", err instanceof Error ? err.message : err);
+  return [];
+};
+
+/** The same for the director looking at a client's portal, as one of its accounts or as the client (null). */
+export const toolsAs = (customers: PortalData["customers"], accountId: string | null) =>
+  mineOf(customers, accountId).then(toolsIn).catch(none);
+
+/** The menu's link: the solution itself when there is one, a page listing them when there are more. */
+export function toolsLink(tools: ClientTool[]): { label: string; href: string } | null {
+  if (!tools.length) return null;
+  const [{ solution, href }] = tools;
+  const label = CLIENT_LABEL[solution.id];
+  return tools.length === 1 && label ? { label, href } : { label: "أدواتك", href: "/portal/tools" };
+}
+
 /** The solutions the signed-in client may open. Anything unread counts as not shared. */
 export const myTools = cache(async (): Promise<ClientTool[]> => {
   // Out of the try: signed out, this redirects by throwing, which must not end as "nothing shared".
   await currentClient();
-  try {
-    const mine = await readMine();
-    if (!mine.customers.length || (!mine.given.size && !mine.shares.length)) return [];
-    return (await listSolutions()).solutions.flatMap((solution) => {
-      const href = mine.customers.some((c) => sees(mine, solution.id, c)) ? clientHref(solution) : null;
-      return href ? [{ solution, href }] : [];
-    });
-  } catch (err) {
-    console.error("[solutions] shared with a client:", err instanceof Error ? err.message : err);
-    return [];
-  }
+  return readMine().then(toolsIn).catch(none);
 });
 
 /**

@@ -15,7 +15,7 @@ import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
 import { PageHead } from "@/components/portal/Bits";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
 import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
-import { pageOpen } from "@/lib/portal/nav";
+import { pageOpen, type ToolsLink } from "@/lib/portal/nav";
 
 /**
  * One client's portal exactly as they see it, in the same shell, read-only
@@ -40,9 +40,15 @@ export async function ClientView({
   meeting: meetingId,
   banner,
   receive,
+  tools = null,
+  tool,
 }: {
   data: PortalData;
   base: string;
+  /** The menu's link to the solutions this client has (lib/solutions/shares.ts). */
+  tools?: ToolsLink;
+  /** The solution's page, when the tab is one: shown in place of the tab. */
+  tool?: React.ReactNode;
   /** The client's KC id, for KMPN's team: «تم الاستلام» on resources the client sent. */
   receive?: string;
   /** The note above the page (who this is, the way back). */
@@ -81,12 +87,15 @@ export async function ClientView({
         name={company}
         viewer
         base={base}
-        current={previewPath(tab, delivery)}
+        tools={tools}
+        current={tool && asked ? previewPath(asked) : previewPath(tab, delivery)}
         banner={banner}
       >
         <div className="container portal portal-wide">
           <div className="portal-main">
-            {closed ? (
+            {tool ? (
+              tool
+            ) : closed ? (
               <Closed title={label} page={tab} access={data} />
             ) : tab === "dashboard" ? (
               <DashboardView name={company} data={data} verified href={href} reportHref={`${deliveries}&view=content`} />

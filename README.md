@@ -231,20 +231,22 @@ creative performs, per ad account.
 - The client's own report in «التسليمات» (`lib/reports/creative.ts`) still
   reads the older claude.ai artifact.
 
-**Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: how long an ad
-account's prepaid balance lasts and which Fawry codes the week needs. Balance
-and spend come from Meta (the same `META_ACCESS_TOKEN`, which here needs to
-manage the ad account: Meta gives the balance to nobody else); codes and
-planned spend from the team's Google Sheet, read by the service account of
-`/report`. «تم الدفع» and the planned spend are written straight into the
-sheet, so it must be shared with that account as **Editor**; `fw_log` keeps who
-did it. Each account is a row in `fw_accounts` (added in Supabase). The
-arithmetic is in `lib/fawry/calc.ts`.
+**Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: the team adds a code
+made on Meta, the client sees it at once as unpaid (`/portal/tools/fawry`),
+copies it, pays it and marks it «تم الدفع», and the team sees who paid it and
+when. The codes are in `fw_codes` (`supabase/migrations/0008_fawry_codes.sql`,
+to be run before this is deployed); `fw_log` keeps every change and who made it.
+The ad account's balance on Meta is shown to the team above them (the same
+`META_ACCESS_TOKEN`, which here needs to manage the ad account: Meta gives the
+balance to nobody else). Each account is a row in `fw_accounts` (added in
+Supabase). Locally, without the service-role key, `/preview/solutions/fawry`
+has both sides over `.data/fawry.json` (`?as=client` for the client's).
 
 **Sharing with clients** is the director's: in «الإدارة», each solution can
 be given to chosen clients (`solution_shares`, from
 `supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It
-shows in their portal under «أدواتك» (`/portal/tools`), read only (except that a
+shows in their portal (`/portal/tools`, or straight to the solution when it is
+the only one), read only (except that a
 client marks their own Fawry codes paid, and can undo it for 15 minutes), with the data
 of the ad accounts tied to that client (`customer_id`) and nothing of KMPN's
 own (verdicts, campaign names). Taking the *Portal* tag off in

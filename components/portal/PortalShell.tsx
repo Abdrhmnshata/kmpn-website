@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { signOut } from "@/app/auth-actions";
-import { onPath, pageOpen, previewHref, railCurrent, railFor, type NavItem, type RailItem } from "@/lib/portal/nav";
+import { onPath, pageOpen, previewHref, railCurrent, railFor, type NavItem, type RailItem, type ToolsLink } from "@/lib/portal/nav";
 import { Icon } from "./ShellIcons";
 import "@/app/portal-shell.css";
 
@@ -23,9 +23,10 @@ import "@/app/portal-shell.css";
 
 /**
  * The bottom bar's places; the rest is in «الكل». The second one is the
- * projects or, for an account without them, the next page it was given.
+ * projects or, for an account without them, the next page it was given; the
+ * last is what KMPN shared with them (codes to pay), else the support.
  */
-const PHONE_BAR = [["dashboard"], ["projects", "resources", "meetings"], ["deliverables"], ["support"]];
+const PHONE_BAR = [["dashboard"], ["projects", "resources", "meetings"], ["deliverables"], ["tools", "support"]];
 
 function SubLink({
   item,
@@ -64,7 +65,7 @@ const groupOpen = (item: RailItem, open: readonly string[]) =>
 export function PortalShell({
   open,
   withheld = [],
-  tools = false,
+  tools = null,
   admin,
   name,
   children,
@@ -75,8 +76,8 @@ export function PortalShell({
 }: {
   open: readonly string[];
   withheld?: readonly string[];
-  /** A solution is shared with this client: adds «أدواتك». */
-  tools?: boolean;
+  /** The solutions this client has: a link of their own in the menu. */
+  tools?: ToolsLink;
   admin: boolean;
   name: string;
   children: React.ReactNode;
