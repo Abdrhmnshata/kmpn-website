@@ -140,8 +140,12 @@ export type Meeting = {
   name: string;
   status: string;
   date: string | null;
+  /** The team gave it a date; without one `date` is the day the row was made. */
+  dated: boolean;
   company: string;
   projects: string[];
+  /** When its row was made. */
+  added: string;
 };
 
 export type Resource = {
@@ -158,6 +162,7 @@ export type Resource = {
   hasText: boolean;
   /** What is on the row's Files column: what the client sent, or the team put there. */
   files: { name: string; url: string }[];
+  added: string;
 };
 
 /**
@@ -184,6 +189,7 @@ export type Deliverable = {
   files: DeliverableFile[];
   company: string;
   projects: string[];
+  added: string;
 };
 
 export type Contract = {
@@ -215,6 +221,7 @@ export type Invoice = {
   status: InvoiceStatus;
   /** A Notion-hosted PDF (fresh signed URL) or the Drive link. */
   fileUrl: string | null;
+  added: string;
 };
 
 export type TicketStatus = "new" | "progress" | "answered" | "closed";
@@ -226,6 +233,8 @@ export type Ticket = {
   reply: string;
   status: TicketStatus;
   created: string;
+  /** When its row last changed: the reply's time, once there is one. */
+  edited: string;
 };
 
 /**
@@ -300,6 +309,7 @@ const EMPTY: PortalData = {
 type NotionPage = {
   id: string;
   created_time: string;
+  last_edited_time?: string;
   parent?: { type: string; data_source_id?: string };
   properties: Record<string, NotionProp>;
 };
@@ -773,8 +783,10 @@ function toMeetings(rows: NotionPage[], company: string): Meeting[] {
       name: text(prop(row, "title")),
       status: choice(prop(row, "Status")),
       date: prop(row, "Meeting Date")?.date?.start ?? row.created_time,
+      dated: Boolean(prop(row, "Meeting Date")?.date),
       company,
       projects: projectsOf(row),
+      added: row.created_time,
     }))
     .filter((m) => m.name && !hidden("meetings", m.status))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -993,6 +1005,7 @@ function toResources(rows: NotionPage[], company: string): Resource[] {
         description: textKey ? text(row.properties[textKey]) : "",
         hasText: Boolean(textKey),
         files: filesKey ? filesOf(row.properties[filesKey]) : [],
+        added: row.created_time,
       };
     })
     .filter((r) => r.name && !hidden("resources", r.status));
@@ -1051,6 +1064,7 @@ function toDeliverables(rows: NotionPage[], company: string): Deliverable[] {
       files: filesOf(prop(row, "Files")).map((f) => toFile(f.name, f.url)),
       company,
       projects: projectsOf(row),
+      added: row.created_time,
     }))
     .filter((d) => d.name && !hidden("deliverables", d.status))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -1123,6 +1137,7 @@ async function readInvoices(customers: Customer[]): Promise<Invoice[]> {
       due: prop(row, "Due")?.date?.start ?? null,
       status: INVOICE_STATUS[choice(prop(row, "Status"))] ?? "unpaid",
       fileUrl: file?.file?.url ?? file?.external?.url ?? prop(row, "Link")?.url ?? null,
+      added: row.created_time,
     };
   });
 }
@@ -1307,6 +1322,7 @@ async function readTickets(filter: Record<string, unknown>): Promise<Ticket[]> {
       reply: text(prop(row, "Reply")),
       status: TICKET_STATUS[choice(prop(row, "Status"))] ?? "new",
       created: row.created_time,
+      edited: row.last_edited_time ?? row.created_time,
     }));
 }
 
@@ -1456,7 +1472,7 @@ function remembered(
   const outside = AsyncLocalStorage.snapshot();
   let walks: ReturnType<typeof walksOf> | undefined;
   const read = keepComplete(
-    ["portal-data-v16", key],
+    ["portal-data-v17", key],
     DATA_SECONDS,
     async () => {
       walks ??= outside(() => walksOf(key, homes));
@@ -2174,6 +2190,7 @@ export async function listAllTickets(): Promise<AdminTicket[]> {
     reply: text(prop(row, "Reply")),
     status: TICKET_STATUS[choice(prop(row, "Status"))] ?? "new",
     created: row.created_time,
+    edited: row.last_edited_time ?? row.created_time,
     email: prop(row, "Email")?.email ?? "",
     name: text(prop(row, "Name")),
     customerIds: (prop(row, "Customer")?.relation ?? []).map((r) => r.id),

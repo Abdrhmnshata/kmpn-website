@@ -17,6 +17,7 @@ type Name =
   | "chevron"
   | "site"
   | "close"
+  | "bell"
   | "sun"
   | "moon";
 
@@ -110,6 +111,12 @@ const PATHS: Record<Name, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5z" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" />
+      <path d="M10 20.5h4" />
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,

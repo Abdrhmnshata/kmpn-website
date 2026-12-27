@@ -170,6 +170,8 @@ export function previewHref(base: string, href: string) {
   if (href === "/portal") return base;
   const view = Object.entries(DELIVERY_PATHS).find(([, p]) => p === href)?.[0];
   if (view) return `${base}?tab=deliverables&view=${view}`;
+  const other = href.match(/^\/portal\/deliverables\?d=(.+)$/)?.[1];
+  if (other) return `${base}?tab=deliverables&view=${other}`;
   return `${base}?tab=${href.slice("/portal/".length)}`;
 }
 
