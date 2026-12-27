@@ -145,7 +145,8 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
   - deliverables (التسليمات): a tab per kind a client received — ad reports
     and the content library when it has them, then what
     `lib/portal/client-deliveries.ts` lists for it (a timeline read from a
-    Notion database, ready files, a landing page, a blog…). Pages and files
+    Notion database, ready files, a landing page, a blog…), then the Notion
+    rows of the type *Guidelines* and of the type *Sheets*. Pages and files
     the team made are served by `/api/delivery` from a claude.ai artifact
     shared by link, its id in `DELIVERY_ARTIFACT_<KEY>`; private links sit
     in `DELIVERY_URL_…` (see `.env.example`). Under `next dev` they come from

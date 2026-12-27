@@ -706,7 +706,18 @@
 .d-card {
   padding: clamp(16px, 2.4vw, 22px);
   display: grid;
+  /* A file named by its long address must not widen the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+
+/* «الشيتات»: its own grid, without the line .p-list draws under the tabs. */
+.sh-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 18px;
 }
 
 .d-card-head {
@@ -814,6 +825,11 @@
   align-items: baseline;
   gap: 4px 10px;
   font-size: 14px;
+}
+
+.d-files .p-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .d-threads {
@@ -5400,4 +5416,29 @@ details.e-ask {
 
 .h-pr .field {
   padding-inline: 8px;
+}
+
+/* ---------- admin: a partner's portal ---------------------- */
+
+.a-fold {
+  border-top: 1px solid var(--line);
+}
+
+.a-fold summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.a-fold > :not(summary) {
+  margin-bottom: 16px;
+}
+
+.a-deal {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
 }

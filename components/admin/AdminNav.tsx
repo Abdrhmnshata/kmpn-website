@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/admin/internal", label: "مشاريع داخلية" },
   { href: "/team/solutions", label: "حلول كامبين" },
   { href: "/admin/support", label: "الدعم الفني" },
+  { href: "/admin/partner-portal", label: "بوابات الشركاء" },
   { href: "/admin/partners", label: "طلبات الشراكة" },
   { href: "/admin/hr", label: "الموارد البشرية" },
 ];

@@ -8,6 +8,7 @@ import {
   deliverableType,
   formatDate,
   formatMonth,
+  hasType,
 } from "@/lib/portal/format";
 import { Empty, PageHead, Status } from "./Bits";
 import { ItemComments } from "./ItemComments";
@@ -126,8 +127,31 @@ function DeliverableCard({
 
 const LIBRARY = "Creative library";
 
-/** Guides have a tab of their own (./Guides.tsx). */
-const CHIPS = DELIVERABLE_TYPES.filter((t) => t.key !== "Guidelines");
+const SHEETS = "Sheets";
+
+export const isSheet = (d: Deliverable) => hasType(d.types, SHEETS);
+
+/** Guides (./Guides.tsx) and sheets (SheetsView) have a tab of their own. */
+const CHIPS = DELIVERABLE_TYPES.filter((t) => t.key !== "Guidelines" && t.key !== SHEETS);
+
+/** «الشيتات»: deliverables of the type "Sheets", newest first, a tab of their own in «التسليمات». */
+export function SheetsView({
+  sheets,
+  threads,
+  canRequest,
+}: {
+  sheets: Deliverable[];
+  threads: Record<string, EditThread[]>;
+  canRequest: boolean;
+}) {
+  return (
+    <div className="sh-list">
+      {sheets.map((d) => (
+        <DeliverableCard key={d.id} d={d} threads={threads[d.id]} canRequest={canRequest} />
+      ))}
+    </div>
+  );
+}
 
 export function DeliverablesView({
   deliverables,
