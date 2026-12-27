@@ -4,7 +4,7 @@ import { Empty, PageHead } from "@/components/portal/Bits";
 import type { MetaAccount } from "@/lib/creative/meta";
 import type { AccountSummary } from "@/lib/creative/report";
 import { fmt, fmtDay, moneyUnit, rates } from "@/lib/creative/verdict";
-import { AddAccount, type FormState } from "./AccountForms";
+import { AddAccount, type ClientChoice, type FormState } from "./AccountForms";
 import { Delta } from "./Delta";
 import { problemText } from "./problems";
 import "./creative.css";
@@ -14,6 +14,7 @@ import "./creative.css";
 export type AddProps = {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   accounts: MetaAccount[];
+  clients: ClientChoice[];
   since: string;
 };
 

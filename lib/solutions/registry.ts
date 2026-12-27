@@ -27,11 +27,17 @@ export type Solution = {
   next: string;
   /** Where it opens: a page of this portal, or a full address. */
   href: string | null;
+  /** Its "Portal" tag is Active: people open it on the portal. Nothing else can be shared with a client. */
+  onPortal: boolean;
+  verticals: string[];
 };
 
 /** Solutions that are pages of this portal, by their Notion row: these open here, whatever the row's Link says. */
+export const CREATIVE = "439c45aacc37811384d8c1a181e37e83";
+export const FAWRY = "440c45aacc3780278c43d60f55020f03";
 const INSIDE: Record<string, string> = {
-  "439c45aacc37811384d8c1a181e37e83": "/team/solutions/creative-reporting",
+  [CREATIVE]: "/team/solutions/creative-reporting",
+  [FAWRY]: "/team/solutions/fawry",
   "439c45aacc378180b6e8d9ea4ddd987d": "/team/hr",
   "439c45aacc37810db01af4e0ee8f165e": "/team",
 };
@@ -45,6 +51,16 @@ function words(row: NotionPage, name: string) {
     .trim();
 }
 
+/** The pages clients have for a solution that is part of the portal; the rest of INSIDE is for the team alone. */
+export const CLIENT_PAGE: Record<string, string> = {
+  [CREATIVE]: "/portal/tools/creative-reporting",
+  [FAWRY]: "/portal/tools/fawry",
+};
+
+/** What a client would open for this solution, or null when it cannot be shared. */
+export const clientHref = (s: Pick<Solution, "id" | "href" | "onPortal">) =>
+  !s.onPortal ? null : (CLIENT_PAGE[s.id] ?? (s.href?.startsWith("https://") ? s.href : null));
+
 export type Registry = { solutions: Solution[]; problem: null | "setup" | "unread" };
 
 const read = unstable_cache(
@@ -55,7 +71,7 @@ const read = unstable_cache(
       const status = row.properties.Status?.status?.name;
       const link = row.properties.Link?.url ?? "";
       return {
-        id: row.id,
+        id: row.id.replace(/-/g, ""),
         name: words(row, "title"),
         what: words(row, "What it does"),
         status: STATUSES.find((s) => s === status) ?? "Idea",
@@ -64,10 +80,12 @@ const read = unstable_cache(
         usedFor: many("Used for"),
         next: words(row, "Next step"),
         href: INSIDE[row.id.replace(/-/g, "")] ?? (/^https:\/\//.test(link) ? link : null),
+        onPortal: row.properties.Portal?.status?.name === "Active",
+        verticals: many("Vertical"),
       };
     });
   },
-  ["solutions-v1"],
+  ["solutions-v2"],
   { revalidate: FRESH_SECONDS, tags: ["solutions"] },
 );
 

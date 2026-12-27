@@ -28,8 +28,34 @@ const Goals = ({ target, floor }: { target?: number | null; floor?: number | nul
   </>
 );
 
+export type ClientChoice = { id: string; name: string };
+
+const ClientOf = ({ clients, value }: { clients: ClientChoice[]; value?: string | null }) => (
+  <label>
+    <span>العميل في KC (عشان لو شاركت التقرير معاه)</span>
+    <select name="customer" defaultValue={value ?? ""}>
+      <option value="">مش مربوط بعميل</option>
+      {clients.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </select>
+  </label>
+);
+
 /** The director adds an ad account from those the Meta token can read. */
-export function AddAccount({ action, accounts, since }: { action: FormAction; accounts: MetaAccount[]; since: string }) {
+export function AddAccount({
+  action,
+  accounts,
+  clients,
+  since,
+}: {
+  action: FormAction;
+  accounts: MetaAccount[];
+  clients: ClientChoice[];
+  since: string;
+}) {
   const [state, run, pending] = useActionState(action, {});
   return (
     <form action={run} className="card cx-form">
@@ -61,6 +87,7 @@ export function AddAccount({ action, accounts, since }: { action: FormAction; ac
           <input name="since" type="date" required defaultValue={since} dir="ltr" />
         </label>
         <Goals />
+        <ClientOf clients={clients} />
       </div>
       <Said state={state} />
       <button type="submit" className="btn-primary p-small-btn" disabled={pending}>
@@ -70,16 +97,29 @@ export function AddAccount({ action, accounts, since }: { action: FormAction; ac
   );
 }
 
-/** The account's goals, which the verdicts are measured against. */
-export function EditGoals({ action, target, floor }: { action: FormAction; target: number | null; floor: number | null }) {
+/** The account's goals, which the verdicts are measured against, and the client it belongs to. */
+export function EditGoals({
+  action,
+  target,
+  floor,
+  clients,
+  customer,
+}: {
+  action: FormAction;
+  target: number | null;
+  floor: number | null;
+  clients: ClientChoice[];
+  customer: string | null;
+}) {
   const [state, run, pending] = useActionState(action, {});
   const [open, setOpen] = useState(!target);
   return (
     <details className="cx-goals" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{target ? "عدّل الهدف" : "حدّد الهدف"}</summary>
+      <summary>{target ? "إعدادات الحساب" : "حدّد الهدف"}</summary>
       <form action={run} className="card cx-form">
         <div className="cx-fields">
           <Goals target={target} floor={floor} />
+          <ClientOf clients={clients} value={customer} />
         </div>
         <Said state={state} />
         <button type="submit" className="btn-primary p-small-btn" disabled={pending}>

@@ -64,6 +64,7 @@ const groupOpen = (item: RailItem, open: readonly string[]) =>
 export function PortalShell({
   open,
   withheld = [],
+  tools = false,
   admin,
   name,
   children,
@@ -74,6 +75,8 @@ export function PortalShell({
 }: {
   open: readonly string[];
   withheld?: readonly string[];
+  /** A solution is shared with this client: adds «أدواتك». */
+  tools?: boolean;
   admin: boolean;
   name: string;
   children: React.ReactNode;
@@ -138,7 +141,7 @@ export function PortalShell({
     leave.current = setTimeout(() => setFlyout(null), 220);
   };
 
-  const rail = railFor(open, withheld);
+  const rail = railFor(open, withheld, tools);
   const group = rail.find((r) => r.key === flyout && r.children);
   const themeLabel = theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن";
   const q = query.trim();

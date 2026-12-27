@@ -5,6 +5,7 @@ import { MetaError, listMetaAccounts } from "@/lib/creative/meta";
 import { loadAccounts } from "@/lib/creative/report";
 import { StoreError } from "@/lib/creative/store";
 import { addDays, yesterdayIn } from "@/lib/creative/types";
+import { clientChoices } from "@/lib/solutions/clients";
 import { addAccount } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +28,11 @@ export default async function CreativeAccountsPage() {
 
   try {
     const have = new Set(accounts.map((a) => a.account.metaId));
-    const free = (await listMetaAccounts()).filter((a) => !have.has(a.metaId));
+    const [all, clients] = await Promise.all([listMetaAccounts(), clientChoices()]);
+    const free = all.filter((a) => !have.has(a.metaId));
     const since = addDays(yesterdayIn("Africa/Cairo"), 1 - HISTORY_DAYS);
     return (
-      <AccountsView accounts={accounts} home={HOME} add={free.length ? { action: addAccount, accounts: free, since } : undefined} />
+      <AccountsView accounts={accounts} home={HOME} add={free.length ? { action: addAccount, accounts: free, clients, since } : undefined} />
     );
   } catch (err) {
     console.error("[creative] ad accounts:", err instanceof Error ? err.message : err);

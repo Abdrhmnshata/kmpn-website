@@ -4,6 +4,7 @@ import { ReportView } from "@/components/creative/ReportView";
 import { isAdminEmail, requireTeam } from "@/lib/admin/auth";
 import { loadReport, type ReportQuery } from "@/lib/creative/report";
 import { StoreError, store } from "@/lib/creative/store";
+import { clientChoices } from "@/lib/solutions/clients";
 import { creativeDays, saveGoals, syncNow } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export default async function CreativeReportPage({
       videoBase="/api/solutions/creative-video/"
       actions={{
         sync: syncNow.bind(null, slug),
-        goals: isAdminEmail(me.email) ? saveGoals.bind(null, slug) : undefined,
+        goals: isAdminEmail(me.email) ? { save: saveGoals.bind(null, slug), clients: await clientChoices() } : undefined,
         loadDays: creativeDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
       }}
     />

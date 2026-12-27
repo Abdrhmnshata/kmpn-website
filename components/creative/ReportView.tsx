@@ -4,7 +4,7 @@ import { Empty } from "@/components/portal/Bits";
 import type { Report } from "@/lib/creative/report";
 import type { Account } from "@/lib/creative/types";
 import { fmt, fmtSpan, moneyUnit, rates } from "@/lib/creative/verdict";
-import { EditGoals, type FormState } from "./AccountForms";
+import { EditGoals, type ClientChoice, type FormState } from "./AccountForms";
 import { Board, type LoadDays } from "./Board";
 import { DayChart } from "./DayChart";
 import { Delta } from "./Delta";
@@ -25,7 +25,7 @@ const WHEN = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
 export type ReportActions = {
   sync?: () => Promise<SyncState>;
   /** The director only. */
-  goals?: (state: FormState, form: FormData) => Promise<FormState>;
+  goals?: { save: (state: FormState, form: FormData) => Promise<FormState>; clients: ClientChoice[] };
   loadDays: LoadDays;
 };
 
@@ -49,10 +49,6 @@ export function ReportView({
 }) {
   const base = `${home}/creative-reporting`;
   const here = `${base}/${account.slug}`;
-  const href = (p: Record<string, string>) => {
-    const q = new URLSearchParams({ ...(report && !report.salesOnly ? { ads: "all" } : {}), ...p });
-    return `${here}?${q}`;
-  };
 
   return (
     <div className="page">
@@ -94,7 +90,7 @@ export function ReportView({
         ) : null}
 
         {report ? (
-          <Body account={account} report={report} href={href} here={here} actions={actions} videoBase={videoBase} />
+          <ReportBody account={account} report={report} here={here} actions={actions} videoBase={videoBase} />
         ) : (
           <Empty>لسه مفيش أرقام للحساب ده. دوس «هات الأرقام من ميتا» وسيب الصفحة مفتوحة لحد ما تخلص.</Empty>
         )}
@@ -103,18 +99,21 @@ export function ReportView({
   );
 }
 
-function Body({
+/** The report itself, in the team's page and, without what is KMPN's own, in the client's portal. */
+export function ReportBody({
   account,
   report,
-  href,
   here,
+  keep = {},
   actions,
   videoBase,
 }: {
   account: Account;
   report: Report;
-  href: (p: Record<string, string>) => string;
+  /** This report's address. */
   here: string;
+  /** What its links must carry along (which account, in the client's portal). */
+  keep?: Record<string, string>;
   actions: ReportActions;
   videoBase: string | null;
 }) {
@@ -123,6 +122,7 @@ function Body({
   const was = old ? rates(old) : null;
   const money = moneyUnit(account.currency);
   const custom = range.id === "custom";
+  const href = (p: Record<string, string>) => `${here}?${new URLSearchParams({ ...keep, ...(report.salesOnly ? {} : { ads: "all" }), ...p })}`;
   const tone = !report.bar || now.roas === null ? "" : now.roas >= report.bar.target ? "is-good" : now.roas >= report.bar.floor ? "is-ok" : "is-bad";
   const tiles = [
     { label: "الإنفاق", text: fmt.int(total.spend), unit: money, delta: <Delta now={total.spend} before={old?.spend ?? null} better={0} /> },
@@ -151,6 +151,9 @@ function Body({
         </nav>
         <form action={here} className="cx-dates">
           <input type="hidden" name="range" value="custom" />
+          {Object.entries(keep).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
           {report.salesOnly ? null : <input type="hidden" name="ads" value="all" />}
           <label>
             من <input key={range.from} type="date" name="from" required min={account.loadedFrom ?? undefined} max={account.syncedTo ?? undefined} defaultValue={range.from} />
@@ -176,6 +179,7 @@ function Body({
               {report.salesOnly ? "حملات المبيعات بس" : "كل الحملات"}{" "}
               <Link
                 href={`${here}?${new URLSearchParams({
+                  ...keep,
                   range: range.id,
                   ...(custom ? { from: range.from, to: range.to } : {}),
                   ...(report.salesOnly ? { ads: "all" } : {}),
@@ -207,9 +211,9 @@ function Body({
                   </>
                 ) : null}
               </span>
-            ) : (
+            ) : actions.goals ? (
               <span>لسه مفيش هدف للحساب، فالقرارات مش ظاهرة.</span>
-            )}
+            ) : null}
           </span>
         </div>
         <dl className="cx-tiles">
@@ -225,7 +229,15 @@ function Body({
           ))}
         </dl>
       </section>
-      {actions.goals ? <EditGoals action={actions.goals} target={account.target} floor={account.floor} /> : null}
+      {actions.goals ? (
+        <EditGoals
+          action={actions.goals.save}
+          clients={actions.goals.clients}
+          target={account.target}
+          floor={account.floor}
+          customer={account.customerId}
+        />
+      ) : null}
 
       {report.creatives.length ? (
         <>
@@ -238,7 +250,7 @@ function Body({
           <Board
             key={`${range.from} ${range.to} ${report.salesOnly}`}
             creatives={report.creatives}
-            bar={report.bar}
+            bar={report.creatives.some((c) => c.verdict) ? report.bar : null}
             currency={account.currency}
             from={range.from}
             to={range.to}

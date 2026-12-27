@@ -1,0 +1,190 @@
+/* Fawry codes dashboard; the rest of its look is creative.css (.cx). */
+
+.fw.cx {
+  padding-block: 0;
+}
+
+.fw-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+}
+
+.fw .cx-roas strong small {
+  margin-inline-start: 10px;
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+.fw .cx-table .is-good,
+.fw .cx-table .is-ok,
+.fw .cx-table .is-bad {
+  font-weight: 700;
+}
+
+.fw-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fw-btn:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.fw-btn:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+
+.fw-plan {
+  width: 116px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--fg);
+  font-size: 14.5px;
+}
+
+.fw-cap {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.fw-week td,
+.fw-week th {
+  vertical-align: top;
+}
+
+.fw-codes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fw-codes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.page .fw-drift {
+  color: var(--fg2);
+  font-size: 14.5px;
+}
+
+.fw-list {
+  max-height: 460px;
+  overflow: auto;
+}
+
+.page .fw-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.fw-key span::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  margin-inline-end: 7px;
+  vertical-align: middle;
+}
+
+.fw-key-paid::before {
+  height: 11px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.fw-key-spend::before {
+  height: 3px;
+  background: var(--fg);
+}
+
+.fw-line,
+.fw-line-halo {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.fw-line {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+
+/* Keeps the line apart from the bars it crosses. */
+.fw-line-halo {
+  stroke: var(--page);
+  stroke-width: 6;
+}
+
+.fw-dot {
+  fill: var(--fg);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+/* Phones: a day is a block, so its codes and their buttons are never off the edge. */
+@media (max-width: 640px) {
+  .fw-week,
+  .fw-week tbody {
+    display: block;
+  }
+
+  .fw-week thead {
+    display: none;
+  }
+
+  .fw-week tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+    padding-block: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .fw-week th,
+  .fw-week td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .fw-week th,
+  .fw-week td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .fw-week th {
+    font-weight: 700;
+  }
+
+  .fw-week td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-family: var(--font-arabic), sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+}

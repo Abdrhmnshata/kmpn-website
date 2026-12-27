@@ -47,6 +47,8 @@ export type Account = {
   syncedTo: string | null;
   lastSyncAt: string | null;
   lastError: string;
+  /** The client's row in KC (32 hex digits); a shared report shows them only theirs. */
+  customerId: string | null;
 };
 
 export type Ad = {

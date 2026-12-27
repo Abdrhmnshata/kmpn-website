@@ -191,6 +191,15 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
   };
 }
 
+/**
+ * The report as a client sees it: the same numbers, without KMPN's verdicts
+ * and the names of its campaigns.
+ */
+export const forClient = (r: Report): Report => ({
+  ...r,
+  creatives: r.creatives.map((c) => ({ ...c, verdict: null, ads: c.ads.map((a) => ({ ...a, campaign: "" })) })),
+});
+
 export type AccountSummary = { account: Account; now: Totals | null; before: Totals | null };
 
 /** Every account with its last 7 days, for the list. */

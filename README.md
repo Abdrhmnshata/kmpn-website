@@ -224,6 +224,26 @@ creative performs, per ad account.
 - The client's own report in «التسليمات» (`lib/reports/creative.ts`) still
   reads the older claude.ai artifact.
 
+**Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: how long an ad
+account's prepaid balance lasts and which Fawry codes the week needs. Balance
+and spend come from Meta (the same `META_ACCESS_TOKEN`, which here needs to
+manage the ad account: Meta gives the balance to nobody else); codes and
+planned spend from the team's Google Sheet, read by the service account of
+`/report`. «تم الدفع» and the planned spend are written straight into the
+sheet, so it must be shared with that account as **Editor**; `fw_log` keeps who
+did it. Each account is a row in `fw_accounts` (added in Supabase). The
+arithmetic is in `lib/fawry/calc.ts`.
+
+**Sharing with clients** is the director's: each solution on
+`/team/solutions` can be given to chosen clients (`solution_shares`, from
+`supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It
+shows in their portal under «أدواتك» (`/portal/tools`), read only, with the data
+of the ad accounts tied to that client (`customer_id`) and nothing of KMPN's
+own (verdicts, campaign names). Its *Portal* tag in Notion must be *Active*;
+taking the tag off hides it from clients within five minutes. An account that
+was given only part of its client's portal does not get them
+(`lib/solutions/shares.ts`).
+
 ## Deploy
 
 Push to GitHub, import the repo in Vercel, set the two env vars above, deploy.

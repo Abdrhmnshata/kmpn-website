@@ -10,9 +10,9 @@ import { NUMBERS, zero, type Account, type Ad, type DayTotals, type Totals } fro
  * checks who is asking: the pages, actions and routes do.
  */
 
-export type NewAccount = Pick<Account, "slug" | "name" | "metaId" | "currency" | "timezone" | "target" | "floor" | "firstDay">;
+export type NewAccount = Pick<Account, "slug" | "name" | "metaId" | "currency" | "timezone" | "target" | "floor" | "firstDay" | "customerId">;
 export type AccountPatch = Partial<
-  Pick<Account, "name" | "target" | "floor" | "active" | "loadedFrom" | "syncedTo" | "lastSyncAt" | "lastError">
+  Pick<Account, "name" | "target" | "floor" | "customerId" | "active" | "loadedFrom" | "syncedTo" | "lastSyncAt" | "lastError">
 >;
 /** What an insights row says about its ad, before its creative is read. */
 export type AdStub = Pick<Ad, "adId" | "name" | "campaign" | "adset" | "objective">;
@@ -31,7 +31,7 @@ export type Store = {
   unlock(id: string): Promise<void>;
   ads(accountId: string): Promise<Ad[]>;
   /** The Meta video an ad plays, when the ad is here and has one. */
-  videoOf(adId: string): Promise<string | null>;
+  videoOf(adId: string): Promise<{ videoId: string; accountId: string } | null>;
   totals(accountId: string, from: string, to: string): Promise<Map<string, Totals>>;
   daily(accountId: string, from: string, to: string, adIds?: string[]): Promise<DayTotals[]>;
   saveStubs(accountId: string, ads: AdStub[]): Promise<void>;
@@ -60,7 +60,7 @@ export const LOCK_MS = 3 * 60 * 1000;
 /* ---------------------------------------------------------- supabase ---- */
 
 /** PostgREST and Postgres for "no such table / function": the migration has not been run. */
-const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883"]);
+const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883", "42703"]);
 const BUCKET = "creative-media";
 const URL_SECONDS = 3600;
 
@@ -86,9 +86,10 @@ type AccountRow = {
   synced_to: string | null;
   last_sync_at: string | null;
   last_error: string;
+  customer_id: string | null;
 };
 const ACCOUNT =
-  "id, slug, name, meta_id, currency, timezone, target_roas, floor_roas, active, first_day, loaded_from, synced_to, last_sync_at, last_error";
+  "id, slug, name, meta_id, currency, timezone, target_roas, floor_roas, active, first_day, loaded_from, synced_to, last_sync_at, last_error, customer_id";
 const maybe = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 const readAccount = (r: AccountRow): Account => ({
@@ -106,6 +107,7 @@ const readAccount = (r: AccountRow): Account => ({
   syncedTo: r.synced_to,
   lastSyncAt: r.last_sync_at,
   lastError: r.last_error,
+  customerId: r.customer_id,
 });
 
 type AdRow = {
@@ -162,6 +164,7 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
           target_roas: a.target,
           floor_roas: a.floor,
           first_day: a.firstDay,
+          customer_id: a.customerId,
         })
         .select(ACCOUNT)
         .single();
@@ -173,6 +176,7 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
       if (p.name !== undefined) row.name = p.name;
       if (p.target !== undefined) row.target_roas = p.target;
       if (p.floor !== undefined) row.floor_roas = p.floor;
+      if (p.customerId !== undefined) row.customer_id = p.customerId;
       if (p.active !== undefined) row.active = p.active;
       if (p.loadedFrom !== undefined) row.loaded_from = p.loadedFrom;
       if (p.syncedTo !== undefined) row.synced_to = p.syncedTo;
@@ -229,9 +233,10 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
       }
     },
     async videoOf(adId) {
-      const { data, error } = await db.from("cr_ads").select("video_id").eq("ad_id", adId).maybeSingle();
+      const { data, error } = await db.from("cr_ads").select("video_id, account_id").eq("ad_id", adId).maybeSingle();
       if (error) fail(error);
-      return (data as { video_id: string | null } | null)?.video_id ?? null;
+      const row = data as { video_id: string | null; account_id: string } | null;
+      return row?.video_id ? { videoId: row.video_id, accountId: row.account_id } : null;
     },
     async totals(accountId, from, to) {
       const { data, error } = await db.rpc("cr_totals", { p_account: accountId, p_from: from, p_to: to });

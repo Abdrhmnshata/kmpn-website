@@ -96,10 +96,13 @@ export function localStore(): Store {
       locks.delete(id);
     },
     ads: async (id) => (await read()).ads[id] ?? [],
-    videoOf: async (adId) =>
-      Object.values((await read()).ads)
-        .flat()
-        .find((a) => a.adId === adId)?.videoId ?? null,
+    async videoOf(adId) {
+      for (const [accountId, ads] of Object.entries((await read()).ads)) {
+        const videoId = ads.find((a) => a.adId === adId)?.videoId;
+        if (videoId) return { videoId, accountId };
+      }
+      return null;
+    },
     async totals(id, from, to) {
       const out = new Map<string, Totals>();
       for (const r of (await read()).days[id] ?? []) {

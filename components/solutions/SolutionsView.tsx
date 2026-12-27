@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Header } from "@/components/Header";
 import { PageHead } from "@/components/portal/Bits";
 import type { Registry } from "@/lib/solutions/registry";
-import { SolutionsBoard } from "./SolutionsBoard";
+import { SolutionsBoard, type Sharing } from "./SolutionsBoard";
 import "./solutions.css";
 
 /** «حلول كامبين»: the tools that open inside the portal, then everything KMPN built, from Notion. */
 
-type Tool = { href: string; name: string; what: string; tag: string; main?: boolean };
+/** `inside`: a page under this one, so the local preview opens its own copy. */
+type Tool = { href: string; name: string; what: string; tag: string; main?: boolean; inside?: boolean };
 
 const TOOLS: Tool[] = [
   {
@@ -16,6 +17,14 @@ const TOOLS: Tool[] = [
     what: "أداء كل فيديو وتصميم في إعلانات ميتا، ومين يزيد ميزانيته ومين يقف. الأرقام بتيجي من ميتا على طول كل يوم.",
     tag: "الأداء والمحتوى",
     main: true,
+    inside: true,
+  },
+  {
+    href: "/fawry",
+    name: "أكواد فوري",
+    what: "رصيد الحساب الإعلاني يكفي كام ساعة، والأكواد المطلوبة الأسبوع ده.",
+    tag: "الميديا باينج وإدارة العملاء",
+    inside: true,
   },
   { href: "/team", name: "بوابات العملاء", what: "بوابة كل عميل زي ما هو شايفها، وسجل دخول العملاء.", tag: "إدارة العملاء" },
   { href: "/team/hr", name: "الموارد البشرية", what: "الإجازات والطلبات والحضور والمرتبات.", tag: "الفريق كله" },
@@ -24,11 +33,14 @@ const TOOLS: Tool[] = [
 export function SolutionsView({
   registry,
   base,
+  sharing,
   banner,
 }: {
   registry: Registry;
   /** Where this page is: /team/solutions, or the local preview. */
   base: string;
+  /** The director only: who each solution is shared with, and changing it. */
+  sharing?: Sharing;
   banner?: React.ReactNode;
 }) {
   return (
@@ -36,13 +48,13 @@ export function SolutionsView({
       <Header ctaHref="/contact" />
       <main className="container sl">
         {banner}
-        <PageHead title="حلول كامبين" lead="الأدوات اللي بنيناها بنفسنا عشان نشتغل بيها. للفريق بس، والعملاء مش بيشوفوا الصفحة دي." />
+        <PageHead title="حلول كامبين" lead="الأدوات اللي بنيناها بنفسنا عشان نشتغل بيها. الصفحة دي للفريق بس." />
 
         <section className="sl-tools" aria-label="أدوات جوه البورتال">
           {TOOLS.map((t) => (
             <Link
               key={t.href}
-              href={t.main ? base + t.href : t.href}
+              href={t.inside ? base + t.href : t.href}
               prefetch={false}
               className={t.main ? "sl-tool sl-tool-main" : "card sl-tool"}
             >
@@ -68,7 +80,7 @@ export function SolutionsView({
               ماقدرناش نقرا الحلول من نوشن دلوقتي. حدّث الصفحة بعد دقيقة.
             </p>
           ) : (
-            <SolutionsBoard solutions={registry.solutions} />
+            <SolutionsBoard solutions={registry.solutions} sharing={sharing} />
           )}
         </section>
       </main>

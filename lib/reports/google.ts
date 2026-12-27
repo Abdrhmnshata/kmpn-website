@@ -4,20 +4,22 @@ import { readFile } from "node:fs/promises";
 import { parseServiceAccount, type ServiceAccount } from "./credentials";
 
 /**
- * Read-only access to Google Sheets with a service account.
+ * Google Sheets with a service account.
  *
  * Credentials, in order:
  *  - GOOGLE_SERVICE_ACCOUNT_JSON: the whole key file as one value (Vercel).
  *  - GOOGLE_SERVICE_ACCOUNT_FILE: a path to the key file (local only).
  *
- * The account only needs Viewer on the spreadsheet; nothing here writes.
+ * Reports only read: the account needs Viewer on their sheets. `sheetsWrite`
+ * is for the Fawry codes sheet (lib/fawry/sheet.ts), where it needs Editor.
  */
 
-const SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+const READ = "https://www.googleapis.com/auth/spreadsheets.readonly";
+const WRITE = "https://www.googleapis.com/auth/spreadsheets";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 let cachedAccount: ServiceAccount | null | undefined;
-let cachedToken: { value: string; expires: number } | null = null;
+const cachedTokens = new Map<string, { value: string; expires: number }>();
 
 async function serviceAccount(): Promise<ServiceAccount | null> {
   if (cachedAccount !== undefined) return cachedAccount;
@@ -45,7 +47,8 @@ export async function googleConfigured(): Promise<boolean> {
 const b64url = (input: string | Buffer) =>
   Buffer.from(input).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
-async function accessToken(): Promise<string> {
+async function accessToken(scope = READ): Promise<string> {
+  const cachedToken = cachedTokens.get(scope);
   if (cachedToken && cachedToken.expires > Date.now() + 60_000) return cachedToken.value;
   const account = await serviceAccount();
   if (!account) throw new Error("Google service account is not configured");
@@ -53,7 +56,7 @@ async function accessToken(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = b64url(
-    JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 }),
+    JSON.stringify({ iss: account.client_email, scope, aud: TOKEN_URL, iat: now, exp: now + 3600 }),
   );
   const signer = createSign("RSA-SHA256");
   signer.update(`${header}.${claims}`);
@@ -70,7 +73,7 @@ async function accessToken(): Promise<string> {
   });
   if (!res.ok) throw new Error(`Google token request failed: ${res.status}`);
   const json = (await res.json()) as { access_token: string; expires_in: number };
-  cachedToken = { value: json.access_token, expires: Date.now() + json.expires_in * 1000 };
+  cachedTokens.set(scope, { value: json.access_token, expires: Date.now() + json.expires_in * 1000 });
   return json.access_token;
 }
 
@@ -97,4 +100,37 @@ export async function sheetsGet<T>(path: string, params: URLSearchParams, maxAge
   value.catch(() => memo.delete(url));
   if (memo.size > 200) for (const [k, v] of memo) if (v.expires <= Date.now()) memo.delete(k);
   return value;
+}
+
+/** A sheet call that Google refused: `status` 403 is a sheet not shared with the account. */
+export class SheetsError extends Error {
+  constructor(readonly status: number) {
+    super(`Sheets API ${status}`);
+  }
+}
+
+/** A range as it is this moment: never a kept copy, for reading just before and after a write. */
+export async function sheetsNow(spreadsheet: string, range: string): Promise<string[][]> {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheet}/values/${encodeURIComponent(range)}`, {
+    headers: { authorization: `Bearer ${await accessToken()}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new SheetsError(res.status);
+  return ((await res.json()) as { values?: string[][] }).values ?? [];
+}
+
+/** Writes one cell. */
+export async function sheetsWrite(spreadsheet: string, cell: string, value: string | number): Promise<void> {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheet}/values/${encodeURIComponent(cell)}?valueInputOption=RAW`,
+    {
+      method: "PUT",
+      headers: { authorization: `Bearer ${await accessToken(WRITE)}`, "content-type": "application/json" },
+      body: JSON.stringify({ values: [[value]] }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!res.ok) throw new SheetsError(res.status);
 }

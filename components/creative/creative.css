@@ -19,6 +19,10 @@
   min-width: 0;
 }
 
+.cx-inside-portal {
+  padding-block: 0;
+}
+
 .page .cx .p-meta,
 .page .cx-dialog .p-meta {
   color: var(--muted);

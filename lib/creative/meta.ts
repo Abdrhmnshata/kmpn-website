@@ -100,6 +100,48 @@ export async function listMetaAccounts(): Promise<MetaAccount[]> {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/* ------------------------------------------------------------- money ---- */
+
+/**
+ * The balance out of Meta's own words for a prepaid account's funding,
+ * "Available balance (E£12,345.67 EGP)": the API has no plain number for it.
+ * Null when it says anything else, so a wrong figure is never shown.
+ */
+export function readBalance(display: string | undefined): number | null {
+  const m = /balance[^(]*\(([^)]*)\)/i.exec(display ?? "");
+  // The minus of an overdrawn account comes before the currency: "(-E£120.50 EGP)".
+  const n = m ? /(-?)[^\d-]*(\d[\d,]*(?:\.\d+)?)/.exec(m[1]) : null;
+  const value = n ? Number(n[1] + n[2].replace(/,/g, "")) : NaN;
+  return Number.isFinite(value) ? value : null;
+}
+
+/** A prepaid account's balance now, and everything it was ever topped up with. */
+export async function accountMoney(metaId: string): Promise<{ balance: number; funded: number; timezone: string }> {
+  const a = await graph<{ funding_source_details?: { display_string?: string }; amount_spent?: string; timezone_name?: string }>(
+    `act_${metaId}`,
+    { fields: "funding_source_details,amount_spent,timezone_name", locale: "en_US" },
+  );
+  const balance = readBalance(a.funding_source_details?.display_string);
+  if (balance === null) {
+    // Meta leaves the funding out for a token that may only read results.
+    throw new MetaError(a.funding_source_details ? "failed" : "permission", "no available balance in funding_source_details");
+  }
+  // amount_spent is the account's whole life, in the currency's smallest unit.
+  return { balance, funded: balance + num(a.amount_spent) / 100, timezone: a.timezone_name ?? "Africa/Cairo" };
+}
+
+/** What the whole account spent on each day it spent anything. */
+export async function dailySpend(metaId: string, from: string, to: string): Promise<Map<string, number>> {
+  const rows = await all<{ date_start: string; spend?: string }>(`act_${metaId}/insights`, {
+    level: "account",
+    time_increment: "1",
+    time_range: JSON.stringify({ since: from, until: to }),
+    fields: "spend",
+    limit: "100",
+  });
+  return new Map(rows.map((r) => [r.date_start, num(r.spend)]));
+}
+
 /* ---------------------------------------------------------- insights ---- */
 
 type Action = { action_type?: string; value?: string };
