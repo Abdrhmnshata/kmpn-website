@@ -24,14 +24,14 @@ export type ReportClient = {
 export const REPORT_CLIENTS: Record<string, ReportClient> = {
   ottroja: {
     slug: "ottroja",
-    name: "أُترجة",
+    name: "Ottroja",
     spreadsheetId: "1r9mSVsUzz9k_3Yaysdeu3YohYFtf_mAX5r9vKXjwGZg",
     monthTab: /^([A-Za-z]{3,9})-OT$/,
     extraTabs: [
       { title: "OT Products Shares - 2026", label: "حصص المنتجات" },
       { title: "MOM - Ottroja", label: "شهر بشهر" },
     ],
-    customerIds: ["381c45aa-cc37-8045-803e-e170a3109eaf"], // Ottroga
+    customerIds: ["381c45aa-cc37-8045-803e-e170a3109eaf"], // Ottroja
     creatives: true,
   },
 };

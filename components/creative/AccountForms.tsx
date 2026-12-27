@@ -76,7 +76,7 @@ export function AddAccount({
         </label>
         <label>
           <span>اسم العميل زي ما هيظهر</span>
-          <input name="name" required maxLength={60} placeholder="أُترجة" />
+          <input name="name" required maxLength={60} placeholder="Ottroja" />
         </label>
         <label>
           <span>الاسم في الرابط، بالإنجليزي</span>
