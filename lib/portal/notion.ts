@@ -645,7 +645,7 @@ async function childDatabases(
           inside.push(childDatabases(b.id, limit, onError, depth + 1, found).catch(onError));
         }
       } else if (b.has_children && (depth === 0 || CONTAINERS.has(b.type))) {
-        // Same page, look inside: anything on the client's own pages (Ottroga's
+        // Same page, look inside: anything on the client's own pages (Ottroja's
         // databases sit in a page under a numbered list item), only layout
         // blocks deeper down, where pages are long notes and docs.
         inside.push(childDatabases(b.id, limit, onError, depth, found).catch(onError));
