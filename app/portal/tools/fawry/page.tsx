@@ -8,7 +8,7 @@ import { mayOpen } from "@/lib/solutions/shares";
 import { clientCodeStatus } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "أكواد فوري · بوابة العملاء" };
+export const metadata = { title: "شحن الإعلانات · بوابة العملاء" };
 
 /** The client's own Fawry codes: copy one, pay it, mark it paid. */
 export default async function ClientFawryPage({ searchParams }: { searchParams: Promise<{ month?: string; account?: string }> }) {
@@ -21,7 +21,7 @@ export default async function ClientFawryPage({ searchParams }: { searchParams: 
   const { email } = await currentClient();
   return (
     <>
-      <PageHead title="أكواد فوري" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
+      <PageHead title="شحن الإعلانات" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
       <ClientCodes data={await loadCodes(account, month, email)} here={`/portal/tools/fawry?account=${account.slug}`} setStatus={clientCodeStatus.bind(null, account.slug)} />
     </>
   );

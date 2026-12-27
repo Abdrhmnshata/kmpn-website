@@ -13,7 +13,7 @@ export async function ToolAsClient({ tools, base, tab, month, customerId }: { to
     const account = (await fawryAccounts())?.find((a) => a.customerId === bare(customerId));
     return (
       <>
-        <PageHead title="أكواد فوري" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
+        <PageHead title="شحن الإعلانات" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
         {account ? (
           <ClientCodes data={await loadCodes(account, month)} here={previewHref(base, CLIENT_PAGE[FAWRY])} />
         ) : (

@@ -66,7 +66,7 @@ export const CLIENT_PAGE: Record<string, string> = {
 /** Their names in the client's menu. */
 export const CLIENT_LABEL: Record<string, string> = {
   [CREATIVE]: "أداء المحتوى",
-  [FAWRY]: "أكواد فوري",
+  [FAWRY]: "شحن الإعلانات",
 };
 
 /** What a client would open for this solution, or null when it cannot be shared. */

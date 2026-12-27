@@ -234,7 +234,7 @@ creative performs, per ad account.
   are the same numbers without the verdicts (`lib/reports/creative.ts`), for a
   client with `creatives` in `lib/reports/clients.ts`.
 
-**Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: the team adds a code
+**Fawry codes (أكواد فوري; «شحن الإعلانات» to clients)**, `/team/solutions/fawry`: the team adds a code
 made on Meta, the client sees it at once as unpaid (`/portal/tools/fawry`),
 copies it, pays it and marks it «تم الدفع», and the team sees who paid it and
 when. The codes are in `fw_codes` (`supabase/migrations/0008_fawry_codes.sql`,
