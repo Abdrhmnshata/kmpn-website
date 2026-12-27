@@ -23,6 +23,8 @@ export type NewCode = { code: string; amount: number; day: string; platform: str
 
 /** What came of a change: "changed" is a code someone else changed first, "gone" one that was deleted. */
 export type WriteResult = "ok" | "changed" | "gone" | "failed";
+/** What came of setting the safe balance. */
+export type SafeResult = "ok" | "amount" | "failed";
 export type AddResult = "ok" | "taken" | "code" | "amount" | "day" | "failed";
 
 /** How long a client can take back a code they marked paid. */

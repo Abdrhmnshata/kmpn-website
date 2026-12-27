@@ -4,9 +4,9 @@ import { after } from "next/server";
 import { FAWRY } from "@/lib/solutions/registry";
 import { requireSolution } from "@/lib/solutions/team";
 import { isDay } from "@/lib/creative/types";
-import { CODE_STATES, PLATFORMS, isCode, plain, type AddResult, type CodeState, type NewCode, type WriteResult } from "@/lib/fawry/codes";
+import { CODE_STATES, PLATFORMS, isCode, plain, type AddResult, type CodeState, type NewCode, type SafeResult, type WriteResult } from "@/lib/fawry/codes";
 import { tellNewCode } from "@/lib/fawry/alerts";
-import { addCode, deleteCode, fawryAccounts, setCodeStatus } from "@/lib/fawry/data";
+import { addCode, deleteCode, fawryAccounts, setCodeStatus, setSafe } from "@/lib/fawry/data";
 
 /** What the team's buttons on the Fawry codes do. Each change is logged under the person's address. */
 
@@ -39,6 +39,13 @@ export async function codeStatus(slug: string, id: number, to: CodeState): Promi
   const at = await open(slug);
   if (!at || !Number.isSafeInteger(id) || !CODE_STATES.includes(to)) return "failed";
   return setCodeStatus(at.account, id, to, at.who);
+}
+
+export async function safeBalance(slug: string, value: number | null): Promise<SafeResult> {
+  const at = await open(slug);
+  if (!at) return "failed";
+  if (value !== null && !(typeof value === "number" && value > 0 && value <= MAX)) return "amount";
+  return setSafe(at.account, value, at.who);
 }
 
 export async function removeCode(slug: string, id: number): Promise<WriteResult> {

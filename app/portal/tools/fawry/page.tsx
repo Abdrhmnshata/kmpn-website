@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { PageHead } from "@/components/portal/Bits";
+import { ClientBalance } from "@/components/fawry/ClientBalance";
 import { ClientCodes } from "@/components/fawry/ClientCodes";
 import { fawryAccounts, loadCodes } from "@/lib/fawry/data";
 import { currentClient } from "@/lib/portal/session";
@@ -22,6 +23,7 @@ export default async function ClientFawryPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead title="شحن الإعلانات" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
+      <ClientBalance account={account} />
       <ClientCodes data={await loadCodes(account, month, email)} here={`/portal/tools/fawry?account=${account.slug}`} setStatus={clientCodeStatus.bind(null, account.slug)} />
     </>
   );

@@ -1,17 +1,15 @@
 import "server-only";
 import { adminClient } from "@/lib/supabase/admin";
-import { fawryAccounts, loadBalance, type FawryAccount } from "./data";
+import { fawryAccounts, isLow, loadBalance, type FawryAccount } from "./data";
 import type { NewCode } from "./codes";
 
 /**
  * What a client is told on their own Slack: a Fawry code was added and is to be
- * paid, and their ad account is running out of money. Each account has its own
+ * paid, and the money in their ad account is under what KMPN's team set as safe. Each account has its own
  * incoming webhook, SLACK_FAWRY_WEBHOOK_<SLUG>, so one client's codes never
  * reach another's channel; an account without one is told nothing.
  */
 
-/** Under this, in the account's currency, the client is warned. */
-export const LOW_BALANCE = 20_000;
 /** While it stays low, said again after this long. */
 const AGAIN_MS = 24 * 3600_000;
 
@@ -80,15 +78,16 @@ async function forget(account: FawryAccount) {
 export async function warnLowBalances(now = new Date()): Promise<void> {
   await Promise.all(
     ((await fawryAccounts()) ?? []).filter(webhook).map(async (account) => {
+      if (account.safe === null) return forget(account);
       const money = await loadBalance(account);
       if (typeof money === "string") return; // not known: neither low nor fine
-      if (money.balance >= LOW_BALANCE) return forget(account);
+      if (!isLow(account, money.balance)) return forget(account);
       if (!(await claim(account, now))) return;
       const left = money.hours === null ? "" : ` · يكفي نحو ${nf(money.hours)} ساعة بمعدل الإنفاق الحالي`;
       const sent = await send(
         account,
         [
-          `:warning: *رصيد إعلانات ${plain(account.name)} أقل من ${nf(LOW_BALANCE)} ج.م*`,
+          `:warning: *رصيد إعلانات ${plain(account.name)} أقل من ${nf(account.safe)} ج.م*`,
           `الرصيد الحالي على ميتا: *${nf(money.balance)} ج.م*${left}`,
           `إن كان لديك كود لم يُدفع بعد، ستجده في <${PAGE}|البورتال>.`,
         ].join("\n"),

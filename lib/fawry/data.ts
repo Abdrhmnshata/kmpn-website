@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MetaError, accountMoney, dailySpend } from "@/lib/creative/meta";
 import { adminClient } from "@/lib/supabase/admin";
-import { UNDO_MINUTES, inMonth, monthsOf, waitingOf, type AddResult, type Code, type CodeState, type NewCode, type WriteResult } from "./codes";
+import { UNDO_MINUTES, inMonth, monthsOf, waitingOf, type AddResult, type Code, type CodeState, type NewCode, type SafeResult, type WriteResult } from "./codes";
 
 /**
  * Fawry codes between KMPN and a client: the team adds a code, the client pays
@@ -12,10 +12,18 @@ import { UNDO_MINUTES, inMonth, monthsOf, waitingOf, type AddResult, type Code, 
  * actions do.
  */
 
-export type FawryAccount = { id: string; slug: string; name: string; metaId: string; customerId: string | null };
+export type FawryAccount = {
+  id: string;
+  slug: string;
+  name: string;
+  metaId: string;
+  customerId: string | null;
+  /** Under this balance on Meta the client is warned; null when the team set no limit. */
+  safe: number | null;
+};
 export type Who = { email: string; name: string };
 
-type AccountRow = { id: string; slug: string; name: string; meta_id: string; customer_id: string | null };
+type AccountRow = { id: string; slug: string; name: string; meta_id: string; customer_id: string | null; safe_balance?: number | null };
 type CodeRow = {
   id: number;
   code: string;
@@ -43,17 +51,17 @@ const keep = (copy: Local) => writeFile(FILE(), JSON.stringify(copy, null, 1));
 
 /* -------------------------------------------------------------- read ---- */
 
-const readAccount = (r: AccountRow): FawryAccount => ({ id: r.id, slug: r.slug, name: r.name, metaId: r.meta_id, customerId: r.customer_id });
+const readAccount = (r: AccountRow): FawryAccount => ({ id: r.id, slug: r.slug, name: r.name, metaId: r.meta_id, customerId: r.customer_id, safe: r.safe_balance == null ? null : Number(r.safe_balance) });
 const missing = (code?: string) => code === "PGRST205" || code === "42P01";
 
-/** Null when the tables or the key are not there yet. */
+/** Null when the tables or the key are not there yet. Every column is read, so the site works before 0010_safe_balance.sql too. */
 export async function fawryAccounts(): Promise<FawryAccount[] | null> {
   const db = adminClient();
   if (!db) {
     const copy = await local();
     return copy ? [readAccount(copy.account)] : null;
   }
-  const { data, error } = await db.from("fw_accounts").select("id, slug, name, meta_id, customer_id").order("name");
+  const { data, error } = await db.from("fw_accounts").select("*").order("name");
   if (error) {
     if (missing(error.code)) return null;
     throw new Error(error.message);
@@ -171,12 +179,43 @@ export async function loadBalance(account: FawryAccount): Promise<Balance | stri
   }
 }
 
+/** Only what is left on Meta, for the client; null when it is not known. */
+export async function loadMoney(account: FawryAccount): Promise<number | null> {
+  try {
+    return Math.round((await local())?.balance ?? (await accountMoney(account.metaId)).balance);
+  } catch (err) {
+    console.error(`[fawry:${account.slug}] balance:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export const isLow = (account: FawryAccount, balance: number) => account.safe !== null && balance < account.safe;
+
 /* ------------------------------------------------------------- write ---- */
 
-type Entry = { who: string; what: "added" | "paid" | "pending" | "expired" | "deleted"; code: string; day?: string; value?: string };
+type Entry = { who: string; what: "added" | "paid" | "pending" | "expired" | "deleted" | "safe"; code: string; day?: string; value?: string };
 async function log(account: FawryAccount, entry: Entry) {
   const { error } = (await adminClient()?.from("fw_log").insert({ account_id: account.id, ...entry })) ?? {};
   if (error) console.error(`[fawry:${account.slug}] log:`, error.message);
+}
+
+/** The balance the team counts as safe; null for none. */
+export async function setSafe(account: FawryAccount, value: number | null, who: Who): Promise<SafeResult> {
+  const db = adminClient();
+  if (db) {
+    const { data, error } = await db.from("fw_accounts").update({ safe_balance: value }).eq("id", account.id).select("id");
+    if (error || !data.length) {
+      console.error(`[fawry:${account.slug}] safe balance:`, error?.message ?? "no such account");
+      return "failed";
+    }
+  } else {
+    const copy = await local();
+    if (!copy) return "failed";
+    copy.account.safe_balance = value;
+    await keep(copy);
+  }
+  await log(account, { who: who.email, what: "safe", code: "", value: value === null ? "" : String(value) });
+  return "ok";
 }
 
 export async function addCode(account: FawryAccount, c: NewCode, who: Who): Promise<AddResult> {
