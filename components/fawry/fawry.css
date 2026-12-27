@@ -1,22 +1,12 @@
-/* Fawry codes dashboard; the rest of its look is creative.css (.cx). */
+/* Fawry codes; the rest of its look is creative.css (.cx). */
 
-.fw-stamp {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 14px;
+.page .fw-balance {
+  color: var(--fg2);
+  font-size: 15px;
 }
 
-.fw .cx-roas strong small {
-  margin-inline-start: 10px;
-  font-size: 20px;
-  letter-spacing: 0;
-}
-
-.fw .cx-table .is-good,
-.fw .cx-table .is-ok,
-.fw .cx-table .is-bad {
-  font-weight: 700;
+.fw-balance b {
+  color: var(--fg);
 }
 
 .fw-btn {
@@ -41,27 +31,11 @@
   cursor: progress;
 }
 
-.fw-plan {
-  width: 116px;
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--line2);
-  border-radius: 10px;
-  background: var(--page);
-  color: var(--fg);
-  font-size: 14.5px;
-}
-
 .fw-cap {
   display: block;
   margin-top: 2px;
   color: var(--muted);
   font-size: 12.5px;
-}
-
-.fw-week td,
-.fw-week th {
-  vertical-align: top;
 }
 
 .fw-codes {
@@ -79,108 +53,165 @@
   gap: 6px 12px;
 }
 
-.page .fw-drift {
-  color: var(--fg2);
-  font-size: 14.5px;
-}
-
 .fw-list {
   max-height: 460px;
   overflow: auto;
 }
 
-.page .fw-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
+/* The team's page. */
+.fw-add {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.fw-add h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.fw-add form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.fw-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   color: var(--fg2);
   font-size: 14px;
+  font-weight: 600;
 }
 
-.fw-key span::before {
-  content: "";
-  display: inline-block;
-  width: 14px;
-  margin-inline-end: 7px;
-  vertical-align: middle;
+.fw-field input,
+.fw-field select {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--page);
+  color: var(--fg);
+  font-size: 16px;
 }
 
-.fw-key-paid::before {
-  height: 11px;
-  border-radius: 3px;
-  background: var(--accent);
+.fw-add .btn-primary {
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 15px;
 }
 
-.fw-key-spend::before {
-  height: 3px;
-  background: var(--fg);
+.fw-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.fw-line,
-.fw-line-halo {
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+.fw-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
 }
 
-.fw-line {
-  stroke: var(--fg);
-  stroke-width: 2;
+.fw-row-what,
+.fw-row-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
 }
 
-/* Keeps the line apart from the bars it crosses. */
-.fw-line-halo {
-  stroke: var(--page);
-  stroke-width: 6;
+.fw-row-do {
+  gap: 8px;
 }
 
-.fw-dot {
-  fill: var(--fg);
-  stroke: var(--page);
-  stroke-width: 2;
+.fw-row-code {
+  font-size: 17px;
 }
 
-/* Phones: a day is a block, so its codes and their buttons are never off the edge. */
+/* The client's page: a card per code to pay. */
+.fw-due {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fw-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.fw-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.fw-card-head strong {
+  font-size: 22px;
+}
+
+.fw-card-head small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.fw-number {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunk);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: all;
+}
+
+.fw-card-do {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fw-card-do .fw-copy,
+.fw-card-do .fw-paid {
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+.fw-just {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.fw-just h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
 @media (max-width: 640px) {
-  .fw-week,
-  .fw-week tbody {
-    display: block;
-  }
-
-  .fw-week thead {
-    display: none;
-  }
-
-  .fw-week tr {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 16px;
-    padding-block: 14px;
-    border-top: 1px solid var(--line);
-  }
-
-  .fw-week th,
-  .fw-week td {
-    padding: 0;
-    border: 0;
-    white-space: normal;
-  }
-
-  .fw-week th,
-  .fw-week td:last-child {
-    grid-column: 1 / -1;
-  }
-
-  .fw-week th {
-    font-weight: 700;
-  }
-
-  .fw-week td::before {
-    content: attr(data-label);
-    display: block;
-    color: var(--muted);
-    font-family: var(--font-arabic), sans-serif;
-    font-size: 12.5px;
-    font-weight: 600;
+  .fw-list .cx-table th,
+  .fw-list .cx-table td {
+    padding-inline: 5px;
+    font-size: 13.5px;
   }
 }

@@ -116,18 +116,17 @@ export function readBalance(display: string | undefined): number | null {
 }
 
 /** A prepaid account's balance now, and everything it was ever topped up with. */
-export async function accountMoney(metaId: string): Promise<{ balance: number; funded: number; timezone: string }> {
-  const a = await graph<{ funding_source_details?: { display_string?: string }; amount_spent?: string; timezone_name?: string }>(
+export async function accountMoney(metaId: string): Promise<{ balance: number; timezone: string }> {
+  const a = await graph<{ funding_source_details?: { display_string?: string }; timezone_name?: string }>(
     `act_${metaId}`,
-    { fields: "funding_source_details,amount_spent,timezone_name", locale: "en_US" },
+    { fields: "funding_source_details,timezone_name", locale: "en_US" },
   );
   const balance = readBalance(a.funding_source_details?.display_string);
   if (balance === null) {
     // Meta leaves the funding out for a token that may only read results.
     throw new MetaError(a.funding_source_details ? "failed" : "permission", "no available balance in funding_source_details");
   }
-  // amount_spent is the account's whole life, in the currency's smallest unit.
-  return { balance, funded: balance + num(a.amount_spent) / 100, timezone: a.timezone_name ?? "Africa/Cairo" };
+  return { balance, timezone: a.timezone_name ?? "Africa/Cairo" };
 }
 
 /** What the whole account spent on each day it spent anything. */

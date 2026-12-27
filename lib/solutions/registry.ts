@@ -63,6 +63,12 @@ export const CLIENT_PAGE: Record<string, string> = {
   [FAWRY]: "/portal/tools/fawry",
 };
 
+/** Their names in the client's menu. */
+export const CLIENT_LABEL: Record<string, string> = {
+  [CREATIVE]: "أداء المحتوى",
+  [FAWRY]: "أكواد فوري",
+};
+
 /** What a client would open for this solution, or null when it cannot be shared. */
 export const clientHref = (s: Pick<Solution, "id" | "href" | "onPortal">) =>
   !s.onPortal ? null : (CLIENT_PAGE[s.id] ?? (s.href?.startsWith("https://") ? s.href : null));

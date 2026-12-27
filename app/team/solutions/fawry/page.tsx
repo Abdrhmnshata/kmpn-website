@@ -19,7 +19,7 @@ export default async function FawryAccountsPage() {
   if (accounts?.length === 1) redirect(`${PATH}/${accounts[0].slug}`);
   return (
     <div className="cx">
-        <PageHead title="أكواد فوري" lead="رصيد الحساب الإعلاني على ميتا، والأكواد اللي محتاجة تتدفع." />
+        <PageHead title="أكواد فوري" lead="ضيف الكود هنا، والعميل يدفعه ويعلّم عليه." />
         {accounts?.length ? (
           <ul className="cx-accounts">
             {accounts.map((a) => (

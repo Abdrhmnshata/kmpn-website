@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
+import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
+import { toolsAs, toolsLink } from "@/lib/solutions/shares";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "عرض كالعميل · لوحة المدير" };
@@ -13,18 +15,21 @@ export default async function ViewAsClient({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string; month?: string }>;
 }) {
-  const [{ id }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, view, sheet, type, range, report, meeting, month }] = await Promise.all([params, searchParams]);
   const data = await getPortalDataForCustomer(id);
   if (data.unread) return <TryAgain />;
   if (!data.linked) notFound();
+  const tools = await toolsAs(data.customers, null);
   const company = data.customers[0]?.company ?? "";
 
   return (
     <ClientView
       data={data}
       base={`/admin/view/${id}`}
+      tools={toolsLink(tools)}
+      tool={tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}`} tab={tab} month={month} customerId={id} /> : undefined}
       tab={tab}
       view={view}
       sheet={sheet}

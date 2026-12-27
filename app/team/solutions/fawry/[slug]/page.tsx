@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { FawryPage } from "@/components/fawry/FawryPage";
 import { FAWRY } from "@/lib/solutions/registry";
 import { requireSolution } from "@/lib/solutions/team";
-import { fawryAccounts, loadFawry } from "@/lib/fawry/data";
-import { codeStatus, plannedSpend, restartComparison } from "../actions";
+import { fawryAccounts, loadCodes } from "@/lib/fawry/data";
+import { codeStatus, newCode, removeCode } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,14 +24,13 @@ export default async function FawryAccountPage({
   if (!account) notFound();
   return (
     <FawryPage
-      name={account.name}
-      data={await loadFawry(account, month)}
+      account={account}
+      data={await loadCodes(account, month)}
       here={here}
-      sheetUrl={`https://docs.google.com/spreadsheets/d/${account.sheetId}/edit`}
       actions={{
+        add: newCode.bind(null, slug),
         status: codeStatus.bind(null, slug),
-        plan: plannedSpend.bind(null, slug),
-        base: restartComparison.bind(null, slug),
+        remove: removeCode.bind(null, slug),
       }}
     />
   );
