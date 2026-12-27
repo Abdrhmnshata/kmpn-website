@@ -1,11 +1,18 @@
 import "server-only";
 import { cache } from "react";
-import { requireUser } from "@/lib/supabase/auth";
+import { getAuthClient, requireUser } from "@/lib/supabase/auth";
+import { sessionClaims } from "@/lib/supabase/claims";
 import type { Section } from "./layer";
 import { getPortalAccess, getPortalData } from "./notion";
 
 /** The signed-in client, once per request (layout and page share it). */
 export const currentClient = cache(() => requireUser());
+
+/** The signed-in account's id, from its verified session; null when signed out. */
+export const currentAccountId = cache(async (): Promise<string | null> => {
+  const supabase = await getAuthClient();
+  return supabase ? ((await sessionClaims(supabase))?.id ?? null) : null;
+});
 
 /**
  * The client's Notion data, once per request. An unconfirmed email sees

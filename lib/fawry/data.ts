@@ -228,6 +228,26 @@ export async function setCodeStatus(account: FawryAccount, row: number, code: st
   return result;
 }
 
+/** How long a person can take back a code they marked paid themselves. */
+const UNDO_MS = 15 * 60 * 1000;
+
+/** Whether this person marked this code paid just now: all a client may undo. */
+export async function markedPaidJustNow(account: FawryAccount, code: string, who: string): Promise<boolean> {
+  const db = adminClient();
+  if (!db) return false;
+  const { data, error } = await db
+    .from("fw_log")
+    .select("id")
+    .eq("account_id", account.id)
+    .eq("what", "paid")
+    .eq("code", code)
+    .eq("who", who)
+    .gte("at", new Date(Date.now() - UNDO_MS).toISOString())
+    .limit(1);
+  if (error) console.error(`[fawry:${account.slug}] undo:`, error.message);
+  return Boolean(data?.length);
+}
+
 export async function setPlannedSpend(account: FawryAccount, day: string, was: number | null, to: number | null, who: string): Promise<WriteResult> {
   let target: CodeRow | undefined;
   try {

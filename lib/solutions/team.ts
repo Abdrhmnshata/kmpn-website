@@ -10,9 +10,10 @@ import { adminClient } from "@/lib/supabase/admin";
 import { TABS, listSolutions } from "./registry";
 
 /**
- * Which of the portal's solutions each person on the team sees
- * (solution_team, supabase/migrations/0007_solution_team.sql). Nobody but the
- * director sees any until the director gives it to them.
+ * Which of the portal's solutions each account was given (solution_team,
+ * supabase/migrations/0007_solution_team.sql). For someone on the team it is a
+ * tab here; for a client's account, a tool in their own portal (./shares.ts).
+ * Nobody but the director sees any until the director gives it to them.
  */
 
 export const TEAM_TAG = "solution-team";

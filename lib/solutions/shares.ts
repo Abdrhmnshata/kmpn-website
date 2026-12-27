@@ -3,14 +3,16 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { currentClient, portalData } from "@/lib/portal/session";
+import { currentAccountId, currentClient, portalData } from "@/lib/portal/session";
 import { adminClient } from "@/lib/supabase/admin";
 import { clientHref, listSolutions, type Solution } from "./registry";
+import { listGrants } from "./team";
 
 /**
- * Which solutions which clients may open (solution_shares,
- * supabase/migrations/0006_shared_solutions.sql). Nothing is shared until the
- * director picks a client for it.
+ * Which solutions which clients may open: a solution shared with the whole
+ * client (solution_shares, supabase/migrations/0006_shared_solutions.sql), or
+ * given to one account of theirs (./team.ts), both by the director. Nothing
+ * is open until then.
  */
 
 export const bare = (id: string) => id.replace(/-/g, "").toLowerCase();
@@ -70,25 +72,41 @@ export async function setShares(solution: string, customers: string[], by: strin
 export type ClientTool = { solution: Solution; href: string };
 
 /**
- * The clients the signed-in account sees all of. An account given only some
- * of its client's portal (lib/portal/access.ts) was not given these.
+ * Who may see what, for one signed-in account. Of the clients it is linked to:
+ * one it sees all of has what is shared with that client; an account given
+ * only part of the portal (lib/portal/access.ts) has only what was given to
+ * the account itself.
  */
-const myCustomers = cache(async (): Promise<string[]> => {
+type Mine = {
+  customers: { id: string; whole: boolean }[];
+  /** Solutions given to this account. */
+  given: Set<string>;
+  shares: Share[];
+};
+
+const readMine = cache(async (): Promise<Mine> => {
   const client = await currentClient();
-  if (!client.verified) return [];
-  return (await portalData()).customers.filter((c) => c.access === null).map((c) => bare(c.id));
+  if (!client.verified) return { customers: [], given: new Set(), shares: [] };
+  const [data, id, shares, grants] = await Promise.all([portalData(), currentAccountId(), listShares(), listGrants()]);
+  return {
+    customers: data.customers.map((c) => ({ id: bare(c.id), whole: c.access === null })),
+    given: new Set(grants.filter((g) => g.member === id).map((g) => g.solution)),
+    shares,
+  };
 });
 
-/** The solutions shared with the signed-in client. Anything unread counts as not shared. */
+const sees = ({ given, shares }: Mine, solution: string, customer: { id: string; whole: boolean }) =>
+  given.has(solution) || (customer.whole && shares.some((s) => s.solution === solution && s.customer === customer.id));
+
+/** The solutions the signed-in client may open. Anything unread counts as not shared. */
 export const myTools = cache(async (): Promise<ClientTool[]> => {
   // Out of the try: signed out, this redirects by throwing, which must not end as "nothing shared".
   await currentClient();
   try {
-    const [mine, shares] = await Promise.all([myCustomers(), listShares()]);
-    const shared = new Set(shares.filter((s) => mine.includes(s.customer)).map((s) => s.solution));
-    if (!shared.size) return [];
+    const mine = await readMine();
+    if (!mine.customers.length || (!mine.given.size && !mine.shares.length)) return [];
     return (await listSolutions()).solutions.flatMap((solution) => {
-      const href = shared.has(solution.id) ? clientHref(solution) : null;
+      const href = mine.customers.some((c) => sees(mine, solution.id, c)) ? clientHref(solution) : null;
       return href ? [{ solution, href }] : [];
     });
   } catch (err) {
@@ -99,16 +117,12 @@ export const myTools = cache(async (): Promise<ClientTool[]> => {
 
 /**
  * Whether the signed-in client may see this solution's data for one client:
- * it is shared with exactly that client, and the account is theirs. Belonging
- * to one client that has it does not open another's.
+ * the account is linked to exactly that client and has the solution for it.
+ * Belonging to one client that has it does not open another's.
  */
 export async function mayOpen(solution: string, customerId: string | null): Promise<boolean> {
-  if (!customerId) return false;
-  const [mine, shares, tools] = await Promise.all([myCustomers(), listShares(), myTools()]);
-  const id = bare(customerId);
-  return (
-    mine.includes(id) &&
-    tools.some((t) => t.solution.id === solution) &&
-    shares.some((s) => s.solution === solution && s.customer === id)
-  );
+  if (!customerId || !(await myTools()).some((t) => t.solution.id === solution)) return false;
+  const mine = await readMine();
+  const customer = mine.customers.find((c) => c.id === bare(customerId));
+  return Boolean(customer && sees(mine, solution, customer));
 }

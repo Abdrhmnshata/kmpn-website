@@ -4,11 +4,12 @@ import { FawryBoard } from "@/components/fawry/FawryBoard";
 import { fawryAccounts, loadFawry } from "@/lib/fawry/data";
 import { FAWRY } from "@/lib/solutions/registry";
 import { mayOpen } from "@/lib/solutions/shares";
+import { clientCodeStatus } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "أكواد فوري · بوابة العملاء" };
 
-/** The client's own Fawry dashboard, read only. */
+/** The client's own Fawry dashboard: they see their codes and mark the ones they paid. */
 export default async function ClientFawryPage({ searchParams }: { searchParams: Promise<{ month?: string; account?: string }> }) {
   const { month, account: slug } = await searchParams;
   const all = (await fawryAccounts()) ?? [];
@@ -19,7 +20,7 @@ export default async function ClientFawryPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHead title="أكواد فوري" />
-      <FawryBoard data={await loadFawry(account, month)} here="/portal/tools/fawry" />
+      <FawryBoard data={await loadFawry(account, month)} here="/portal/tools/fawry" actions={{ status: clientCodeStatus.bind(null, account.slug) }} />
     </>
   );
 }
