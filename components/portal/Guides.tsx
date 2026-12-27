@@ -1,5 +1,5 @@
 import type { Deliverable, EditThread } from "@/lib/portal/notion";
-import { deliverableStatus, formatDate } from "@/lib/portal/format";
+import { deliverableStatus, formatDate, hasType } from "@/lib/portal/format";
 import { Status } from "./Bits";
 import { GuideVideo } from "./GuideVideo";
 import { ItemComments } from "./ItemComments";
@@ -13,7 +13,7 @@ import { Files } from "./V1Views";
 
 export const GUIDES = "Guidelines";
 
-export const isGuide = (d: Deliverable) => d.types.some((t) => t.trim().toLowerCase() === GUIDES.toLowerCase());
+export const isGuide = (d: Deliverable) => hasType(d.types, GUIDES);
 
 export function GuidesView({
   guides,
