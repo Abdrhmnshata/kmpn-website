@@ -1,0 +1,408 @@
+/* The partner portal's own pieces; the frame comes from portal-shell.css. */
+
+.page .pt-who {
+  color: var(--fg2);
+  font-size: 15px;
+}
+
+.pt-who strong {
+  color: var(--fg);
+}
+
+.pt-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pt-stat {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 18px 20px;
+}
+
+.page .pt-stat p,
+.pt-stat small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.pt-stat strong {
+  font-size: clamp(24px, 2.6vw, 32px);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-stat.is-dark {
+  background: #0b0b0b;
+  color: #fff;
+}
+
+[data-tw="dark"] .pt-stat.is-dark {
+  background: var(--sunk);
+}
+
+.page .pt-stat.is-dark p,
+.pt-stat.is-dark small {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+@media (min-width: 900px) {
+  .pt-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pt-stats.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .pt-stats.is-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pt-panel {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+  padding: clamp(18px, 2.4vw, 26px);
+}
+
+.pt-panel h2,
+.pt-next h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.pt-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 20px clamp(18px, 2.4vw, 26px);
+  background: var(--tint-soft);
+}
+
+.pt-next > div {
+  flex: 1 1 320px;
+}
+
+.pt-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.pt-pair dt,
+.pt-facts dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.pt-pair dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.pt-facts {
+  display: grid;
+  margin: 0;
+}
+
+.pt-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.pt-facts > div:first-child {
+  border-top: 0;
+}
+
+.pt-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.pt-back {
+  justify-self: start;
+}
+
+.pt-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+/* ---------- tabs, filters -------------------------------- */
+
+.pt-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.page .pt-tabs a {
+  padding: 10px 2px;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  color: var(--fg2);
+  font-weight: 600;
+}
+
+.page .pt-tabs a[aria-current] {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.pt-tabs span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.pt-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+
+/* ---------- tables: rows become blocks on phones --------- */
+
+.pt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.pt-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.pt-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pt-table tr > :first-child {
+  padding-inline-start: 0;
+}
+
+.pt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pt-table .is-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pt-table small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.page .pt-name {
+  font-weight: 700;
+}
+
+@media (max-width: 899px) {
+  .pt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pt-table,
+  .pt-table tbody {
+    display: block;
+  }
+
+  .pt-table tr {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .pt-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .pt-table td,
+  .pt-table td.is-num {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    border: 0;
+    text-align: end;
+    white-space: normal;
+  }
+
+  .pt-table td::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .pt-table td:first-child {
+    display: block;
+    text-align: start;
+    font-size: 17px;
+  }
+
+  .pt-table td:first-child::before {
+    content: none;
+  }
+}
+
+/* ---------- portfolio, meetings ------------------------- */
+
+.pt-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+}
+
+.pt-cards article {
+  display: grid;
+  align-content: start;
+  overflow: hidden;
+  padding: 0;
+}
+
+.pt-shot {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: var(--sunk);
+}
+
+.pt-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pt-shot span {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pt-card-text {
+  display: grid;
+  gap: 4px;
+  padding: 16px 20px 18px;
+}
+
+.pt-cards h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pt-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+
+.pt-list {
+  display: grid;
+  gap: 12px;
+}
+
+/* ---------- forms --------------------------------------- */
+
+.pt-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+
+.pt-fit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pt-fit legend {
+  padding: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pt-fit input {
+  position: absolute;
+  opacity: 0;
+}
+
+.pt-fit label {
+  position: relative;
+}
+
+.pt-fit span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pt-fit input:checked + span {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.pt-fit input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page.pt .p-preview {
+  margin-top: 20px;
+}
+
+/* On phones the sign-out is its icon alone; there is no «الكل» sheet to hold it. */
+@media (max-width: 599px) {
+  .page .pt-exit {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pt-exit span {
+    display: none;
+  }
+}

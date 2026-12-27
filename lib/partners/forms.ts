@@ -1,0 +1,41 @@
+import { FITS, type Feedback, type Fit } from "./types";
+
+/** Reads the partner's two forms; an error is the message to show. Shared by /partner and the local preview. */
+
+export type FormState = { ok?: string; error?: string };
+
+export const field = (form: FormData, name: string, max = 2000) => String(form.get(name) ?? "").trim().slice(0, max);
+
+/** "" and "example.com" are fine too; null when it is not an address. */
+export function website(raw: string): string | null {
+  if (!raw) return "";
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readFeedback(form: FormData): Feedback | { error: string } {
+  const fit = field(form, "fit") as Fit;
+  if (!FITS.includes(fit)) return { error: "اختر هل العميل مناسب لكم." };
+  return {
+    fit,
+    text: field(form, "text"),
+    services: field(form, "services"),
+    times: field(form, "times"),
+    at: new Date().toISOString(),
+  };
+}
+
+export function readReferral(form: FormData): { client: string; service: string; store: string | null } | { error: string } {
+  const client = field(form, "client", 200);
+  const service = field(form, "service", 300);
+  const store = website(field(form, "store", 500));
+  if (!client || !service) return { error: "اكتب اسم العميل وما يحتاجه." };
+  if (store === null) return { error: "رابط الموقع غير صحيح." };
+  return { client, service, store: store || null };
+}
+
+export const NEW_DEAL = { stage: "Under Review", value: null, currency: "EGP", rate: null, payment: "Not due yet" } as const;

@@ -15,6 +15,7 @@ import {
   threadsTag,
 } from "@/lib/portal/notion";
 import { COMMENT_MAX, RESOURCE_FILES_PER_SEND, RESOURCE_TEXT_MAX, isCommentKind } from "@/lib/portal/format";
+import { isPrivatePath } from "@/lib/auth-paths";
 import { homeOf } from "@/lib/hr/me";
 import { commentSubject, deliveriesOf } from "@/lib/portal/client-deliveries";
 
@@ -40,7 +41,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Only same-site portal paths are allowed as a post-login destination. */
 const safeNext = (v: FormDataEntryValue | null) => {
   const next = clean(v, 300);
-  return next.startsWith("/portal") || next.startsWith("/admin") || next.startsWith("/team") ? next : "/portal";
+  return isPrivatePath(next) ? next : "/portal";
 };
 
 /** After signing in: the page asked for; with none, KMPN's own people go to their HR page. */

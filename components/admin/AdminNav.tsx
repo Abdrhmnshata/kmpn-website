@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/admin/activity", label: "سجل النشاط" },
   { href: "/admin/internal", label: "مشاريع داخلية" },
   { href: "/admin/support", label: "الدعم الفني" },
+  { href: "/admin/partner-portal", label: "بوابات الشركاء" },
   { href: "/admin/partners", label: "طلبات الشراكة" },
   { href: "/admin/hr", label: "الموارد البشرية" },
 ];
