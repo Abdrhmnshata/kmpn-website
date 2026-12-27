@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { signOut } from "@/app/auth-actions";
 import { onPath, pageOpen, previewHref, railCurrent, railFor, type NavItem, type RailItem, type ToolsLink } from "@/lib/portal/nav";
+import { Bell } from "./Bell";
 import { Icon } from "./ShellIcons";
+import type { BellNotice } from "@/lib/portal/notices";
 import "@/app/portal-shell.css";
 
 /**
@@ -73,6 +75,7 @@ export function PortalShell({
   banner,
   base,
   current: currentPath,
+  notices,
 }: {
   open: readonly string[];
   withheld?: readonly string[];
@@ -89,6 +92,8 @@ export function PortalShell({
   base?: string;
   /** The portal path being shown, when the address alone can't tell. */
   current?: string;
+  /** The bell's list for a viewer; the client's own is asked for by the bell. */
+  notices?: BellNotice[];
 }) {
   const routePath = usePathname();
   const path = currentPath ?? routePath;
@@ -270,6 +275,7 @@ export function PortalShell({
             أهلاً، <strong>{name}</strong>
           </p>
           <div className="ps-actions">
+            <Bell given={viewer ? (notices ?? []) : undefined} path={path} linkFor={linkFor} />
             <Link href="/" className="ps-btn ps-site" title="موقع كامبين">
               <Icon name="site" size={18} />
               <span>الموقع</span>

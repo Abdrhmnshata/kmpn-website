@@ -15,6 +15,8 @@ export type Code = {
   /** Who marked it paid, and when; empty for codes that came from the old sheet. */
   paidName: string;
   paidAt: string | null;
+  /** When it was put in the portal. */
+  added: string;
 };
 
 export type NewCode = { code: string; amount: number; day: string; platform: string };

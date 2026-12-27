@@ -245,6 +245,19 @@ balance to nobody else). Each account is a row in `fw_accounts` (added in
 Supabase). Locally, without the service-role key, `/preview/solutions/fawry`
 has both sides over `.data/fawry.json` (`?as=client` for the client's).
 
+On the client's own Slack (`lib/fawry/alerts.ts`): every new code, with its number and amount,
+and a warning when an account's balance on Meta is under 20,000, checked with
+the hourly read and said again once a day while it stays low. Both go to the
+channel of that client's incoming webhook, `SLACK_FAWRY_WEBHOOK_<SLUG>` (Vercel,
+Production); an account without one is told nothing. The warning also needs
+`supabase/migrations/0009_notifications.sql`.
+
+**The client's bell** (`components/portal/Bell.tsx`, `lib/portal/notices.ts`):
+codes to pay, resources wanted, unpaid invoices, meetings of the next two
+weeks, and the last 30 days' deliverables and ticket replies, worked out from
+what the account may already see. Which ones it saw is in `portal_seen` (the
+same migration); without the table the list shows with no count.
+
 **Sharing with clients** is the director's: in «الإدارة», each solution can
 be given to chosen clients (`solution_shares`, from
 `supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It

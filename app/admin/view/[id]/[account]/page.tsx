@@ -5,7 +5,7 @@ import { ClientView } from "@/components/portal/ClientView";
 import { adminSnapshot } from "@/lib/admin/data";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
-import { toolsAs, toolsLink } from "@/lib/solutions/shares";
+import { toolsAs } from "@/lib/solutions/shares";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "عرض كموظف · لوحة المدير" };
@@ -36,7 +36,7 @@ export default async function ViewAsAccount({
     <ClientView
       data={data}
       base={`/admin/view/${id}/${accountId}`}
-      tools={toolsLink(tools)}
+      tools={tools}
       tool={search.tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}/${accountId}`} tab={search.tab} month={month} customerId={id} /> : undefined}
       {...view}
       banner={

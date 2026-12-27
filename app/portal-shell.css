@@ -838,3 +838,128 @@ html:has(.ps-page)::-webkit-scrollbar-thumb:hover,
 .ps-page ::-webkit-scrollbar-thumb:hover {
   background-color: var(--ps-thumb-hover);
 }
+
+/* ---------- the bell ------------------------------------ */
+
+.ps-bell {
+  position: relative;
+}
+
+.ps-bell .ps-btn {
+  position: relative;
+}
+
+.ps-bell-count {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+  direction: ltr;
+}
+
+.ps-notices {
+  padding: 16px 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+  background: var(--page);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--line);
+}
+
+.ps-notices[hidden] {
+  display: none;
+}
+
+.page .ps-notices h2 {
+  margin: 0 8px 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.page .ps-notices > p {
+  margin: 0;
+  padding: 18px 8px 22px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ps-notices ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page .ps-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  color: var(--fg);
+}
+
+.page .ps-notice:hover,
+.page .ps-notice[data-new] {
+  background: var(--tint);
+}
+
+.ps-notice-ico {
+  flex: none;
+  padding-top: 3px;
+  color: var(--fg2);
+}
+
+.ps-notice[data-new] .ps-notice-ico {
+  color: var(--accent2);
+}
+
+.ps-notice-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ps-notice-body > span {
+  color: var(--fg2);
+}
+
+.ps-notice-body small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (min-width: 900px) {
+  .ps-notices {
+    position: absolute;
+    top: calc(100% + 10px);
+    inset-inline-end: 0;
+    width: 380px;
+    max-height: min(560px, calc(100dvh - 90px));
+  }
+}
+
+@media (max-width: 899px) {
+  .ps-notices {
+    position: fixed;
+    top: 66px;
+    inset-inline-start: 10px;
+    inset-inline-end: 10px;
+    width: auto;
+    max-height: calc(100dvh - 170px);
+  }
+}

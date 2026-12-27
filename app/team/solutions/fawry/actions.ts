@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { FAWRY } from "@/lib/solutions/registry";
 import { requireSolution } from "@/lib/solutions/team";
 import { isDay } from "@/lib/creative/types";
 import { CODE_STATES, PLATFORMS, isCode, plain, type AddResult, type CodeState, type NewCode, type WriteResult } from "@/lib/fawry/codes";
+import { tellNewCode } from "@/lib/fawry/alerts";
 import { addCode, deleteCode, fawryAccounts, setCodeStatus } from "@/lib/fawry/data";
 
 /** What the team's buttons on the Fawry codes do. Each change is logged under the person's address. */
@@ -26,7 +28,11 @@ export async function newCode(slug: string, c: NewCode): Promise<AddResult> {
   if (typeof amount !== "number" || !(amount > 0 && amount <= MAX)) return "amount";
   if (!isDay(c.day) || Math.abs(Date.parse(c.day) - Date.now()) > YEAR) return "day";
   const platform = PLATFORMS.find((p) => p === c.platform);
-  return platform ? addCode(at.account, { code, amount, day: c.day, platform }, at.who) : "failed";
+  if (!platform) return "failed";
+  const added = { code, amount, day: c.day, platform };
+  const result = await addCode(at.account, added, at.who);
+  if (result === "ok") after(() => tellNewCode(at.account, added));
+  return result;
 }
 
 export async function codeStatus(slug: string, id: number, to: CodeState): Promise<WriteResult> {

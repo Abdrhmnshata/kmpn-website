@@ -26,6 +26,7 @@ type CodeRow = {
   paid_by: string;
   paid_name: string;
   paid_at: string | null;
+  created_at?: string;
 };
 
 /* ------------------------------------------------- without the database ---- */
@@ -60,7 +61,7 @@ export async function fawryAccounts(): Promise<FawryAccount[] | null> {
   return (data as AccountRow[]).map(readAccount);
 }
 
-const COLUMNS = "id, code, amount, day, platform, status, paid_by, paid_name, paid_at";
+const COLUMNS = "id, code, amount, day, platform, status, paid_by, paid_name, paid_at, created_at";
 const PAGE = 1000;
 
 async function codeRows(account: FawryAccount): Promise<CodeRow[]> {
@@ -89,7 +90,17 @@ const readCode = (r: CodeRow): Code => ({
   status: r.status,
   paidName: r.paid_name,
   paidAt: r.paid_at,
+  added: r.created_at ?? "",
 });
+
+/** The codes still to be paid, the most urgent first. */
+export async function waitingCodes(account: FawryAccount): Promise<Code[]> {
+  const db = adminClient();
+  if (!db) return waitingOf((await codeRows(account)).map(readCode));
+  const { data, error } = await db.from("fw_codes").select(COLUMNS).eq("account_id", account.id).eq("status", "Pending").limit(100);
+  if (error) throw new Error(error.message);
+  return waitingOf((data as CodeRow[]).map(readCode));
+}
 
 export type Codes = {
   waiting: Code[];
@@ -181,7 +192,7 @@ export async function addCode(account: FawryAccount, c: NewCode, who: Who): Prom
     const copy = await local();
     if (!copy) return "failed";
     if (copy.codes.some((x) => x.code === c.code)) return "taken";
-    copy.codes.push({ id: Math.max(0, ...copy.codes.map((x) => x.id)) + 1, ...c, status: "Pending", paid_by: "", paid_name: "", paid_at: null });
+    copy.codes.push({ id: Math.max(0, ...copy.codes.map((x) => x.id)) + 1, ...c, status: "Pending", paid_by: "", paid_name: "", paid_at: null, created_at: new Date().toISOString() });
     await keep(copy);
   }
   await log(account, { who: who.email, what: "added", code: c.code, day: c.day, value: String(c.amount) });

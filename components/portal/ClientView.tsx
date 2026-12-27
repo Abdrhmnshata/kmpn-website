@@ -15,7 +15,9 @@ import { PageHead } from "@/components/portal/Bits";
 import { ProjectsView } from "@/components/portal/Projects";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
 import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
-import { pageOpen, type ToolsLink } from "@/lib/portal/nav";
+import { pageOpen } from "@/lib/portal/nav";
+import { noticesAs } from "@/lib/portal/notices-data";
+import { toolsLink, type ClientTool } from "@/lib/solutions/shares";
 
 /**
  * One client's portal exactly as they see it, in the same shell, read-only
@@ -40,13 +42,13 @@ export async function ClientView({
   meeting: meetingId,
   banner,
   receive,
-  tools = null,
+  tools = [],
   tool,
 }: {
   data: PortalData;
   base: string;
-  /** The menu's link to the solutions this client has (lib/solutions/shares.ts). */
-  tools?: ToolsLink;
+  /** The solutions this client has (lib/solutions/shares.ts): a link in the menu. */
+  tools?: ClientTool[];
   /** The solution's page, when the tab is one: shown in place of the tab. */
   tool?: React.ReactNode;
   /** The client's KC id, for KMPN's team: «تم الاستلام» on resources the client sent. */
@@ -76,7 +78,7 @@ export async function ClientView({
   const delivery = deliveryView(view ?? (asked === "reports" ? "ads" : undefined));
   const meetings = href("meetings");
   const meeting = tab === "meetings" && !closed && meetingId ? meetingOf(data, meetingId) : null;
-  const notes = meeting ? await getMeetingNotes(meeting) : null;
+  const [notes, notices] = await Promise.all([meeting ? getMeetingNotes(meeting) : null, noticesAs(data, tools)]);
 
   return (
     <div className="page ps-page">
@@ -87,7 +89,8 @@ export async function ClientView({
         name={company}
         viewer
         base={base}
-        tools={tools}
+        tools={toolsLink(tools)}
+        notices={notices}
         current={tool && asked ? previewPath(asked) : previewPath(tab, delivery)}
         banner={banner}
       >
