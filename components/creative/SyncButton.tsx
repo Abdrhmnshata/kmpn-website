@@ -31,6 +31,8 @@ export function SyncButton({ action, first }: { action: () => Promise<SyncState>
         setNote({ ok: r.ok, text: r.message });
         router.refresh();
         if (!r.ok || !r.more) break;
+        // React holds the new numbers back while an action is running: a breath between rounds lets them show.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     } catch {
       setNote({ ok: false, text: "الاتصال اتقطع. اللي اتحمّل محفوظ، دوس تاني يكمل." });

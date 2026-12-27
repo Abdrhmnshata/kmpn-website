@@ -26,7 +26,7 @@ export default async function FawryPreview({ searchParams }: { searchParams: Pro
       name={account.name}
       data={await loadFawry(account, month)}
       here="/preview/solutions/fawry"
-      actions={as === "client" ? undefined : { status: noWrite, plan: noWrite, base: noBase }}
+      actions={as === "client" ? { status: noWrite } : { status: noWrite, plan: noWrite, base: noBase }}
     />
   );
 }

@@ -244,11 +244,13 @@ arithmetic is in `lib/fawry/calc.ts`.
 **Sharing with clients** is the director's: in «الإدارة», each solution can
 be given to chosen clients (`solution_shares`, from
 `supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It
-shows in their portal under «أدواتك» (`/portal/tools`), read only, with the data
+shows in their portal under «أدواتك» (`/portal/tools`), read only (except that a
+client marks their own Fawry codes paid, and can undo it for 15 minutes), with the data
 of the ad accounts tied to that client (`customer_id`) and nothing of KMPN's
 own (verdicts, campaign names). Taking the *Portal* tag off in
-Notion hides it from them within five minutes. An account that
-was given only part of its client's portal does not get them
+Notion hides it from them within five minutes. A solution can
+also be given to one account, team or client, in its row on `/admin/signups`:
+that is how an account that sees only part of its client's portal gets one
 (`lib/solutions/shares.ts`).
 
 ## Deploy

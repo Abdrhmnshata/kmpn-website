@@ -6,6 +6,7 @@ import { SignupRow, type ClientChoice } from "@/components/admin/SignupRow";
 import type { AdminClient } from "@/lib/portal/notion";
 import { formatDate } from "@/lib/portal/format";
 import { reportForCustomers } from "@/lib/reports/clients";
+import { solutionChoices } from "@/lib/solutions/choices";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "المسجّلين · لوحة المدير" };
@@ -40,6 +41,7 @@ export default async function SignupsPage({
   const active = filter in groups ? (filter as keyof typeof groups) : "all";
   const list = groups[active];
   const choices = clients.map(choice);
+  const solutionsOf = await solutionChoices();
 
   return (
     <>
@@ -82,6 +84,17 @@ export default async function SignupsPage({
                   `سجّل ${formatDate(s.created)}`,
                   s.lastSignIn ? `آخر دخول ${formatDate(s.lastSignIn)}` : "ما دخلش لسه",
                 ].filter(Boolean),
+                solutions:
+                  s.verified && !isAdminEmail(s.email)
+                    ? solutionsOf({
+                        id: s.id,
+                        team: s.team,
+                        customers: clientsOf(s.email).map((c) => ({
+                          id: c.id,
+                          whole: !c.accounts.find((a) => a.email === s.email.toLowerCase())?.access,
+                        })),
+                      })
+                    : [],
                 linked: clientsOf(s.email).map((c) => ({
                   client: choice(c),
                   access: c.accounts.find((a) => a.email === s.email.toLowerCase())?.access ?? null,

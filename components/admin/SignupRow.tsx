@@ -8,6 +8,7 @@ import { Status } from "@/components/portal/Bits";
 import { AccessForm } from "./AccessForm";
 import { accessLabel } from "./AdminBits";
 import { TeamToggle, UnlinkClient } from "./AdminForms";
+import { SolutionPicks, type SolutionChoice } from "./SolutionPicks";
 
 /** `ads`: its reports hold the ad figures (a performance sheet, lib/reports/clients.ts). */
 export type ClientChoice = { id: string; company: string; open: Section[]; ads: boolean };
@@ -23,6 +24,8 @@ export type SignupPerson = {
   /** Phone, company and dates, shown only once the row is open. */
   details: string[];
   linked: { client: ClientChoice; access: AccountAccess | null }[];
+  /** The solutions this account could have; empty when there are none for it. */
+  solutions: SolutionChoice[];
 };
 
 /**
@@ -139,6 +142,7 @@ export function SignupRow({
             ) : null,
             adding ? block(adding, null, false) : null,
           ]}
+          {person.solutions.length ? <SolutionPicks account={id} solutions={person.solutions} /> : null}
           <div className="a-person-foot">
             <p className="p-meta">
               <bdi dir="ltr">{email}</bdi>

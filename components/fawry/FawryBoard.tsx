@@ -11,15 +11,15 @@ import "./fawry.css";
 
 /**
  * The Fawry codes dashboard: how long the balance lasts, which codes are
- * needed this week, and paid codes against spend. The team also marks codes
- * paid and writes the planned spend, both straight into the sheet; a client
- * only reads (`actions` is left out).
+ * needed this week, and paid codes against spend. A code is marked paid from
+ * here, by the team or by the client who paid it, straight into the sheet.
+ * The planned spend and the comparison are the team's (`plan`, `base`).
  */
 
 export type FawryActions = {
   status: (row: number, code: string, to: "Paid" | "Pending") => Promise<WriteResult>;
-  plan: (day: string, was: number | null, to: number | null) => Promise<WriteResult>;
-  base: (funded: number, paid: number) => Promise<boolean>;
+  plan?: (day: string, was: number | null, to: number | null) => Promise<WriteResult>;
+  base?: (funded: number, paid: number) => Promise<boolean>;
 };
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -45,6 +45,15 @@ const WROTE: Record<Exclude<WriteResult, "ok">, string> = {
   norow: "اليوم ده مش موجود في الشيت. ضيف صف بتاريخه الأول، وبعدها عدّل الرقم.",
   unknown: "مش متأكدين إنه اتسجل. افتح الشيت وراجع الصف قبل ما تجرب تاني.",
   failed: "ما اتسجلش في الشيت. جرّب تاني بعد شوية.",
+};
+
+/** The same for a client, who has no sheet to look at. */
+const WROTE_CLIENT: Record<Exclude<WriteResult, "ok">, string> = {
+  changed: "تغيّرت حالة هذا الكود قبل قليل. حدّثنا الأرقام، راجعها ثم جرّب مرة أخرى.",
+  access: "لم نتمكن من تسجيل الدفع الآن. تواصل مع فريق كامبين.",
+  norow: "لم نجد هذا الكود. تواصل مع فريق كامبين.",
+  unknown: "لسنا متأكدين أن الدفع سُجّل. حدّث الصفحة وراجع حالة الكود قبل المحاولة مرة أخرى.",
+  failed: "لم يُسجَّل الدفع. جرّب مرة أخرى بعد قليل.",
 };
 
 const SHEET: Record<NonNullable<Fawry["sheetProblem"]>, string> = {
@@ -111,8 +120,13 @@ export function FawryBoard({
   here: string;
   /** The team only. */
   sheetUrl?: string;
+  /** Without them the page only reads. */
   actions?: FawryActions;
 }) {
+  const plan = actions?.plan;
+  const base = actions?.base;
+  /** The team's page, not a client's. */
+  const team = Boolean(plan);
   const router = useRouter();
   const [refreshing, refresh] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -144,7 +158,7 @@ export function FawryBoard({
     setBusy(key);
     setNote(null);
     const result = await run().catch((): WriteResult => "unknown");
-    setNote(result === "ok" ? { ok: true, text: said, undo } : { ok: false, text: WROTE[result] });
+    setNote(result === "ok" ? { ok: true, text: said, undo } : { ok: false, text: (team ? WROTE : WROTE_CLIENT)[result] });
     setBusy(null);
     update();
   }
@@ -163,12 +177,12 @@ export function FawryBoard({
       </div>
       {data.metaProblem ? (
         <p role="alert" className="p-notice p-notice-err">
-          رصيد ميتا مش ظاهر: {actions ? problemText(data.metaProblem) : "ماقدرناش نقراه دلوقتي. جرّب بعد شوية."}
+          رصيد ميتا مش ظاهر: {team ? problemText(data.metaProblem) : "ماقدرناش نقراه دلوقتي. جرّب بعد شوية."}
         </p>
       ) : null}
       {data.sheetProblem ? (
         <p role="alert" className="p-notice p-notice-err">
-          {actions ? SHEET[data.sheetProblem] : "الأكواد مش ظاهرة دلوقتي. جرّب بعد شوية."}
+          {team ? SHEET[data.sheetProblem] : "الأكواد مش ظاهرة دلوقتي. جرّب بعد شوية."}
         </p>
       ) : null}
 
@@ -220,7 +234,7 @@ export function FawryBoard({
               </div>
             </dl>
           </section>
-          {actions && (s.drift || !data.compared) ? (
+          {base && (s.drift || !data.compared) ? (
             <p className="fw-drift">
               {!data.compared ? (
                 "عشان نعرف أي كود مدفوع لسه ما وصلش ميتا، ابدأ المقارنة في وقت كل الأكواد المدفوعة فيه وصلت."
@@ -239,7 +253,7 @@ export function FawryBoard({
                 disabled={busy === "base"}
                 onClick={async () => {
                   setBusy("base");
-                  const ok = await actions.base(s.funded, s.paidTotal).catch(() => false);
+                  const ok = await base(s.funded, s.paidTotal).catch(() => false);
                   setNote(ok ? { ok, text: "بدأنا المقارنة من دلوقتي." } : { ok, text: "ما اتحفظش. جرّب تاني." });
                   setBusy(null);
                   update();
@@ -264,7 +278,7 @@ export function FawryBoard({
                     className="fw-btn"
                     onClick={() => {
                       const u = note.undo!;
-                      void write(`c${u.row}`, () => actions.status(u.row, u.code, "Pending"), `الكود ${u.code} رجع مستني الدفع.`);
+                      void write(`c${u.row}`, () => actions.status(u.row, u.code, "Pending"), team ? `الكود ${u.code} رجع مستني الدفع.` : `أعدنا الكود ${u.code} إلى انتظار الدفع.`);
                     }}
                   >
                     رجّعه
@@ -287,11 +301,11 @@ export function FawryBoard({
                     <tr key={d.date}>
                       <th scope="row">{i ? longDay(d.date) : `النهارده، ${shortDay(d.date)}`}</th>
                       <td data-label="الصرف المتوقع">
-                        {actions ? (
+                        {plan ? (
                           <PlanInput
                             d={d}
                             busy={busy === d.date}
-                            save={(to) => void write(d.date, () => actions.plan(d.date, d.plan, to), "الصرف المتوقع اتسجل في الشيت.")}
+                            save={(to) => void write(d.date, () => plan(d.date, d.plan, to), "الصرف المتوقع اتسجل في الشيت.")}
                           />
                         ) : (
                           <span className="num">{d.plan === null ? "—" : nf(d.plan)}</span>
@@ -322,7 +336,7 @@ export function FawryBoard({
                                     className="fw-btn"
                                     disabled={busy !== null}
                                     onClick={() =>
-                                      void write(`c${c.row}`, () => actions.status(c.row, c.code, "Paid"), `الكود ${c.code} بقى Paid في الشيت.`, {
+                                      void write(`c${c.row}`, () => actions.status(c.row, c.code, "Paid"), team ? `الكود ${c.code} بقى Paid في الشيت.` : `سجّلنا دفع الكود ${c.code}. شكرًا لك.`, {
                                         row: c.row,
                                         code: c.code,
                                       })

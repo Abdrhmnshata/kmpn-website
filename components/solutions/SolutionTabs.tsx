@@ -19,7 +19,7 @@ export function SolutionTabs({ tabs }: { tabs: TabLink[] }) {
           aria-current={path === t.href || path.startsWith(`${t.href}/`) ? "page" : undefined}
         >
           <bdi>{t.label}</bdi>
-          {t.off ? <small>ليك بس</small> : null}
+          {t.off ? <small>مش مفعّل للفريق</small> : null}
         </Link>
       ))}
     </nav>
