@@ -73,6 +73,10 @@ export const DELIVERABLE_TYPES: { key: string; label: string }[] = [
   { key: "Sheets", label: "الشيتات" },
 ];
 
+/** Whether a deliverable with these types is of this one, however the team typed it. */
+export const hasType = (types: string[], key: string) =>
+  types.some((t) => t.trim().toLowerCase() === key.toLowerCase());
+
 export const deliverableType = (key: string) =>
   DELIVERABLE_TYPES.find((t) => t.key.toLowerCase() === key.trim().toLowerCase())?.label ?? key;
 

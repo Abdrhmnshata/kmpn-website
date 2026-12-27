@@ -9,7 +9,7 @@ import { ReportFrame } from "./ReportFrame";
 import { ClientDeliveries } from "./ClientDeliveries";
 import { PageHead } from "./Bits";
 import { GuidesView, isGuide } from "./Guides";
-import { ComingSoon, DeliverablesView } from "./V1Views";
+import { ComingSoon, DeliverablesView, SheetsView, isSheet } from "./V1Views";
 
 /**
  * «التسليمات»: what KMPN hands over to the client, a tab per kind of
@@ -23,13 +23,14 @@ import { ComingSoon, DeliverablesView } from "./V1Views";
  *   one tab per kind in lib/portal/client-deliveries.ts (a timeline, ready files, a
  *   landing page, a blog…), each deliverable with its comments
  *   الأدلة الإرشادية           section "deliverables": the rows of the type "Guidelines"
+ *   الشيتات                   section "deliverables": the rows of the type "Sheets"
  *   مكتبة المحتوى الإعلاني     section "deliverables": the content library, when it has
  *                             pieces, and the client's other deliverables
  *
  * Shared by /portal/deliverables/* and the director's "view as client".
  */
 
-/** "ads", "content", "ops", "guides", "library", or a tab key of lib/portal/client-deliveries.ts. */
+/** "ads", "content", "ops", "guides", "sheets", "library", or a tab key of lib/portal/client-deliveries.ts. */
 export type DeliveryView = string;
 
 const REPORTS: { key: DeliveryView; label: string }[] = [
@@ -104,7 +105,8 @@ export async function Deliveries({
   const own = new Set(custom.flatMap((d) => (d.page ? [d.page] : [])));
   const rows = libraryOpen ? data.deliverables.filter((d) => !own.has(d.id)) : [];
   const guides = rows.filter(isGuide);
-  const others = rows.filter((d) => !isGuide(d));
+  const sheets = rows.filter((d) => !isGuide(d) && isSheet(d));
+  const others = rows.filter((d) => !isGuide(d) && !isSheet(d));
   const hasLibrary = libraryOpen && data.library.length + others.length > 0;
   const [opsReports, comments] = await Promise.all([
     reportsOpen && data.linked ? listClientReports(reportIds, "Operations") : [],
@@ -116,6 +118,7 @@ export async function Deliveries({
   if (opsReports.length) tabs.push({ key: "ops", label: "تقارير التشغيل" });
   for (const d of custom) if (!tabs.some((t) => t.key === d.tab.key)) tabs.push(d.tab);
   if (guides.length) tabs.push({ key: "guides", label: "الأدلة الإرشادية" });
+  if (sheets.length) tabs.push({ key: "sheets", label: "الشيتات" });
   if (hasLibrary) tabs.push({ key: "library", label: "مكتبة المحتوى الإعلاني" });
 
   // "content" is the ad tab's second report.
@@ -130,7 +133,9 @@ export async function Deliveries({
       ? others.map((d) => d.id)
       : view === "guides"
         ? guides.map((d) => d.id)
-        : items.flatMap((i) => (i.page ? [i.page] : [])),
+        : view === "sheets"
+          ? sheets.map((d) => d.id)
+          : items.flatMap((i) => (i.page ? [i.page] : [])),
   );
 
   return (
@@ -192,6 +197,8 @@ export async function Deliveries({
         />
       ) : view === "guides" ? (
         <GuidesView guides={guides} threads={threads} canRequest={canRequest} />
+      ) : view === "sheets" ? (
+        <SheetsView sheets={sheets} threads={threads} canRequest={canRequest} />
       ) : (
         <ClientDeliveries items={items} comments={comments} threads={threads} canComment={canRequest} />
       )}
