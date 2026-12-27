@@ -1,8 +1,8 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { MetaError, fetchAds, fetchCover, fetchInsights, type InsightDay } from "./meta";
+import { MetaError, fetchAds, fetchCover, fetchInsights, libraryLengths, videoLength, type InsightDay } from "./meta";
 import { store, type AdStub, type Store } from "./store";
-import { addDays, daysBetween, todayIn, type Account } from "./types";
+import { addDays, daysBetween, todayIn, type Account, type Ad } from "./types";
 
 /**
  * Brings an ad account's days from Meta into the store.
@@ -11,7 +11,8 @@ import { addDays, daysBetween, todayIn, type Account } from "./types";
  *                  Meta keeps adding purchases to a day for a week after it;
  *   then older     history is filled backwards, a stretch at a time, to the
  *                  account's first day;
- *   then covers    each creative's image is copied once.
+ *   then covers    each creative's image is copied once;
+ *   then lengths   each video's, for its card, a few at a time.
  *
  * Every stretch is saved before the next one starts, so a sync that runs out
  * of time (`deadline`) goes on from there the next time.
@@ -25,6 +26,8 @@ const STRETCH = 14;
 const ROOM_MS = 18_000;
 const COVER_MS = 6_000;
 const FRESH_MS = 30 * 60 * 1000;
+/** Videos asked about one by one in a run: each counts against the hour's limit that playing them needs too. */
+const LENGTH_ASKS = 15;
 
 export type SyncResult = {
   ok: boolean;
@@ -169,6 +172,12 @@ export async function syncAccount(account: Account, deadline: number): Promise<S
     await settleMissing(db, account, asked);
 
     await db.patchAccount(account.id, { lastSyncAt: new Date().toISOString(), lastError: "" });
+    // Nice to have on a card, never a reason for the sync to fail.
+    if (room()) {
+      await fillLengths(db, account, held, deadline).catch((err) =>
+        console.error(`[creative:${account.slug}] lengths:`, err instanceof Error ? err.message : err),
+      );
+    }
     const history = Boolean(loadedFrom && loadedFrom > account.firstDay);
     return { ok: true, more: !caughtUp || history || left };
   } catch (err) {
@@ -179,6 +188,55 @@ export async function syncAccount(account: Account, deadline: number): Promise<S
   } finally {
     await db.unlock(account.id).catch(() => {});
   }
+}
+
+/**
+ * The videos' lengths. One known from another ad is reused, the account's
+ * library is read when many are missing, and the rest are asked for one by
+ * one: any of them, so a video Meta keeps to itself never holds up the others.
+ */
+async function fillLengths(db: Store, account: Account, before: Ad[], deadline: number) {
+  const ads = (await db.ads(account.id)).filter((a) => a.videoId !== null) as (Ad & { videoId: string })[];
+  // The length held for an ad that has since been given another video is the old one's.
+  const was = new Map(before.map((a) => [a.adId, a.videoId]));
+  const known = new Map<string, number>();
+  for (const a of ads) if (a.videoLength && was.get(a.adId) === a.videoId) known.set(a.videoId, a.videoLength);
+  const missing = () => [...new Set(ads.map((a) => a.videoId))].filter((id) => !known.has(id));
+
+  if (missing().length > LENGTH_ASKS) {
+    const library = await libraryLengths(account.metaId).catch((err) => {
+      console.error(`[creative:${account.slug}] video library:`, err instanceof Error ? err.message : err);
+      return new Map<string, number>();
+    });
+    for (const id of missing()) {
+      const length = library.get(id);
+      if (length) known.set(id, length);
+    }
+  }
+  const some = missing()
+    .map((id) => ({ id, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .slice(0, LENGTH_ASKS);
+  let limited = false;
+  for (const part of chunk(some, 5)) {
+    if (limited || Date.now() > deadline - COVER_MS) break;
+    await Promise.all(
+      part.map(async ({ id }) => {
+        try {
+          const length = await videoLength(id);
+          if (length) known.set(id, length);
+        } catch (err) {
+          if (err instanceof MetaError && err.reason === "limit") limited = true;
+        }
+      }),
+    );
+  }
+
+  const changed = ads
+    .map((a) => ({ adId: a.adId, videoLength: known.get(a.videoId) ?? null, held: a.videoLength }))
+    .filter((a) => a.videoLength !== a.held)
+    .map(({ adId, videoLength }) => ({ adId, videoLength }));
+  if (changed.length) await db.saveLengths(account.id, changed);
 }
 
 /** Ads that Meta no longer hands out: counted on their own, and not asked for again. */

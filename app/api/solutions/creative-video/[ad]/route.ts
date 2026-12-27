@@ -1,6 +1,6 @@
 import { maySee } from "@/lib/solutions/team";
-import { videoSource } from "@/lib/creative/meta";
 import { store } from "@/lib/creative/store";
+import { videoLink } from "@/lib/creative/video";
 import { getProfile } from "@/lib/supabase/auth";
 import { CREATIVE } from "@/lib/solutions/registry";
 import { mayOpen } from "@/lib/solutions/shares";
@@ -11,9 +11,9 @@ import { reportClient } from "@/lib/reports/clients";
 /**
  * Plays an ad's video for whoever on KMPN's team has the report, and for a
  * client their own ads only: the report is shared with them, or it is in
- * their «التسليمات». Meta's own link to the file ends
- * within hours, so it is asked for when the video is opened. Only videos of
- * ads that are in the report can be asked for.
+ * their «التسليمات». Meta's own link to the file ends, so it is looked up
+ * when the video is opened (lib/creative/video.ts). Only videos of ads that
+ * are in the report can be asked for.
  */
 export const dynamic = "force-dynamic";
 const notFound = () => new Response("Not found", { status: 404 });
@@ -30,8 +30,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ ad: string
       const theirs = account && hasCreativeReport(account.slug) ? (reportClient(account.slug)?.customerIds ?? []) : [];
       if (!(await mayOpen(CREATIVE, account?.customerId ?? null)) && !(await mayViewCustomers(theirs))) return notFound();
     }
-    const { url } = await videoSource(video.videoId);
-    if (!url) return notFound();
+    const url = await videoLink(video.videoId);
     return new Response(null, { status: 302, headers: { location: url, "cache-control": "private, max-age=600" } });
   } catch (err) {
     console.error("[creative] video:", err instanceof Error ? err.message : err);

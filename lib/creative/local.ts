@@ -124,6 +124,7 @@ export function localStore(): Store {
     },
     saveStubs: (id, ads) => change((d) => mergeAds(d, id, ads)),
     saveAds: (id, ads) => change((d) => mergeAds(d, id, ads)),
+    saveLengths: (id, ads) => change((d) => mergeAds(d, id, ads)),
     saveDays: (id, rows) =>
       change((d) => {
         const byKey = new Map((d.days[id] ?? []).map((r) => [`${r.adId} ${r.day}`, r]));

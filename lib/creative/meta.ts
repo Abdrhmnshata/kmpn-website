@@ -67,15 +67,15 @@ async function graph<T>(path: string, params: Record<string, string>, as = token
 
 type Page<T> = { data?: T[]; paging?: { cursors?: { after?: string }; next?: string } };
 
-async function all<T>(path: string, params: Record<string, string>): Promise<T[]> {
+async function all<T>(path: string, params: Record<string, string>, pages = Infinity): Promise<T[]> {
   const out: T[] = [];
   let after = "";
-  for (;;) {
+  for (let n = 1; ; n++) {
     const page = await graph<Page<T>>(path, after ? { ...params, after } : params);
     out.push(...(page.data ?? []));
     // `next` itself carries the token in its address, so only the cursor is used.
     const cursor = page.paging?.next ? page.paging.cursors?.after : undefined;
-    if (!cursor || cursor === after) return out;
+    if (!cursor || cursor === after || n >= pages) return out;
     after = cursor;
   }
 }
@@ -379,10 +379,23 @@ async function sourceFromPage(videoId: string): Promise<string | null> {
 }
 
 /** Where a video can be played from right now, or null when the token may not see it. */
-export async function videoSource(videoId: string): Promise<{ url: string | null; length: number | null }> {
-  const v = await graph<{ source?: string; length?: number }>(videoId, { fields: "source,length" });
-  const url = https(v.source) ?? (await sourceFromPage(videoId));
-  return { url, length: typeof v.length === "number" ? v.length : null };
+export async function videoSource(videoId: string): Promise<{ url: string | null }> {
+  const v = await graph<{ source?: string }>(videoId, { fields: "source" });
+  return { url: https(v.source) ?? (await sourceFromPage(videoId)) };
+}
+
+type RawVideo = { id: string; length?: number };
+const seconds = (v: Pick<RawVideo, "length">) => (typeof v.length === "number" && v.length > 0 ? v.length : null);
+
+/** The lengths of the videos in an ad account's library, in seconds. Counts against the account's own limit, not the app's. */
+export async function libraryLengths(metaId: string): Promise<Map<string, number>> {
+  const rows = await all<RawVideo>(`act_${metaId}/advideos`, { fields: "id,length", limit: "100" }, 10);
+  return new Map(rows.flatMap((v) => (seconds(v) ? [[v.id, seconds(v)!] as const] : [])));
+}
+
+/** One video's length in seconds. */
+export async function videoLength(videoId: string): Promise<number | null> {
+  return seconds(await graph<RawVideo>(videoId, { fields: "length" }));
 }
 
 const META_HOST = /(^|\.)(fbcdn\.net|facebook\.com|cdninstagram\.com|fbsbx\.com)$/;
