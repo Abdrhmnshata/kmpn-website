@@ -235,16 +235,20 @@ async function read<T extends { name?: string; client?: string }>(
   source: string | null,
   row: (page: Page) => T,
   body: Record<string, unknown> = {},
+  keep: (page: Page) => boolean = () => true,
 ): Promise<Read<T>> {
   if (!source) return { rows: [], unread: false, transient: false };
   try {
-    const rows = (await notionQuery(source, body)).map(row).filter((r) => r.name || r.client);
+    const rows = (await notionQuery(source, body)).filter(keep).map(row).filter((r) => r.name || r.client);
     return { rows, unread: false, transient: false };
   } catch (err) {
     console.error(`[partners] ${label}:`, err instanceof Error ? err.message : err);
     return { rows: [], unread: true, transient: isTransient(err) };
   }
 }
+
+/** Ticked in Notion for a client the partner should not see. A database without the column shows all. */
+const shown = (page: Page) => notionProp(page, "Hide from Portal")?.checkbox !== true;
 
 const RANK = ["High", "Medium", "Low"];
 const rank = (c: ClientRow) => (RANK.indexOf(c.priority ?? "") + 4) % 4;
@@ -253,12 +257,12 @@ const newest = [{ timestamp: "created_time", direction: "descending" }];
 /** Only what this partner has open is read. */
 async function ownData(row: PartnerRow) {
   const { value } = await keepComplete(
-    ["partner-data-v1", row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
+    ["partner-data-v2", row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
     SECONDS,
     async () => {
       const open = (s: Section, source: string | null) => (row.sections.includes(s) ? source : null);
       const [clients, deals, meetings] = await Promise.all([
-        read("clients", open("clients", row.clientsSource), clientRow),
+        read("clients", open("clients", row.clientsSource), clientRow, {}, shown),
         read("referrals", open("referrals", DS.referrals), dealRow, {
           filter: { property: "Partner", relation: { contains: row.id } },
           sorts: newest,
