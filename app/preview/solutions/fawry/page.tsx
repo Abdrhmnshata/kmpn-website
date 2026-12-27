@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ClientBalance } from "@/components/fawry/ClientBalance";
 import { ClientCodes } from "@/components/fawry/ClientCodes";
 import { FawryPage } from "@/components/fawry/FawryPage";
 import { plain, type CodeState, type NewCode, type WriteResult } from "@/lib/fawry/codes";
-import { addCode, deleteCode, fawryAccounts, loadCodes, setCodeStatus } from "@/lib/fawry/data";
+import { addCode, deleteCode, fawryAccounts, loadCodes, setCodeStatus, setSafe } from "@/lib/fawry/data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "معاينة أكواد فوري", robots: { index: false } };
@@ -30,6 +31,10 @@ async function remove(id: number) {
   "use server";
   return deleteCode(await open(), id, TEAM);
 }
+async function safe(value: number | null) {
+  "use server";
+  return setSafe(await open(), value, TEAM);
+}
 async function pay(id: number, to: "Paid" | "Pending"): Promise<WriteResult> {
   "use server";
   return setCodeStatus(await open(), id, to, CLIENT, true);
@@ -39,6 +44,13 @@ async function pay(id: number, to: "Paid" | "Pending"): Promise<WriteResult> {
 export default async function FawryPreview({ searchParams }: { searchParams: Promise<{ month?: string; as?: string }> }) {
   const account = await open();
   const { month, as } = await searchParams;
-  if (as === "client") return <ClientCodes data={await loadCodes(account, month, CLIENT.email)} here="/preview/solutions/fawry?as=client" setStatus={pay} />;
-  return <FawryPage account={account} data={await loadCodes(account, month)} here="/preview/solutions/fawry" actions={{ add, status, remove }} />;
+  if (as === "client") {
+    return (
+      <>
+        <ClientBalance account={account} />
+        <ClientCodes data={await loadCodes(account, month, CLIENT.email)} here="/preview/solutions/fawry?as=client" setStatus={pay} />
+      </>
+    );
+  }
+  return <FawryPage account={account} data={await loadCodes(account, month)} here="/preview/solutions/fawry" setSafe={safe} actions={{ add, status, remove }} />;
 }

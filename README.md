@@ -246,11 +246,16 @@ Supabase). Locally, without the service-role key, `/preview/solutions/fawry`
 has both sides over `.data/fawry.json` (`?as=client` for the client's).
 
 On the client's own Slack (`lib/fawry/alerts.ts`): every new code, with its number and amount,
-and a warning when an account's balance on Meta is under 20,000, checked with
-the hourly read and said again once a day while it stays low. Both go to the
+and a warning when an account's balance on Meta is under its safe balance,
+checked with the hourly read and said again once a day while it stays low. Both go to the
 channel of that client's incoming webhook, `SLACK_FAWRY_WEBHOOK_<SLUG>` (Vercel,
 Production); an account without one is told nothing. The warning also needs
 `supabase/migrations/0009_notifications.sql`.
+
+The safe balance is a number per account that the team sets on the account's
+page (`fw_accounts.safe_balance`, `supabase/migrations/0010_safe_balance.sql`,
+to be run before this is deployed); with none there is no warning. The client
+sees the balance above their codes, in red under it.
 
 **The client's bell** (`components/portal/Bell.tsx`, `lib/portal/notices.ts`):
 codes to pay, resources wanted, unpaid invoices, meetings of the next two

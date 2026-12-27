@@ -4,7 +4,7 @@ import { FawryPage } from "@/components/fawry/FawryPage";
 import { FAWRY } from "@/lib/solutions/registry";
 import { requireSolution } from "@/lib/solutions/team";
 import { fawryAccounts, loadCodes } from "@/lib/fawry/data";
-import { codeStatus, newCode, removeCode } from "../actions";
+import { codeStatus, newCode, removeCode, safeBalance } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,6 +27,7 @@ export default async function FawryAccountPage({
       account={account}
       data={await loadCodes(account, month)}
       here={here}
+      setSafe={safeBalance.bind(null, slug)}
       actions={{
         add: newCode.bind(null, slug),
         status: codeStatus.bind(null, slug),

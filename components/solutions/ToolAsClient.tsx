@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Empty, PageHead } from "@/components/portal/Bits";
+import { ClientBalance } from "@/components/fawry/ClientBalance";
 import { ClientCodes } from "@/components/fawry/ClientCodes";
 import { fawryAccounts, loadCodes } from "@/lib/fawry/data";
 import { previewHref } from "@/lib/portal/nav";
@@ -15,7 +16,10 @@ export async function ToolAsClient({ tools, base, tab, month, customerId }: { to
       <>
         <PageHead title="شحن الإعلانات" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />
         {account ? (
-          <ClientCodes data={await loadCodes(account, month)} here={previewHref(base, CLIENT_PAGE[FAWRY])} />
+          <>
+            <ClientBalance account={account} />
+            <ClientCodes data={await loadCodes(account, month)} here={previewHref(base, CLIENT_PAGE[FAWRY])} />
+          </>
         ) : (
           <Empty>مفيش حساب أكواد مربوط بالعميل ده، فالصفحة مش هتفتح له.</Empty>
         )}
