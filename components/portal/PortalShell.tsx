@@ -69,6 +69,7 @@ export function PortalShell({
   withheld = [],
   tools = null,
   admin,
+  team = false,
   name,
   children,
   viewer = false,
@@ -82,6 +83,8 @@ export function PortalShell({
   /** The solutions this client has: a link of their own in the menu. */
   tools?: ToolsLink;
   admin: boolean;
+  /** On KMPN's team, and linked to a client too: a way to the other clients. */
+  team?: boolean;
   name: string;
   children: React.ReactNode;
   /** Read-only: the director's "view as client" or the team's preview. */
@@ -95,6 +98,7 @@ export function PortalShell({
   /** The bell's list for a viewer; the client's own is asked for by the bell. */
   notices?: BellNotice[];
 }) {
+  const staff = admin ? { href: "/admin", label: "لوحة المدير" } : team ? { href: "/team", label: "كل العملاء" } : null;
   const routePath = usePathname();
   const path = currentPath ?? routePath;
   const linkFor = (href: string) => (base ? previewHref(base, href) : href);
@@ -221,12 +225,12 @@ export function PortalShell({
         </nav>
         {viewer ? null : (
           <div className="ps-items ps-bottom">
-            {admin ? (
-              <Link href="/admin" prefetch={false} className="ps-item">
+            {staff ? (
+              <Link href={staff.href} prefetch={false} className="ps-item">
                 <span className="ps-ico">
                   <Icon name="admin" />
                 </span>
-                <span className="ps-lab">لوحة المدير</span>
+                <span className="ps-lab">{staff.label}</span>
               </Link>
             ) : null}
             <Link
@@ -408,10 +412,10 @@ export function PortalShell({
               <span>حسابي</span>
             </Link>
           )}
-          {admin ? (
-            <Link href="/admin" prefetch={false} className="ps-row">
+          {staff ? (
+            <Link href={staff.href} prefetch={false} className="ps-row">
               <Icon name="admin" />
-              <span>لوحة المدير</span>
+              <span>{staff.label}</span>
             </Link>
           ) : null}
           <Link href="/" className="ps-row">

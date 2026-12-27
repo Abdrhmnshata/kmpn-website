@@ -7,6 +7,7 @@ import { deliveriesOf, listDeliveryComments } from "@/lib/portal/client-deliveri
 import { reportForCustomers } from "@/lib/reports/clients";
 import { ReportFrame } from "./ReportFrame";
 import { ClientDeliveries } from "./ClientDeliveries";
+import { TabStrip } from "./TabStrip";
 import { PageHead } from "./Bits";
 import { GuidesView, isGuide } from "./Guides";
 import { ComingSoon, DeliverablesView, SheetsView, isSheet } from "./V1Views";
@@ -163,11 +164,11 @@ export async function Deliveries({
         }
       />
       {tabs.length > 1 ? (
-        <nav className="dl-tabs" aria-label="أقسام التسليمات">
+        <TabStrip label="أقسام التسليمات" current={tabOf}>
           {tabs.map((t) => (
             <Tab key={t.key} href={href(t.key)} label={t.label} current={t.key === tabOf} className="dl-tab" />
           ))}
-        </nav>
+        </TabStrip>
       ) : null}
 
       {tabOf === "ads" ? (

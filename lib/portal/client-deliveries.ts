@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { unstable_cache } from "next/cache";
+import { unzip } from "@/lib/zip";
 import { deliverableKey, onlyPicked } from "./access";
 import {
   deliveryCustomerIds,
   isNotionConfigured,
+  notionCall,
   notionQuery,
   ticketsSource,
   type NotionPage,
@@ -22,14 +22,15 @@ import {
  *
  * This repository is public, so nothing here may be private. The entries
  * hold only titles, public addresses and Notion ids. A page or file the
- * team made (a blog, a map, a PDF) is served by /api/delivery from where it
- * really lives:
- *   production  a claude.ai artifact shared by link, its id in the
- *               server-only DELIVERY_ARTIFACT_<KEY> (e.g. ..._ARBAH_BLOG);
- *   next dev    a local copy in .data/deliveries/<key>/ (git-ignored).
- * A link that opens a client's file (a published Adobe link) is private
- * too: it sits in the server-only variable its option names (linkEnv).
- * Until its source is set, a deliverable, or that option, is not shown.
+ * team made (a blog, a map, a PDF) is served by /api/delivery from the
+ * "Files" of its row in Notion's "Client Deliverables":
+ *   a PDF          the row's first .pdf;
+ *   a whole site   its .zip, with index.html at the top;
+ *   a single page  its .html.
+ * So the team updates it by replacing the file there. A link that opens a
+ * client's file (a published Adobe link) is private too: it sits in the
+ * server-only variable its option names (linkEnv). Until its source is set,
+ * a deliverable, or that option, is not shown.
  *
  * Every deliverable takes comments. One with its own Notion page (`page`)
  * gets them there, like any other row of the portal. Without a page, or
@@ -62,14 +63,10 @@ type Base = {
   badge?: string;
   /** When it was handed over (YYYY-MM-DD). */
   date?: string;
-  /**
-   * Another deliverable's key whose source also holds this one's files, so a
-   * new file can join an artifact that is already shared and set up. Its own
-   * key when not given.
-   */
-  source?: string;
-  /** Its row in Notion's "Client Deliverables": where comments on it go. */
+  /** Its row in Notion's "Client Deliverables": where comments on it go, and its files. */
   page?: string;
+  /** The row that holds its files, when it is not `page` (one hidden from the portal's lists). */
+  filesRow?: string;
 };
 
 export type ClientDelivery = Base &
@@ -135,7 +132,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
         badge: "المسودة الأولى",
         date: "2026-12-14",
         lead: "عرض الباقات بأسعارها: اشتراكات الأنشطة الصغيرة والمتوسطة، والباقة المخصصة، والخدمات المنفصلة، والأنظمة المحاسبية.",
-        source: "arbah-profile", // its PDF sits in the profile's artifact
+        filesRow: "439c45aa-cc37-8027-8777-c655d557b782", // "Quotation"
         options: [
           {
             label: "ملف PDF",
@@ -154,7 +151,7 @@ const DELIVERIES: { customerIds: string[]; items: ClientDelivery[] }[] = [
         badge: "نسخة تجريبية",
         date: "2026-12-16",
         lead: "نظام يصدر منه فريقك عروض الأسعار لعملاء أرباح: تكتب بيانات العميل، فيخرج العرض بهوية أرباح، ومعه رابط يوافق منه العميل. الأسعار الحالية للتجربة حتى تؤكّدها.",
-        source: "arbah-profile", // the sample PDF sits in the profile's artifact
+        filesRow: "439c45aa-cc37-8053-b3ec-ce80e06c2177", // "Proposal system"
         options: [
           {
             // Opens in its own tab: the portal signs its staff in and refuses to be framed.
@@ -234,14 +231,14 @@ export function deliveriesOf(data: PortalData): ClientDelivery[] {
  * whose source is not set; null when nothing of it is left to show.
  */
 function readyToShow(item: ClientDelivery): ClientDelivery | null {
-  if (item.kind === "site") return item.url || hasSource(sourceOf(item)) ? item : null;
+  if (item.kind === "site") return item.url || hasFiles(item) ? item : null;
   if (item.kind !== "files") return item;
   const options = item.options.flatMap((o) => {
     if (o.linkEnv) {
       const href = process.env[o.linkEnv]?.trim();
       return href && /^https:\/\//.test(href) ? [{ ...o, href }] : [];
     }
-    return o.file && !hasSource(sourceOf(item)) ? [] : [o];
+    return o.file && !hasFiles(item) ? [] : [o];
   });
   return options.length ? { ...item, options } : null;
 }
@@ -298,7 +295,6 @@ export function openDeliveryLink(token: string) {
 
 /* ------------------------------------------------------------ source ---- */
 
-const ARTIFACT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SAFE_PATH = /^(?!.*\.\.)[\w-]+(\/[\w.-]+)*\.[a-z0-9]{2,5}$/i;
 
 /** May this file of the deliverable be served? Sites: any of their files; files: only those listed. */
@@ -309,45 +305,56 @@ export function servable(item: ClientDelivery, file: string) {
   return false;
 }
 
-/** The artifact a deliverable's files are served from, when its variable is set. */
-function artifactId(key: string) {
-  const id = process.env[`DELIVERY_ARTIFACT_${key.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`]?.trim().toLowerCase();
-  return id && ARTIFACT_ID.test(id) ? id : null;
+const filesRow = (item: ClientDelivery) => item.filesRow ?? item.page ?? null;
+
+/** Can this deliverable's files be served? */
+const hasFiles = (item: ClientDelivery) => filesRow(item) !== null && isNotionConfigured();
+
+/**
+ * The first file of these types on a Notion row, first type first. Notion's
+ * links to uploads end after an hour, so the row is read for a fresh one.
+ */
+async function rowFile(row: string, types: string[]): Promise<{ type: string; res: Response } | null> {
+  const page = await notionCall<NotionPage>(`pages/${row}`);
+  const files = page.properties.Files?.files ?? [];
+  for (const type of types) {
+    const url = files.find((f) => f.file && f.name?.toLowerCase().endsWith(`.${type}`))?.file?.url;
+    if (!url) continue;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`file of ${row}: HTTP ${res.status}`);
+    return { type, res };
+  }
+  return null;
 }
 
-/** The key a deliverable's files are kept under: its own, or the one it shares. */
-const sourceOf = (item: ClientDelivery) => item.source ?? item.key;
-
-/** Can this deliverable's files be served? Under next dev they come from .data. */
-const hasSource = (key: string) => process.env.NODE_ENV !== "production" || artifactId(key) !== null;
-
 /*
- * claude.ai puts its own runtime at the top of every page it serves, between
- * these two comments: its bridge to comments, storage and the claude.ai
- * frame. A page shown in the portal has none of those, so the runtime is
- * taken out and the client gets the page exactly as the team made it.
+ * A site's files, kept in memory for a few minutes: one visit asks for the
+ * page, its styles, its pictures and then its next pages.
  */
-const FRAME_RUNTIME = /<!-- frame-runtime -->[\s\S]*?<!-- \/frame-runtime -->/;
+const SITE_MS = 5 * 60 * 1000;
+const sites = new Map<string, { at: number; files: Promise<Map<string, Buffer>> }>();
 
-/** One file of a served deliverable: from its artifact, or (next dev) the local copy. */
+function siteFiles(row: string, entry: string): Promise<Map<string, Buffer>> {
+  const kept = sites.get(row);
+  if (kept && Date.now() - kept.at < SITE_MS) return kept.files;
+  const files = (async () => {
+    const found = await rowFile(row, ["zip", "html"]);
+    if (!found) return new Map<string, Buffer>();
+    const body = Buffer.from(await found.res.arrayBuffer());
+    return found.type === "zip" ? unzip(body) : new Map([[entry, body]]);
+  })();
+  sites.set(row, { at: Date.now(), files });
+  files.catch(() => sites.delete(row)); // a failed read is tried again next time
+  return files;
+}
+
+/** One file of a served deliverable, from its Notion row; null when the row has none. */
 export async function readDeliveryFile(item: ClientDelivery, file: string): Promise<Response | null> {
-  const key = sourceOf(item);
-  const id = artifactId(key);
-  if (id) {
-    const res = await fetch(`https://${id}.frame.claudeusercontent.com/_f/latest/${file}`, {
-      next: { revalidate: 300, tags: [`delivery-${key}`] },
-    });
-    if (!res.ok) return null;
-    if (!/\.html?$/i.test(file)) return res;
-    return new Response((await res.text()).replace(FRAME_RUNTIME, ""));
-  }
-  if (process.env.NODE_ENV === "production") return null;
-  try {
-    const body = await readFile(path.join(process.cwd(), ".data", "deliveries", key, ...file.split("/")));
-    return new Response(new Uint8Array(body));
-  } catch {
-    return null;
-  }
+  const row = filesRow(item);
+  if (!row || !isNotionConfigured()) return null;
+  if (item.kind !== "site") return (await rowFile(row, ["pdf"]))?.res ?? null;
+  const body = (await siteFiles(row, item.entry ?? "index.html")).get(file);
+  return body ? new Response(new Uint8Array(body)) : null;
 }
 
 /* ---------------------------------------------------------- timeline ---- */
