@@ -98,6 +98,14 @@ export async function unlinkEmail(_: AdminState, form: FormData): Promise<AdminS
   }
 }
 
+/** Whether the account with this address was given a solution that holds this client's data. */
+async function hasSolution(client: string, email: string): Promise<boolean> {
+  const [signups, choices] = await Promise.all([listSignups(), solutionChoices()]);
+  const account = signups?.find((s) => s.email.toLowerCase() === email);
+  const given = account ? choices.given(account.id) : [];
+  return choices.ofClient(client).some((s) => given.includes(s.id));
+}
+
 /**
  * The solutions chosen while linking an account to a client: `give` ticked,
  * `keep` left unticked, which takes back one it was given before. Only ones
@@ -122,8 +130,9 @@ async function giveWithLink(form: FormData, client: string, email: string, by: s
 
 /**
  * What one account sees of one client, linking them when they were not: all
- * the client sees ("all"), or some sections, and of its resources and
- * deliverables all or only some ("some").
+ * the client sees ("all"), some sections, and of its resources and
+ * deliverables all or only some ("some"), or no section, only the solutions
+ * it is given ("none").
  * One write, so a new account never opens more than it was given.
  */
 export async function saveAccess(_: AdminState, form: FormData): Promise<AdminState> {
@@ -133,7 +142,7 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
   const scope = field(form, "scope");
   if (!id) return { error: "اختار العميل." };
   if (!EMAIL.test(email)) return { error: "الإيميل مش مظبوط." };
-  if (scope !== "all" && scope !== "some") return { error: "اختار هيشوف إيه." };
+  if (scope !== "all" && scope !== "some" && scope !== "none") return { error: "اختار هيشوف إيه." };
 
   const sections = sectionsIn(form);
   if (scope === "some" && !sections.length) return { error: "اختار قسم واحد على الأقل." };
@@ -141,7 +150,12 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
   try {
     const client = await getClient(id);
     if (!client) return { error: "العميل ده مش موجود في KC." };
-    let access: AccountAccess | null = null;
+    const linked = client.emails.includes(email);
+    // Nothing at all would leave them an empty portal.
+    if (scope === "none" && !form.getAll("give").length && !(linked && (await hasSolution(id, email)))) {
+      return { error: "كده مش هيشوف حاجة. علّم له على حل واحد على الأقل الأول." };
+    }
+    let access: AccountAccess | null = scope === "none" ? { sections: [], resources: null, deliverables: null } : null;
     if (scope === "some") {
       const picked = (name: string, valid: (key: string) => boolean) =>
         field(form, `${name}s`) === "some" ? [...new Set(form.getAll(name).map(String).filter(valid))] : null;
@@ -154,7 +168,6 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
       }
       access = { sections, resources, deliverables };
     }
-    const linked = client.emails.includes(email);
     await setClientAccounts(
       id,
       linked

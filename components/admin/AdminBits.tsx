@@ -11,7 +11,7 @@ const counted = (n: number, one: string, two: string, few: string) =>
 /** What an account sees of its client, in a few words; `open`: the client's own sections. */
 export function accessLabel(access: AccountAccess | null, open: readonly Section[]): string {
   if (!access) return "الكل";
-  if (!access.sections.length) return "مقفول";
+  if (!access.sections.length) return "من غير أقسام";
   const names = access.sections.map((s) =>
     s === "resources" && access.resources
       ? counted(access.resources.length, "مورد", "موردين", "موارد")

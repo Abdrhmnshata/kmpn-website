@@ -86,6 +86,12 @@ export function SignupRow({
           .filter((s) => !person.solutions.some((mine) => mine.id === s.id))
           .map((s) => ({ ...s, on: person.given.includes(s.id) }));
 
+  /** What it sees of a client, in a few words: by its solutions when it has no section. */
+  const sees = (client: ClientChoice, access: AccountAccess | null) => {
+    const has = client.solutions.filter((s) => person.given.includes(s.id)).map((s) => s.label);
+    return access && !access.sections.length && has.length ? `${has.join(" و")} بس` : accessLabel(access, client.open);
+  };
+
   const block = (client: ClientChoice, access: AccountAccess | null, isLinked: boolean) => (
     <section key={client.id} className="a-person-client">
       {isLinked && (linked.length > 1 || adding || all) ? <h3>{client.company}</h3> : null}
@@ -131,7 +137,7 @@ export function SignupRow({
                   : linked.map(({ client, access }, i) => (
                       <span key={client.id}>
                         {i ? "، " : ""}
-                        <bdi>{client.company}</bdi> · {accessLabel(access, client.open)}
+                        <bdi>{client.company}</bdi> · {sees(client, access)}
                       </span>
                     ))}
               </span>

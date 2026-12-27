@@ -4,6 +4,8 @@ import { currentClient, portalData } from "@/lib/portal/session";
 import { DashboardView } from "@/components/portal/Views";
 import { isAdminEmail, isTeamMember } from "@/lib/admin/auth";
 import { partnerFor } from "@/lib/partners/notion";
+import { onlyTools } from "@/lib/portal/nav";
+import { myTools, toolsLink } from "@/lib/solutions/shares";
 
 export default async function Dashboard() {
   const [client, data] = await Promise.all([currentClient(), portalData()]);
@@ -19,6 +21,8 @@ export default async function Dashboard() {
   // Notion not answering must not take the client's own page down.
   const partner = client.verified ? await partnerFor(client.email).catch(() => null) : null;
   if (partner && !data.linked && !data.unread) redirect("/partner");
+  const instead = data.linked && !data.open.length ? onlyTools(data.open, toolsLink(await myTools())) : null;
+  if (instead && !partner) redirect(instead);
   const dashboard = (
     <DashboardView
       name={client.firstName}

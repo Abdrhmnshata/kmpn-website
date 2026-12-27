@@ -125,12 +125,16 @@ export const PORTAL_RAIL: RailItem[] = [
 /** Only for a client the director shared a solution with (lib/solutions/shares.ts). */
 export type ToolsLink = { label: string; href: string } | null;
 
+/** The page that stands for the home when an account has no section at all, only solutions: its home would be empty. */
+export const onlyTools = (open: readonly string[], tools: ToolsLink) => (tools && !open.length ? tools.href : null);
+
 /**
  * The rail without what this account was not given. A group left with one
  * page becomes that page: «المالية» over nothing but the contracts becomes
  * «العقود».
  */
 export function railFor(open: readonly string[], withheld: readonly string[], tools: ToolsLink = null): RailItem[] {
+  if (tools && onlyTools(open, tools)) return [{ key: "tools", icon: "tools", ...tools }];
   if (tools) return [...railFor(open, withheld), { key: "tools", icon: "tools", ...tools }];
   if (!withheld.length) return PORTAL_RAIL;
   return PORTAL_RAIL.flatMap((item) => {
