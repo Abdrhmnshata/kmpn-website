@@ -20,6 +20,8 @@ export type CreativeRow = {
   /** Addresses the browser loads them from. */
   cover: string | null;
   video: string | null;
+  /** The video's length in seconds, once it is known. */
+  length: number | null;
   active: boolean;
   cur: Totals;
   prev: Totals | null;
@@ -87,6 +89,7 @@ export async function loadCreativeSummary(slug: string, rangeId?: string): Promi
       format: c.format,
       cover: c.cover,
       video: c.videoAd ? `/api/solutions/creative-video/${c.videoAd}` : null,
+      length: c.length,
       active: c.active,
       cur: c.now,
       prev: c.before,

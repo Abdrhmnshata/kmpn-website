@@ -30,6 +30,8 @@ export type Creative = {
   cover: string | null;
   /** An ad to play the video through (see the video route), when there is a video. */
   videoAd: string | null;
+  /** That video's length in seconds, once it is known. */
+  length: number | null;
   active: boolean;
   launched: string | null;
   headline: string;
@@ -162,6 +164,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
     if (t.spend <= 0) continue;
     const bySpend = [...list].sort((a, b) => spend(b) - spend(a));
     const top = bySpend[0];
+    const withVideo = bySpend.find((a) => a.videoId);
     // Only days this creative ran in: one that is new has nothing before it.
     const old = was && list.some((a) => was.has(a.adId)) ? sum(was, list) : null;
     creatives.push({
@@ -170,7 +173,8 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
       format: top.format,
       thumb: bySpend.find((a) => a.thumb)?.thumb ?? null,
       cover: null,
-      videoAd: bySpend.find((a) => a.videoId)?.adId ?? null,
+      videoAd: withVideo?.adId ?? null,
+      length: withVideo?.videoLength ?? null,
       active: list.some((a) => a.status === "ACTIVE"),
       launched: list.map((a) => a.launched).filter((d) => d !== null).sort()[0] ?? null,
       headline: bySpend.find((a) => a.headline)?.headline ?? "",

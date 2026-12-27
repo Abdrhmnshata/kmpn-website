@@ -219,7 +219,9 @@ creative performs, per ad account.
   are read again each time, because Meta adds purchases to past days. Today's
   hours show under «النهارده» only; every other period ends with the last whole
   day. Covers are copied to the private
-  `creative-media` bucket; videos play from Meta.
+  `creative-media` bucket; videos play from Meta. Meta's link to a file is kept
+  for a few hours (`lib/creative/video.ts`), because Meta answers the whole app
+  about 200 such questions an hour; each run also asks for a few videos' lengths.
 - **Ads that show the same video, image or catalog are one creative.** Only
   sales campaigns count, unless «اعرض كل الحملات» is on.
 - **Verdicts** (كسبان، زوّد ميزانيته، بيتعب، راجعه…) are fixed rules in

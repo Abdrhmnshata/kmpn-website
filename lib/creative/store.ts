@@ -37,6 +37,8 @@ export type Store = {
   saveStubs(accountId: string, ads: AdStub[]): Promise<void>;
   saveAds(accountId: string, ads: AdPatch[]): Promise<void>;
   saveDays(accountId: string, rows: DayRow[]): Promise<void>;
+  /** Only the length of each ad's video. */
+  saveLengths(accountId: string, ads: Pick<Ad, "adId" | "videoLength">[]): Promise<void>;
   /** Sets the cover of every ad that shows this creative. */
   saveThumb(accountId: string, creativeKey: string, path: string): Promise<void>;
   putMedia(path: string, bytes: Uint8Array, type: string): Promise<void>;
@@ -289,6 +291,12 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
         "cr_days",
         rows.map(({ adId, day, ...t }) => ({ ad_id: adId, account_id: accountId, day, ...t })),
         "ad_id,day",
+      ),
+    saveLengths: (accountId, ads) =>
+      upsert(
+        "cr_ads",
+        ads.map((a) => ({ ad_id: a.adId, account_id: accountId, video_length: a.videoLength })),
+        "ad_id",
       ),
     async saveThumb(accountId, key, path) {
       const { error } = await db

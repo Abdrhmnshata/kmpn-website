@@ -20,6 +20,12 @@ const SORTS: { key: Sort; label: string }[] = [
 ];
 const PAGE = 24;
 
+/** 86.4 → 1:26 */
+const clock = (length: number) => {
+  const s = Math.round(length);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
 export function CreativeGrid({
   creatives,
   currency,
@@ -115,6 +121,12 @@ export function CreativeGrid({
                   {c.format === "video" && c.video ? <span className="lib-play" aria-hidden="true" /> : null}
                   <span className="cr-badge">
                     {FORMAT[c.format]}
+                    {c.length ? (
+                      <>
+                        {" · "}
+                        <bdi className="num">{clock(c.length)}</bdi>
+                      </>
+                    ) : null}
                   </span>
                   {c.active ? <span className="cr-live">نشط</span> : null}
                 </span>
@@ -246,6 +258,7 @@ function CreativeDialog({
           <div className="lib-info">
             <div className="lib-tags">
               <span className="lib-tag">{FORMAT[c.format]}</span>
+              {c.length ? <span className="lib-tag num">{clock(c.length)}</span> : null}
               {c.active ? <span className="lib-tag lib-tag-live">نشط في الإعلانات الآن</span> : null}
               <span className={`lib-tag cr-tag-${roasTone(m.roas, target, floor) || "none"}`}>
                 العائد {fmtRoas(m.roas)}
