@@ -220,9 +220,11 @@ export function FawryBoard({
               </div>
             </dl>
           </section>
-          {s.drift && actions ? (
+          {actions && (s.drift || !data.compared) ? (
             <p className="fw-drift">
-              {s.drift > 0 ? (
+              {!data.compared ? (
+                "عشان نعرف أي كود مدفوع لسه ما وصلش ميتا، ابدأ المقارنة في وقت كل الأكواد المدفوعة فيه وصلت."
+              ) : s.drift > 0 ? (
                 <>
                   <b className="num">{nf(s.drift)}</b> جنيه اتدفعوا ولسه ما وصلوش ميتا. محسوبين في الخطة تحت.
                 </>
@@ -243,7 +245,7 @@ export function FawryBoard({
                   update();
                 }}
               >
-                تجاهل الفرق
+                {data.compared ? "تجاهل الفرق" : "ابدأ المقارنة"}
               </button>
             </p>
           ) : null}

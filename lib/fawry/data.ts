@@ -94,6 +94,8 @@ const COLUMNS = "A:J";
 
 export type Fawry = {
   summary: Summary | null;
+  /** A comparison point is set; without one, paid codes still on their way cannot be told. */
+  compared: boolean;
   month: string;
   months: string[];
   days: MonthDay[] | null;
@@ -151,6 +153,7 @@ export async function loadFawry(account: FawryAccount, wanted?: string): Promise
 
   return {
     summary: typeof money !== "string" && spend && !sheet.problem ? summarize(sheet.rows, money, spend, account.base, clock) : null,
+    compared: account.base !== null,
     month,
     months,
     days: spend && !sheet.problem ? monthOf(sheet.rows, spend, month) : null,
