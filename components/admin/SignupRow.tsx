@@ -29,6 +29,13 @@ export type SignupPerson = {
 };
 
 /**
+ * «كل العملاء» in the list of clients: KMPN's team, which opens every portal
+ * from /team, one at a time. Not a link to each client: a portal of all of
+ * them at once takes more calls than Notion allows.
+ */
+const EVERY = "every";
+
+/**
  * One signed-up account on one line; a click opens, in place, the clients it
  * belongs to and what it sees of each. A closed row keeps the choices made in
  * it until the page is left.
@@ -56,14 +63,15 @@ export function SignupRow({
 
   const has = new Set(linked.map((l) => l.client.id));
   // Once it is linked, the client is in `linked`, and the choice is done.
-  if (asked && has.has(asked)) setAsked("");
+  const all = team || admin;
+  if (asked && (has.has(asked) || (all && asked === EVERY))) setAsked("");
   const rest = clients.filter((c) => !has.has(c.id));
   const adding = rest.find((c) => c.id === asked);
   const waiting = verified && !team && !admin && !linked.length;
 
   const block = (client: ClientChoice, access: AccountAccess | null, isLinked: boolean) => (
     <section key={client.id} className="a-person-client">
-      {isLinked && (linked.length > 1 || adding) ? <h3>{client.company}</h3> : null}
+      {isLinked && (linked.length > 1 || adding || all) ? <h3>{client.company}</h3> : null}
       <AccessForm email={email} client={client} access={access} linked={isLinked}>
         {isLinked ? (
           <>
@@ -98,8 +106,9 @@ export function SignupRow({
             {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
             {waiting ? <Status label="مستني ربط" tone="warn" /> : null}
             {team || admin ? <Status label="الفريق" tone="info" /> : null}
-            {linked.length ? (
+            {all || linked.length ? (
               <span className="p-meta">
+                {all ? `كل العملاء${linked.length ? "، " : ""}` : null}
                 {linked.length > 2
                   ? `${linked.length} عملاء`
                   : linked.map(({ client, access }, i) => (
@@ -121,6 +130,18 @@ export function SignupRow({
 
       {seen ? (
         <div id={panel} className="a-person-panel" hidden={!open}>
+          {all ? (
+            <section className="a-person-client">
+              <h3>كل العملاء</h3>
+              <p className="p-meta">
+                بيفتح بوابة أي عميل من{" "}
+                <Link href="/team" prefetch={false} className="p-link">
+                  صفحة الفريق
+                </Link>
+                ، للقراءة.
+              </p>
+            </section>
+          ) : null}
           {/* One keyed list: the form just used to link stays in place, with its message. */}
           {[
             ...linked.map(({ client, access }) => block(client, access, true)),
@@ -133,6 +154,7 @@ export function SignupRow({
                 aria-label={linked.length ? "عميل كمان" : "العميل"}
               >
                 <option value="">{linked.length ? "+ عميل كمان" : "اختار العميل"}</option>
+                {all ? null : <option value={EVERY}>كل العملاء</option>}
                 {rest.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.company}
@@ -142,6 +164,14 @@ export function SignupRow({
             ) : null,
             adding ? block(adding, null, false) : null,
           ]}
+          {asked === EVERY ? (
+            <section className="a-person-client">
+              <p className="p-meta">
+                لفريق كامبين بس: <bdi dir="ltr">{email}</bdi> هيشوف بوابات كل العملاء.
+              </p>
+              <TeamToggle id={id} team={false} every />
+            </section>
+          ) : null}
           {person.solutions.length ? <SolutionPicks account={id} solutions={person.solutions} /> : null}
           <div className="a-person-foot">
             <p className="p-meta">
@@ -153,7 +183,7 @@ export function SignupRow({
                 </span>
               ))}
             </p>
-            {verified && !admin ? <TeamToggle id={id} team={team} /> : null}
+            {verified && !admin && asked !== EVERY ? <TeamToggle id={id} team={team} /> : null}
           </div>
         </div>
       ) : null}

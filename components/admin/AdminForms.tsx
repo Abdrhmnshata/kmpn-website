@@ -24,16 +24,23 @@ function Result({ state }: { state: AdminState }) {
   return <Notice error={state.error} message={state.ok ? state.message : undefined} />;
 }
 
-/** A signed-up account: put it on KMPN's team (every client's portal, read-only) or take it off. */
-export function TeamToggle({ id, team }: { id: string; team: boolean }) {
+/**
+ * A signed-up account: put it on KMPN's team (every client's portal, read-only) or take it off.
+ * `every`: the same, as the answer to «كل العملاء» in the list of clients.
+ */
+export function TeamToggle({ id, team, every = false }: { id: string; team: boolean; every?: boolean }) {
   const [state, action] = useActionState<AdminState, FormData>(setTeam, {});
   return (
     <form action={action} className="a-inline">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="team" value={team ? "0" : "1"} />
-      <button type="submit" className="p-link a-reset">
-        {team ? "شيله من الفريق" : "ضيفه لفريق كامبين"}
-      </button>
+      {every ? (
+        <Submit pending="لحظة…">افتحله كل العملاء</Submit>
+      ) : (
+        <button type="submit" className="p-link a-reset">
+          {team ? "شيله من الفريق" : "ضيفه لفريق كامبين"}
+        </button>
+      )}
       <Result state={state} />
     </form>
   );

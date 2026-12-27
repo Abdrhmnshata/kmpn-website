@@ -41,7 +41,7 @@ import { isClientResource, type CommentKind } from "./format";
  *   resources     and tickets are read only when open for the client, see
  *                 openFor in ./layer.ts);
  *   projects      for some clients, the shared "Client Projects" instead
- *                 (SHARED_PROJECTS), and their resources likewise;
+ *                 (SHARED_PROJECTS), and their meetings and resources likewise;
  *   deliverables  also the rows of the shared "Client Deliverables" related to
  *                 the customer, not ticked Hide from Portal;
  *   invoices      "Portal - Invoices" rows related to the customer, not Draft;
@@ -100,10 +100,13 @@ const SHARED_PROJECTS = new Set([
 ]);
 
 /**
- * The same for meetings, and what links a meeting to its projects. Nobody
- * yet: a client joins once their meetings are all in "Client Meetings".
+ * The same for meetings, and what links a meeting to its projects. A client
+ * joins once their meetings are all in "Client Meetings".
  */
-const SHARED_MEETINGS = new Set<string>([]);
+const SHARED_MEETINGS = new Set([
+  "41bc45aa-cc37-808c-98fb-cece1ecc3048",
+  "381c45aa-cc37-8045-803e-e170a3109eaf",
+]);
 
 const token = () => process.env.NOTION_PORTAL_TOKEN?.trim() ?? "";
 
@@ -1472,7 +1475,7 @@ function remembered(
   const outside = AsyncLocalStorage.snapshot();
   let walks: ReturnType<typeof walksOf> | undefined;
   const read = keepComplete(
-    ["portal-data-v17", key],
+    ["portal-data-v18", key],
     DATA_SECONDS,
     async () => {
       walks ??= outside(() => walksOf(key, homes));

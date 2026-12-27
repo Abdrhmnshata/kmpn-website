@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { currentClient, portalAccess } from "@/lib/portal/session";
+import { currentClient, onTeam, portalAccess } from "@/lib/portal/session";
 import { isAdminEmail } from "@/lib/admin/auth";
 import { myTools, toolsLink } from "@/lib/solutions/shares";
 import { PortalShell } from "@/components/portal/PortalShell";
@@ -18,11 +18,18 @@ export const metadata: Metadata = {
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const client = await currentClient(); // redirects to /login when signed out
   const admin = client.verified && isAdminEmail(client.email);
-  const [{ open, withheld }, tools] = await Promise.all([portalAccess(), myTools()]);
+  const [{ open, withheld }, tools, team] = await Promise.all([portalAccess(), myTools(), onTeam()]);
   return (
     <div className="page ps-page">
       <VisitPing />
-      <PortalShell open={open} withheld={withheld} tools={toolsLink(tools)} admin={admin} name={client.firstName}>
+      <PortalShell
+        open={open}
+        withheld={withheld}
+        tools={toolsLink(tools)}
+        admin={admin}
+        team={client.verified && team}
+        name={client.firstName}
+      >
         <div className="container portal portal-wide">
           <div className="portal-main">{children}</div>
         </div>

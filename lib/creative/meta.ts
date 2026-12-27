@@ -37,15 +37,15 @@ function reasonOf(e: GraphError): MetaReason {
   return "failed";
 }
 
-async function graph<T>(path: string, params: Record<string, string>): Promise<T> {
-  if (!token()) throw new MetaError("setup", "META_ACCESS_TOKEN is not set");
+async function graph<T>(path: string, params: Record<string, string>, as = token()): Promise<T> {
+  if (!as) throw new MetaError("setup", "META_ACCESS_TOKEN is not set");
   const url = `${BASE}/${path}?${new URLSearchParams(params)}`;
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     let body: (T & { error?: GraphError }) | null;
     try {
       res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token()}` },
+        headers: { Authorization: `Bearer ${as}` },
         cache: "no-store",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -360,10 +360,29 @@ export async function fetchAds(metaId: string, ids: string[]): Promise<AdDetails
 
 /* ------------------------------------------------------------- media ---- */
 
+/**
+ * A video posted on a Facebook Page may be handed out to that Page's own token
+ * only. Ours can ask for one when the system user has the Page and the token
+ * has `pages_show_list` and `pages_read_engagement`.
+ */
+async function sourceFromPage(videoId: string): Promise<string | null> {
+  try {
+    const { from } = await graph<{ from?: { id?: string } }>(videoId, { fields: "from{id}" });
+    if (!from?.id) return null;
+    const page = await graph<{ access_token?: string }>(from.id, { fields: "access_token" });
+    if (!page.access_token) return null;
+    return https((await graph<{ source?: string }>(videoId, { fields: "source" }, page.access_token)).source);
+  } catch (err) {
+    console.error("[creative] page video:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /** Where a video can be played from right now, or null when the token may not see it. */
 export async function videoSource(videoId: string): Promise<{ url: string | null; length: number | null }> {
   const v = await graph<{ source?: string; length?: number }>(videoId, { fields: "source,length" });
-  return { url: https(v.source), length: typeof v.length === "number" ? v.length : null };
+  const url = https(v.source) ?? (await sourceFromPage(videoId));
+  return { url, length: typeof v.length === "number" ? v.length : null };
 }
 
 const META_HOST = /(^|\.)(fbcdn\.net|facebook\.com|cdninstagram\.com|fbsbx\.com)$/;

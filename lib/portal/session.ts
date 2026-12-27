@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getAuthClient, requireUser } from "@/lib/supabase/auth";
 import { sessionClaims } from "@/lib/supabase/claims";
+import { TEAM_FLAG } from "@/lib/supabase/admin";
 import type { Section } from "./layer";
 import { getPortalAccess, getPortalData } from "./notion";
 
@@ -12,6 +13,12 @@ export const currentClient = cache(() => requireUser());
 export const currentAccountId = cache(async (): Promise<string | null> => {
   const supabase = await getAuthClient();
   return supabase ? ((await sessionClaims(supabase))?.id ?? null) : null;
+});
+
+/** Whether the session says KMPN's team. Only for showing the link to /team, which asks the auth server itself. */
+export const onTeam = cache(async (): Promise<boolean> => {
+  const supabase = await getAuthClient();
+  return supabase ? (await sessionClaims(supabase))?.app[TEAM_FLAG] === true : false;
 });
 
 /**

@@ -30,6 +30,13 @@ const TYPES: Record<string, string> = {
 
 const notFound = () => new Response("Not found", { status: 404 });
 
+/** Shown in the preview's frame, or on its own: the client reads this one. */
+const unavailable = () =>
+  new Response(
+    `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>الملف غير متاح الآن</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;font:500 16px/1.8 system-ui,sans-serif;color:#444;background:#fff;text-align:center"><p>تعذّر فتح الملف الآن. حدّث الصفحة بعد دقيقة.</p></body></html>`,
+    { status: 502, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } },
+  );
+
 export async function GET(_: Request, { params }: { params: Promise<{ token: string; path: string[] }> }) {
   const { token, path } = await params;
   const found = openDeliveryLink(token);
@@ -40,11 +47,17 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const type = TYPES[ext];
   if (!type) return notFound();
 
-  const upstream = await readDeliveryFile(found.item, file).catch((err) => {
+  let upstream: Response | null;
+  try {
+    upstream = await readDeliveryFile(found.item, file);
+  } catch (err) {
     console.error(`[delivery:${found.item.key}]`, err);
-    return null;
-  });
-  if (!upstream) return notFound();
+    return unavailable();
+  }
+  if (!upstream) {
+    console.error(`[delivery:${found.item.key}] no ${file} on its Notion row`);
+    return ext === "html" || ext === "pdf" ? unavailable() : notFound();
+  }
 
   const headers: Record<string, string> = {
     "content-type": type,

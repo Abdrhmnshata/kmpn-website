@@ -147,10 +147,11 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
     `lib/portal/client-deliveries.ts` lists for it (a timeline read from a
     Notion database, ready files, a landing page, a blog…), then the Notion
     rows of the type *Guidelines* and of the type *Sheets*. Pages and files
-    the team made are served by `/api/delivery` from a claude.ai artifact
-    shared by link, its id in `DELIVERY_ARTIFACT_<KEY>`; private links sit
-    in `DELIVERY_URL_…` (see `.env.example`). Under `next dev` they come from
-    `.data/deliveries/<key>/` (git-ignored). Each deliverable takes
+    the team made are served by `/api/delivery` from the *Files* of their
+    row in *Client Deliverables* (a PDF, a single `.html`, or a site as a
+    `.zip` with `index.html` at the top), so replacing the file there updates
+    the portal; private links sit in `DELIVERY_URL_…` (see `.env.example`).
+    Each deliverable takes
     comments: *Portal - Support Tickets* rows titled «تعليق على «…»», kept
     out of الدعم الفني; the team answers in *Reply*.
   *Portal - Invoices* lives on the Notion page *Client Portal - بوابة
