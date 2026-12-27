@@ -103,6 +103,7 @@ export function ReceiveResource({ customer, resourceId }: { customer: string; re
 }
 
 export function ResourceRow({
+  anchor,
   resourceId,
   name,
   description,
@@ -113,6 +114,8 @@ export function ResourceRow({
   canUpload,
   waiting,
 }: {
+  /** The row's id on the page, for links straight to it. */
+  anchor?: string;
   resourceId: string;
   name: string;
   /** What is asked for, from Notion. */
@@ -350,7 +353,7 @@ export function ResourceRow({
     ) : null;
 
   return (
-    <article className={open && !sent ? "card p-row ru-row ru-row-open" : "card p-row ru-row"}>
+    <article id={anchor} className={open && !sent ? "card p-row ru-row ru-row-open" : "card p-row ru-row"}>
       <div className="p-row-main">
         <h2>{name}</h2>
         <ResourceText resourceId={resourceId} name={name} text={description} canEdit={canUpload && hasText} />

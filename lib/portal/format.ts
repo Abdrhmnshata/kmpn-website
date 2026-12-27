@@ -20,10 +20,10 @@ const lookup = (map: Record<string, Label>, raw: string): Label =>
   map[raw.trim().toLowerCase()] ?? [raw || "—", "off"];
 
 const PROJECT: Record<string, Label> = {
-  planning: ["تخطيط", "info"],
+  planning: ["قادم", "info"],
   "not started": ["لم يبدأ", "off"],
-  "in progress": ["جارٍ التنفيذ", "warn"],
-  active: ["جارٍ", "warn"],
+  "in progress": ["قيد التنفيذ", "warn"],
+  active: ["قيد التنفيذ", "warn"],
   "partially delivered": ["تسليم جزئي", "warn"],
   delivered: ["تم التسليم", "ok"],
   approved: ["معتمد", "ok"],
@@ -140,6 +140,10 @@ export const RESOURCE_TEXT_MAX = 6000;
 export const isDoneProject = (raw: string) =>
   ["delivered", "approved", "done"].includes(raw.trim().toLowerCase());
 
+/** Work has started and is not all delivered. */
+export const isRunningProject = (raw: string) =>
+  ["in progress", "active", "partially delivered"].includes(raw.trim().toLowerCase());
+
 export const CUSTOMER_STATUS: Record<string, Label> = {
   active: ["تعاقد ساري", "ok"],
   "in pipeline": ["قيد التجهيز", "info"],
@@ -208,6 +212,25 @@ export const formatMonth = (iso: string | null) => (iso ? MONTH.format(new Date(
 export function formatRange(start: string | null, end: string | null) {
   if (!start) return "";
   return end ? `${formatDate(start)} ← ${formatDate(end)}` : formatDate(start);
+}
+
+const DAY = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", timeZone: "UTC" });
+const DAY_YEAR = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "13 ديسمبر", for short lines: the year only on a day of another year over six months away. */
+export function formatDay(iso: string) {
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  const now = new Date();
+  const near = Math.abs(date.getTime() - now.getTime()) < 183 * 864e5;
+  return (near || date.getUTCFullYear() === now.getUTCFullYear() ? DAY : DAY_YEAR).format(date);
+}
+
+/** "1 – 13 ديسمبر", "6 ديسمبر – 20 يناير", "من 20 ديسمبر". */
+export function formatDays(start: string | null, end: string | null) {
+  if (!start) return "";
+  if (!end) return `من ${formatDay(start)}`;
+  if (start.slice(0, 10) === end.slice(0, 10)) return formatDay(start);
+  return `${start.slice(0, 7) === end.slice(0, 7) ? Number(start.slice(8, 10)) : formatDay(start)} – ${formatDay(end)}`;
 }
 
 export function formatMoney(amount: number | null, currency: string) {

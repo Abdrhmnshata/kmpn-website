@@ -584,38 +584,407 @@
   font-weight: 600;
 }
 
-.p-project {
-  padding: 18px 20px;
+/* «المشاريع»: one line per main project (components/portal/Projects.tsx). */
+.pj,
+.pj ~ .cd-item {
+  --pj-doing: #d98a00;
+  --pj-done: #2f9e5f;
+}
+
+[data-tw="dark"] .pj,
+[data-tw="dark"] .pj ~ .cd-item {
+  --pj-doing: #eeb044;
+  --pj-done: #43b877;
+}
+
+.pj {
+  /* The dot's width, and the room its line takes beside the text. */
+  --pj-dot: 26px;
+  --pj-rail: 40px;
+  container-type: inline-size;
   display: grid;
-  gap: 12px;
+  gap: 26px;
+  margin-top: 22px;
 }
 
-.p-project .p-row {
-  padding: 0;
+/* The timeline under it, in the same colours. */
+.pj ~ .cd-item .tl-row[data-status="todo"] :is(.tl-bar, .tl-point) {
+  background: var(--line2);
 }
 
-.p-subs {
-  list-style: none;
+.pj ~ .cd-item .tl-row[data-status="doing"] :is(.tl-bar, .tl-point) {
+  background: var(--pj-doing);
+}
+
+.pj ~ .cd-item .tl-row[data-status="done"] :is(.tl-bar, .tl-point) {
+  background: var(--pj-done);
+}
+
+.pj ul {
   margin: 0;
-  padding: 0 0 0 0;
-  padding-inline-start: 14px;
-  border-inline-start: 2px solid var(--line);
-  display: grid;
+  padding: 0;
+  list-style: none;
 }
 
-.p-subs li {
+.pj summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.pj summary::-webkit-details-marker {
+  display: none;
+}
+
+.pj summary,
+.pj-flat {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 6px 12px;
-  padding: 8px 0;
-  font-size: 14.5px;
+  gap: 12px;
+  min-height: 60px;
+  padding-block: 6px;
+}
+
+.pj summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.pj-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+/* A Latin name starts on the page's side, not on its own. */
+.pj-main bdi,
+.pj-chip bdi {
+  text-align: right;
+}
+
+.pj-name {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pj small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.pj-chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.18s;
+}
+
+.pj details[open] > summary > .pj-chev {
+  transform: rotate(180deg);
+}
+
+.pj-count {
+  flex: none;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--fg2);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pj-want {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pj-want::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Open, the line under it says the same. */
+.pj details[open] > summary > .pj-want {
+  visibility: hidden;
+}
+
+/* «مطلوب منك», everything asked of the client. */
+.pj-asked {
+  padding: 0 16px;
+  border: 1px solid var(--tint);
+  border-radius: 16px;
+  background: var(--tint-soft);
+}
+
+.pj-asked .pj-count {
+  background: var(--accent2);
+  color: var(--page);
+}
+
+.pj-asked li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--tint);
+  font-weight: 500;
+}
+
+.page a.pj-send {
+  flex: none;
+  padding: 7px 17px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--page);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page a.pj-send:hover {
+  background: var(--accent2);
+  color: var(--page);
+}
+
+/* A main project and the line under it. */
+.pj-line > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.pj-line h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.pj-line > header .p-meta {
+  flex: none;
+}
+
+.pj-stop {
+  position: relative;
+  padding-inline-start: var(--pj-rail);
+}
+
+/* The line, from the first dot to the last. */
+.pj-stop::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--pj-dot) / 2 - 1px);
+  width: 2px;
+  background: var(--line);
+}
+
+.pj-stop:first-child::before {
+  top: 30px;
+}
+
+.pj-stop:last-child::before {
+  bottom: auto;
+  height: 30px;
+}
+
+.pj-stop:first-child:last-child::before {
+  display: none;
+}
+
+.pj-stop > details[open] {
+  padding-bottom: 14px;
+}
+
+.pj-dot {
+  position: absolute;
+  z-index: 1;
+  top: 17px;
+  inset-inline-start: 0;
+  width: var(--pj-dot);
+  height: var(--pj-dot);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line2);
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.pj-dot-doing {
+  border: 7px solid var(--pj-doing);
+}
+
+.pj-dot-done {
+  border: 0;
+  background: var(--pj-done);
+}
+
+.pj-dot-done .pj-tick {
+  width: 15px;
+  height: 15px;
+  color: var(--page);
+}
+
+.pj-dot-none {
+  top: 24px;
+  inset-inline-start: 7px;
+  width: 12px;
+  height: 12px;
+  border: 0;
+  background: var(--line2);
+}
+
+.pj-tick {
+  flex: none;
+  color: var(--pj-done);
+}
+
+/* What opens under a project. */
+.pj-in {
+  padding: 6px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.pj-row {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0;
+}
+
+.pj-row + .pj-row,
+.pj-row + .pj-talk {
   border-top: 1px solid var(--line);
 }
 
-.p-subs li:first-child {
-  border-top: 0;
+.pj-row h3 {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pj-row-asked h3 {
+  color: var(--accent2);
+}
+
+.pj-row ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--page);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.pj-chip svg,
+.pj-chip small,
+.pj-chip .p-status {
+  flex: none;
+}
+
+.pj-chip small {
+  font-size: 13px;
+}
+
+.page a.pj-chip:hover {
+  border-color: var(--fg);
+  color: inherit;
+}
+
+.page a.pj-chip-asked,
+.page a.pj-chip-asked:hover {
+  border-color: var(--accent2);
+  background: var(--accent2);
+  color: var(--page);
+}
+
+a.pj-chip:focus-visible,
+.pj-send:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pj-talk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 11px 0;
+}
+
+/* «تم إنجازه». */
+.pj-done > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.pj-done summary,
+.pj-done .pj-flat {
+  align-items: flex-start;
+  min-height: 0;
+  gap: 10px;
+  padding-block: 10px;
+  font-weight: 500;
+}
+
+.pj-done .pj-tick,
+.pj-done .pj-chev {
+  margin-top: 3px;
+}
+
+.pj-done .pj-in {
+  margin-bottom: 12px;
+}
+
+@container (min-width: 620px) {
+  .pj-row {
+    grid-template-columns: 105px minmax(0, 1fr);
+  }
+
+  .pj-row h3 {
+    padding-top: 9px;
+  }
+}
+
+@container (max-width: 560px) {
+  .pj-want > span:first-child {
+    display: none;
+  }
+}
+
+/* A resource opened from its link on «المشاريع». */
+.ru-row {
+  scroll-margin-top: 110px;
 }
 
 .p-more {

@@ -40,6 +40,8 @@ import { isClientResource, type CommentKind } from "./format";
  *   meetings,     with only the fields the layer allows (meetings, resources
  *   resources     and tickets are read only when open for the client, see
  *                 openFor in ./layer.ts);
+ *   projects      for some clients, the shared "Client Projects" instead
+ *                 (SHARED_PROJECTS), and their resources likewise;
  *   deliverables  also the rows of the shared "Client Deliverables" related to
  *                 the customer, not ticked Hide from Portal;
  *   invoices      "Portal - Invoices" rows related to the customer, not Draft;
@@ -69,7 +71,11 @@ const DS = {
   // "Client Deliverables" on "Clients Portal - NEW - 2027": one database for every
   // client, each row linked to its KC customer in "Client".
   deliverables: process.env.NOTION_PORTAL_CENTRAL_DELIVERABLES_DS ?? "436c45aa-cc37-8105-8db5-000bbe018791",
-  // "Client Resources" on the same page, built the same way (see SHARED_RESOURCES).
+  // "Client Projects" on the same page, built the same way (see SHARED_PROJECTS).
+  projects: process.env.NOTION_PORTAL_CENTRAL_PROJECTS_DS ?? "436c45aa-cc37-8138-8940-000bdfd125bc",
+  // "Client Meetings" there too (see SHARED_MEETINGS).
+  meetings: process.env.NOTION_PORTAL_CENTRAL_MEETINGS_DS ?? "436c45aa-cc37-8137-9920-000b0785fa30",
+  // "Client Resources" there too (see SHARED_RESOURCES).
   resources: process.env.NOTION_PORTAL_CENTRAL_RESOURCES_DS ?? "436c45aa-cc37-816a-9906-000b279b585b",
   // "KMPN Dev Tasks" under Business Dev.
   contracts: process.env.NOTION_PORTAL_CONTRACTS_DS ?? "267c45aa-cc37-81c6-b4d9-000b23cc93b0",
@@ -82,6 +88,22 @@ const DS = {
  * the old rows, and has to be carried over first.
  */
 const SHARED_RESOURCES = new Set(["41bc45aa-cc37-808c-98fb-cece1ecc3048"]);
+
+/**
+ * The same for projects: clients whose projects come from the shared "Client
+ * Projects". Its rows name their parent project, and the shared resources and
+ * deliverables name their project, which is what fills a project's page.
+ */
+const SHARED_PROJECTS = new Set([
+  "41bc45aa-cc37-808c-98fb-cece1ecc3048",
+  "381c45aa-cc37-8045-803e-e170a3109eaf",
+]);
+
+/**
+ * The same for meetings, and what links a meeting to its projects. Nobody
+ * yet: a client joins once their meetings are all in "Client Meetings".
+ */
+const SHARED_MEETINGS = new Set<string>([]);
 
 const token = () => process.env.NOTION_PORTAL_TOKEN?.trim() ?? "";
 
@@ -119,6 +141,7 @@ export type Meeting = {
   status: string;
   date: string | null;
   company: string;
+  projects: string[];
 };
 
 export type Resource = {
@@ -127,6 +150,8 @@ export type Resource = {
   status: string;
   due: string | null;
   company: string;
+  /** The projects it belongs to, by Notion id ("Project" on the shared databases). */
+  projects: string[];
   /** What is asked for, from the row's "Description" text column (any name starting "Desc"). */
   description: string;
   /** The row's database has that column, so the client can write in it. */
@@ -158,6 +183,7 @@ export type Deliverable = {
   date: string | null;
   files: DeliverableFile[];
   company: string;
+  projects: string[];
 };
 
 export type Contract = {
@@ -703,14 +729,33 @@ async function walkSources(customer: Home): Promise<{ value: Sources; complete: 
 
 /* ---------------------------------------------------------------- read ---- */
 
-async function readProjects(ids: string[], company: string): Promise<Project[]> {
-  const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
+/**
+ * Rows of the shared projects database start with the client's initials
+ * ("OT - Discovery"), for the team's lists; the client reads the name without
+ * them. Only the initials most of the rows carry are taken off, so a project
+ * that is really called "UX - Audit" keeps its name.
+ */
+function withoutInitials(names: string[]): (name: string) => string {
+  const count = new Map<string, number>();
+  for (const name of names) {
+    const initials = name.match(/^[A-Z]{2} - /)?.[0];
+    if (initials) count.set(initials, (count.get(initials) ?? 0) + 1);
+  }
+  const common = [...count].find(([, n]) => n > names.length / 2)?.[0];
+  return (name) => (common && name.startsWith(common) ? name.slice(common.length).trim() : name);
+}
+
+/** The projects a row belongs to ("Project", a relation). */
+const projectsOf = (row: NotionPage) => (prop(row, "Project")?.relation ?? []).map((r) => r.id);
+
+function toProjects(rows: NotionPage[], company: string): Project[] {
+  const nameOf = withoutInitials(rows.map((row) => text(prop(row, "title"))));
   return rows
     .map((row) => {
       const dates = prop(row, "Dates")?.date ?? null;
       return {
         id: row.id,
-        name: text(prop(row, "title")),
+        name: nameOf(text(prop(row, "title"))),
         status: choice(prop(row, "Status")),
         start: dates?.start ?? null,
         end: dates?.end ?? null,
@@ -721,8 +766,7 @@ async function readProjects(ids: string[], company: string): Promise<Project[]> 
     .filter((p) => p.name && !hidden("projects", p.status));
 }
 
-async function readMeetings(ids: string[], company: string): Promise<Meeting[]> {
-  const rows = (await Promise.all(ids.map((id) => query(id)))).flat();
+function toMeetings(rows: NotionPage[], company: string): Meeting[] {
   return rows
     .map((row) => ({
       id: row.id,
@@ -730,6 +774,7 @@ async function readMeetings(ids: string[], company: string): Promise<Meeting[]> 
       status: choice(prop(row, "Status")),
       date: prop(row, "Meeting Date")?.date?.start ?? row.created_time,
       company,
+      projects: projectsOf(row),
     }))
     .filter((m) => m.name && !hidden("meetings", m.status))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -944,6 +989,7 @@ function toResources(rows: NotionPage[], company: string): Resource[] {
         status: choice(prop(row, "Status")),
         due: prop(row, "Due Date")?.date?.start ?? null,
         company,
+        projects: projectsOf(row),
         description: textKey ? text(row.properties[textKey]) : "",
         hasText: Boolean(textKey),
         files: filesKey ? filesOf(row.properties[filesKey]) : [],
@@ -1004,6 +1050,7 @@ function toDeliverables(rows: NotionPage[], company: string): Deliverable[] {
       date: prop(row, "Delivery Date")?.date?.start ?? null,
       files: filesOf(prop(row, "Files")).map((f) => toFile(f.name, f.url)),
       company,
+      projects: projectsOf(row),
     }))
     .filter((d) => d.name && !hidden("deliverables", d.status))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -1305,7 +1352,12 @@ async function build(
       const [projects, deliverables, meetings, resources] = await Promise.all([
         shut("projects")
           ? Promise.resolve([] as Project[])
-          : safely(`projects ${c.company}`, [], () => readProjects(src.projects, c.company), fail),
+          : safely(
+              `projects ${c.company}`,
+              [],
+              () => (SHARED_PROJECTS.has(c.id) ? sharedRows(DS.projects, c.id) : ownRows(src.projects)),
+              fail,
+            ).then((rows) => toProjects(rows, c.company)),
         shut("deliverables")
           ? Promise.resolve([] as Deliverable[])
           : Promise.all([
@@ -1314,7 +1366,12 @@ async function build(
             ]).then((found) => toDeliverables(found.flat(), c.company)),
         shut("meetings")
           ? Promise.resolve([] as Meeting[])
-          : safely(`meetings ${c.company}`, [], () => readMeetings(src.meetings, c.company), fail),
+          : safely(
+              `meetings ${c.company}`,
+              [],
+              () => (SHARED_MEETINGS.has(c.id) ? sharedRows(DS.meetings, c.id) : ownRows(src.meetings)),
+              fail,
+            ).then((rows) => toMeetings(rows, c.company)),
         shut("resources")
           ? Promise.resolve([] as Resource[])
           : safely(
@@ -1399,7 +1456,7 @@ function remembered(
   const outside = AsyncLocalStorage.snapshot();
   let walks: ReturnType<typeof walksOf> | undefined;
   const read = keepComplete(
-    ["portal-data-v15", key],
+    ["portal-data-v16", key],
     DATA_SECONDS,
     async () => {
       walks ??= outside(() => walksOf(key, homes));

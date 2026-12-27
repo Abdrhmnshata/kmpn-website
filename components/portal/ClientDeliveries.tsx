@@ -7,8 +7,8 @@ import {
   type StageStatus,
   type TimelineStage,
 } from "@/lib/portal/client-deliveries";
-import { formatDate } from "@/lib/portal/format";
-import type { EditThread } from "@/lib/portal/notion";
+import { formatDate, isDoneProject, isRunningProject } from "@/lib/portal/format";
+import type { EditThread, Project } from "@/lib/portal/notion";
 import { CommentThreads } from "./CommentThreads";
 import { DeliveryCommentForm } from "./DeliveryCommentForm";
 import { SiteFrame } from "./SiteFrame";
@@ -68,14 +68,14 @@ export async function ClientDeliveries({
 }
 
 /**
- * The plan's timeline on «المشاريع», above the project cards, for a client
- * whose deliverables include one. Nothing for anyone else. The chart only:
- * the project cards under it are the stages' details.
+ * The plan's timeline on «المشاريع», under the projects, for a client whose
+ * deliverables include one. Nothing for anyone else. It draws `stages`, the
+ * page's own projects, so a bar never disagrees with the project above it.
+ * The chart only: the projects are the stages' details.
  */
-export async function ProjectsTimeline({ customerIds }: { customerIds: string[] }) {
+export function ProjectsTimeline({ customerIds, stages }: { customerIds: string[]; stages: Project[] }) {
   const item = deliveriesFor(customerIds).find((d) => d.kind === "timeline");
-  if (item?.kind !== "timeline") return null;
-  const stages = await readTimeline(item.dataSource).catch(() => null);
+  if (item?.kind !== "timeline" || !stages.some((p) => p.start)) return null;
   return (
     <section className="card cd-item" aria-labelledby="projects-timeline">
       <header className="cd-head">
@@ -84,10 +84,31 @@ export async function ProjectsTimeline({ customerIds }: { customerIds: string[] 
         </div>
         <p>{item.lead}</p>
       </header>
-      <Timeline stages={stages} details={false} />
+      <Timeline stages={stages.map(toStage).sort(byStart)} details={false} />
     </section>
   );
 }
+
+/** A project as a stage of the chart. */
+function toStage(p: Project): TimelineStage {
+  const status: StageStatus = isDoneProject(p.status) ? "done" : isRunningProject(p.status) ? "doing" : "todo";
+  return {
+    id: p.id,
+    name: p.name,
+    status,
+    start: p.start,
+    end: p.end,
+    // Under way or ahead with no end date yet: it runs on (isOpen).
+    duration: p.end || status === "done" ? "" : OPEN_ENDED,
+    scope: [],
+    needs: [],
+    blocking: false,
+    waitingOn: "",
+  };
+}
+
+/** By first day; what has no date yet comes last. */
+const byStart = (a: TimelineStage, b: TimelineStage) => (a.start ?? "9").localeCompare(b.start ?? "9");
 
 /* ------------------------------------------------------------- sites ---- */
 
@@ -186,6 +207,9 @@ const SHORT = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month
 const MONTH = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric" });
 const day = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 const DAY = 864e5;
+
+/** The "Duration" of a stage with no end date set. */
+const OPEN_ENDED = "Up to situation";
 
 /** An open stage ("حسب سير العمل") runs on to the chart's end; any other single date is a point. */
 const isOpen = (s: TimelineStage) => !s.end && /situation/i.test(s.duration);

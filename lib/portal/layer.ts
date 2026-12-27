@@ -104,7 +104,9 @@ export const CATEGORIES: Record<
   projects: {
     match: /project/i,
     // Not Completion (it follows Status: Delivered reads 70%), Owner,
-    // Summary, Files, or the page body.
+    // Summary, Files, or the page body. Some clients' rows come from the
+    // shared "Client Projects", by "Client", unless "Hide from Portal" is
+    // ticked; never its Internal Notes, Team or Drive Folder.
     fields: ["title", "Status", "Dates", "Parent project"],
     hide: ["backlog", "rejected"],
   },
