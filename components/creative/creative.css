@@ -1,0 +1,1033 @@
+/* Creative reporting (/team/solutions/creative-reporting), on the site's tokens. */
+
+.cx {
+  --good: #0e7a3c;
+  --mid: #8a5a00;
+  --poor: var(--accent2);
+  display: grid;
+  gap: 24px;
+  padding-block: 32px 96px;
+}
+
+[data-tw="dark"] .cx,
+[data-tw="dark"] .cx-dialog {
+  --good: #7fd9a2;
+  --mid: #f3c36b;
+}
+
+.cx > * {
+  min-width: 0;
+}
+
+.page .cx .p-meta,
+.page .cx-dialog .p-meta {
+  color: var(--muted);
+}
+
+/* The site draws a line under its chips; here they sit inside a block that has its own. */
+.cx .work-chips {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cx .is-good,
+.cx-delta.is-up {
+  color: var(--good);
+}
+
+.cx .is-ok {
+  color: var(--mid);
+}
+
+.cx .is-bad,
+.cx-delta.is-down {
+  color: var(--poor);
+}
+
+.cx-delta {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cx-link {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--accent2);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cx-link:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.cx button:focus-visible,
+.cx a:focus-visible,
+.cx summary:focus-visible,
+.cx svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- head ---------------------------------------- */
+
+.cx-crumbs {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14.5px;
+}
+
+.page .cx-crumbs a {
+  color: var(--fg2);
+}
+
+.page .cx-crumbs a:hover {
+  color: var(--accent2);
+}
+
+.cx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.cx-head h1 {
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.page .cx-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 15px;
+}
+
+.cx-head-side {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.cx-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cx-sync-note {
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.cx-sync button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+@media (min-width: 900px) {
+  .cx-head-side {
+    justify-items: end;
+  }
+
+  .cx-sync {
+    flex-direction: row-reverse;
+  }
+}
+
+/* ---------- period -------------------------------------- */
+
+.cx-range {
+  display: grid;
+  gap: 10px;
+}
+
+.cx-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.cx-dates input,
+.cx-pick select,
+.cx-search,
+.cx-form input,
+.cx-form select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14.5px;
+}
+
+/* ---------- summary ------------------------------------- */
+
+.cx-top {
+  display: grid;
+  gap: 20px 40px;
+  padding-block: 22px;
+  border-block: 1px solid var(--line);
+}
+
+.cx-roas {
+  display: grid;
+  align-content: start;
+}
+
+.cx-roas-label,
+.cx-tiles dt,
+.cx-nums dt,
+.cx-account dt {
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.cx-roas strong {
+  font-size: clamp(52px, 8vw, 76px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.cx-roas-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.cx-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 18px 20px;
+  margin: 0;
+  align-content: center;
+}
+
+.cx-tiles > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+
+.cx-tiles dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.cx-tiles b {
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.cx small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (min-width: 900px) {
+  .cx-top {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+/* ---------- blocks -------------------------------------- */
+
+.cx-block {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  scroll-margin-top: 110px;
+}
+
+.cx-block > * {
+  min-width: 0;
+}
+
+.cx-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.cx-block-head h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.cx-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cx-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.cx-seg button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-seg button[aria-pressed="true"] {
+  background: var(--page);
+  color: var(--fg);
+}
+
+/* ---------- what to do ---------------------------------- */
+
+.cx-lanes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.cx-lane {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-lane:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.cx-lane[aria-pressed="true"] {
+  border-color: var(--fg);
+}
+
+.cx-lane:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* The state's colour is on its label; the card itself stays neutral. */
+.cx .cx-lane {
+  color: var(--fg);
+}
+
+.cx-lane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cx-lane-head b {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.cx-lane-thumbs {
+  display: flex;
+  gap: 6px;
+  min-height: 62px;
+}
+
+.cx-lane-thumbs > span {
+  width: 50px;
+  height: 62px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+.cx-lane-sum {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cx-lane-rule {
+  color: var(--fg2);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.cx img,
+.cx-dialog img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cx-nocover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------- filters ------------------------------------- */
+
+.cx-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.cx-search {
+  flex: 1 1 230px;
+  max-width: 340px;
+}
+
+.cx-pick,
+.cx-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.cx-check {
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.cx-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+/* ---------- cards --------------------------------------- */
+
+.cx-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 24px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+}
+
+.cx-card {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  align-content: start;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+.cx-card:hover .cx-name {
+  color: var(--accent2);
+}
+
+.cx-cover-tag,
+.cx-cover-live {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-start: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgba(11, 11, 11, 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cx-cover-live {
+  inset-inline: auto 8px;
+  background: #0e5a2e;
+}
+
+.cx-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.55;
+  /* Names mix both directions (dir="auto"); they line up with the numbers under them all the same. */
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cx-card-roas {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.cx-card-roas b {
+  font-size: 21px;
+}
+
+.cx-card-line {
+  color: var(--fg2);
+  font-size: 13.5px;
+}
+
+.cx-more {
+  justify-self: center;
+}
+
+/* ---------- tables -------------------------------------- */
+
+.cx-scroll {
+  overflow-x: auto;
+}
+
+.cx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.cx-table th,
+.cx-table td {
+  padding: 9px 10px;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.cx-table td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cx-table-main tbody th {
+  min-width: 260px;
+  white-space: normal;
+}
+
+.cx-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-row:hover {
+  color: var(--accent2);
+}
+
+.cx-row-thumb {
+  flex: none;
+  width: 38px;
+  height: 46px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+/* ---------- chart --------------------------------------- */
+
+.cx-chart {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.cx-plot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.cx-plot svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.cx-grid {
+  stroke: var(--line);
+}
+
+.cx-tick {
+  fill: var(--muted);
+  font-family: var(--font-sora), sans-serif;
+  font-size: 11.5px;
+}
+
+.cx-bar {
+  fill: var(--accent);
+}
+
+.cx-bar.is-dim {
+  opacity: 0.45;
+}
+
+.cx-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cx-dot {
+  fill: var(--accent);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.cx-cross {
+  stroke: var(--line2);
+}
+
+.cx-goal {
+  stroke: var(--fg2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.cx-goal-label {
+  fill: var(--fg2);
+  font-family: var(--font-arabic), sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  /* Keeps the words readable where the line passes behind them. */
+  paint-order: stroke;
+  stroke: var(--page);
+  stroke-width: 4px;
+}
+
+.cx-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  width: 172px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--page);
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cx-tip dl {
+  margin: 4px 0 0;
+}
+
+.cx-tip dl > div {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg2);
+}
+
+.cx-tip dd {
+  margin: 0;
+}
+
+.cx-tip .is-on {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.cx-days {
+  width: 100%;
+  min-width: 0;
+}
+
+.cx-days summary,
+.cx-goals summary {
+  width: fit-content;
+  padding-block: 6px;
+  color: var(--fg2);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-days .cx-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+/* ---------- one creative -------------------------------- */
+
+.cx-dialog {
+  width: min(1040px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--page);
+  color: var(--fg);
+  overflow: auto;
+  /* The cover loads after the window opens; without this the browser keeps its place and scrolls the cover away. */
+  overflow-anchor: none;
+}
+
+.cx-dialog::backdrop {
+  background: rgba(11, 11, 11, 0.6);
+}
+
+.cx-dialog-box {
+  position: relative;
+  display: grid;
+  gap: 24px;
+  padding: 20px;
+}
+
+.cx-close {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  justify-self: end;
+  width: 42px;
+  height: 42px;
+  margin-bottom: -58px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sunk);
+  color: var(--fg);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cx-stage {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: center;
+}
+
+.cx-stage > img,
+.cx-stage > video,
+.cx-stage > .cx-nocover {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  max-height: 560px;
+  border-radius: 14px;
+  background: var(--sunk);
+  object-fit: contain;
+}
+
+/* Room for the cover before it is there. */
+.cx-stage > img,
+.cx-stage > video {
+  min-height: 240px;
+}
+
+.cx-stage > .cx-nocover {
+  aspect-ratio: 4 / 5;
+}
+
+.cx-info {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  min-width: 0;
+}
+
+.cx-info > * {
+  min-width: 0;
+}
+
+.cx-info h2 {
+  padding-inline-end: 50px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.cx-info h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.page .cx-why {
+  margin-top: 8px;
+  color: var(--fg2);
+  font-size: 14.5px;
+}
+
+.cx-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 14px 18px;
+  margin: 0;
+}
+
+.cx-nums dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+}
+
+.cx-nums b {
+  font-size: 18px;
+}
+
+.cx-two {
+  display: grid;
+  gap: 20px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+
+.cx-steps dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.cx-steps dl > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  font-size: 13.5px;
+}
+
+.cx-steps dt {
+  color: var(--fg2);
+}
+
+.cx-steps dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 50px 52px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.cx-steps-bar {
+  height: 9px;
+  border-radius: 4px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+
+.cx-steps-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.page .cx-copy {
+  color: var(--fg2);
+  font-size: 14.5px;
+  white-space: pre-line;
+}
+
+.cx-ads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.cx-ads li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 70px;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cx-ads li > span:first-child {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.cx-ads b {
+  text-align: end;
+}
+
+@media (min-width: 860px) {
+  .cx-dialog-box {
+    grid-template-columns: 300px minmax(0, 1fr);
+    padding: 28px;
+  }
+
+  .cx-close {
+    grid-column: 1 / -1;
+    margin-bottom: -66px;
+  }
+
+  .cx-stage {
+    position: sticky;
+    top: 28px;
+  }
+}
+
+/* ---------- accounts and forms -------------------------- */
+
+.cx-accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+
+.cx-account {
+  display: grid;
+  gap: 10px;
+  height: 100%;
+  padding: 22px;
+  align-content: start;
+}
+
+.cx-account:hover {
+  background: var(--sunk);
+}
+
+.page a.cx-account,
+.page a.cx-account:hover {
+  color: var(--fg);
+}
+
+.cx-account h2 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.cx-account dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin: 0;
+}
+
+.cx-account dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.cx-account dd b {
+  font-size: 21px;
+}
+
+.page .cx-account-foot {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.page .cx-account-foot.is-bad {
+  color: var(--poor);
+}
+
+.cx-form {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding: 22px;
+}
+
+.cx-form h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cx-fields {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+
+.cx-fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--fg2);
+  font-size: 14px;
+}
+
+.cx-goals .cx-form {
+  margin-top: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-bar {
+    transition: opacity 0.12s;
+  }
+}

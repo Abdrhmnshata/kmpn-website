@@ -193,6 +193,37 @@ dashboard; their links use `{{ .RedirectTo }}&token_hash=…&type=…` so they
 sign in from any browser, and the magic-link one carries `{{ .Token }}` for
 the code login. Edit the file first, then paste it into Supabase.
 
+## KMPN's own solutions (حلول كامبين)
+
+`/team/solutions`, for KMPN's team and the director (`requireTeam`); clients
+get a 404. It opens the tools that live in the portal and lists everything in
+the Notion database *KMPN Tech Solutions* (AI Hub), read with
+`NOTION_PORTAL_TOKEN`: the **KMPN Portal** integration must be connected to
+that database, or the page says so. A solution that becomes a page here gets
+its Notion row in `INSIDE` (`lib/solutions/registry.ts`).
+
+**Creative reporting**, `/team/solutions/creative-reporting`: how each ad
+creative performs, per ad account.
+
+- **Data** comes from Meta's Marketing API into Supabase, one row per ad per
+  day (`lib/creative/sync.ts`): by itself every morning (`vercel.json`), or
+  with «حدّث دلوقتي». The last 8 days are read again each time, because Meta
+  adds purchases to past days. Covers are copied to the private
+  `creative-media` bucket; videos play from Meta.
+- **Ads that show the same video, image or catalog are one creative.** Only
+  sales campaigns count, unless «اعرض كل الحملات» is on.
+- **Verdicts** (كسبان، زوّد ميزانيته، بيتعب، راجعه…) are fixed rules in
+  `lib/creative/verdict.ts`, against the account's target and floor ROAS.
+- **Setup**, once: run `supabase/migrations/0005_creative_reporting.sql`; set
+  `META_ACCESS_TOKEN` and `CRON_SECRET` on Vercel (Production). Then the
+  director adds each ad account on the page. Account ids live in the database,
+  not here: this repository is public.
+- **Locally**, without the service-role key, it uses files in `.data/creative`
+  (git-ignored); `/preview/solutions` shows the pages without sign-in, under
+  `next dev` only.
+- The client's own report in «التسليمات» (`lib/reports/creative.ts`) still
+  reads the older claude.ai artifact.
+
 ## Deploy
 
 Push to GitHub, import the repo in Vercel, set the two env vars above, deploy.

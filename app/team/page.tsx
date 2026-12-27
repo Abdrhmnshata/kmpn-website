@@ -22,6 +22,9 @@ export default async function TeamHome() {
           title="بوابات العملاء"
           lead={`أهلاً ${me.firstName}. افتح بوابة أي عميل وشوفها زي ما هو شايفها. في «الموارد المطلوبة» تقدر تأكد استلام اللي العميل رفعه.`}
         />
+        <Link href="/team/solutions" prefetch={false} className="p-link" style={{ justifySelf: "start", fontSize: 15 }}>
+          حلول كامبين: الأدوات اللي بنيناها، ومنها Creative reporting ←
+        </Link>
         <Link href="/team/activity" prefetch={false} className="p-link" style={{ justifySelf: "start", fontSize: 15 }}>
           سجل النشاط: مين دخل من العملاء وإمتى ←
         </Link>
