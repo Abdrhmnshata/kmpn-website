@@ -14,6 +14,26 @@ export type SolutionChoice = {
   off: boolean;
 };
 
+/** Why a tick does not say it all. `whole`: the account sees all of its client, so what is shared with it too. */
+export function SolutionNotes({
+  solutions,
+  given,
+  whole,
+}: {
+  solutions: SolutionChoice[];
+  given: ReadonlySet<string>;
+  whole: boolean;
+}) {
+  const shared = solutions.filter((s) => whole && s.shared && !given.has(s.id));
+  const waiting = solutions.filter((s) => s.off && (given.has(s.id) || (whole && s.shared)));
+  return (
+    <>
+      {shared.length ? <p className="p-meta">ظاهر له بالفعل لأنه مشترك مع كل حسابات العميل: {shared.map((s) => s.label).join("، ")}.</p> : null}
+      {waiting.length ? <p className="p-meta">مش هيظهر لحد ما تاج Portal في نوشن يبقى Active: {waiting.map((s) => s.label).join("، ")}.</p> : null}
+    </>
+  );
+}
+
 /** The solutions one account has: a tick saves by itself. */
 export function SolutionPicks({ account, solutions }: { account: string; solutions: SolutionChoice[] }) {
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(solutions.filter((s) => s.on).map((s) => s.id)));
@@ -38,8 +58,6 @@ export function SolutionPicks({ account, solutions }: { account: string; solutio
     setSaving(null);
   }
 
-  const shared = solutions.filter((s) => s.shared && !on.has(s.id));
-  const waiting = solutions.filter((s) => s.off && (s.shared || on.has(s.id)));
   return (
     <section className="a-person-solutions">
       <h3>الحلول اللي يشوفها</h3>
@@ -53,8 +71,7 @@ export function SolutionPicks({ account, solutions }: { account: string; solutio
           </label>
         ))}
       </div>
-      {shared.length ? <p className="p-meta">ظاهر له بالفعل لأنه مشترك مع كل حسابات العميل: {shared.map((s) => s.label).join("، ")}.</p> : null}
-      {waiting.length ? <p className="p-meta">مش هيظهر لحد ما تاج Portal في نوشن يبقى Active: {waiting.map((s) => s.label).join("، ")}.</p> : null}
+      <SolutionNotes solutions={solutions} given={on} whole />
       <p role="status" className="p-meta">
         {said ? said.text : "بيتحفظ لوحده أول ما تعلّم."}
       </p>
