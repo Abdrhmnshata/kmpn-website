@@ -98,7 +98,7 @@ export const sectionShort = (section: Section, open: readonly Section[]) =>
  * bar with «الكل» on phones. A link whose section is closed shows «قريبًا»
  * (pageOpen); a group with nothing open is dimmed.
  */
-export type RailIcon = "home" | "projects" | "resources" | "meetings" | "deliverables" | "finance" | "support";
+export type RailIcon = "home" | "projects" | "resources" | "meetings" | "deliverables" | "finance" | "support" | "tools";
 export type RailItem = { key: string; label: string; icon: RailIcon; href: string; children?: NavItem[] };
 
 export const PORTAL_RAIL: RailItem[] = [
@@ -122,12 +122,16 @@ export const PORTAL_RAIL: RailItem[] = [
   { key: "support", label: "الدعم", icon: "support", href: "/portal/support" },
 ];
 
+/** Only for a client the director shared a solution with (lib/solutions/shares.ts). */
+const TOOLS_ITEM: RailItem = { key: "tools", label: "أدواتك", icon: "tools", href: "/portal/tools" };
+
 /**
  * The rail without what this account was not given. A group left with one
  * page becomes that page: «المالية» over nothing but the contracts becomes
  * «العقود».
  */
-export function railFor(open: readonly string[], withheld: readonly string[]): RailItem[] {
+export function railFor(open: readonly string[], withheld: readonly string[], tools = false): RailItem[] {
+  if (tools) return [...railFor(open, withheld), TOOLS_ITEM];
   if (!withheld.length) return PORTAL_RAIL;
   return PORTAL_RAIL.flatMap((item) => {
     if (!item.children) return pageWithheld(item.key, open, withheld) ? [] : [item];

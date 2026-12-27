@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/admin/clients", label: "العملاء والصلاحيات" },
   { href: "/admin/activity", label: "سجل النشاط" },
   { href: "/admin/internal", label: "مشاريع داخلية" },
+  { href: "/team/solutions", label: "حلول كامبين" },
   { href: "/admin/support", label: "الدعم الفني" },
   { href: "/admin/partner-portal", label: "بوابات الشركاء" },
   { href: "/admin/partners", label: "طلبات الشراكة" },

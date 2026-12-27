@@ -8,6 +8,7 @@ type Name =
   | "deliverables"
   | "finance"
   | "support"
+  | "tools"
   | "account"
   | "admin"
   | "exit"
@@ -54,6 +55,14 @@ const PATHS: Record<Name, React.ReactNode> = {
       <rect x="3.5" y="6" width="17" height="13" rx="2.5" />
       <path d="M3.5 10h17M16 14.5h1.5" />
       <path d="M6.5 6V5.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V6" />
+    </>
+  ),
+  tools: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.8" />
+      <rect x="13" y="4" width="7" height="7" rx="1.8" />
+      <rect x="4" y="13" width="7" height="7" rx="1.8" />
+      <path d="M16.5 13.5v6M13.5 16.5h6" />
     </>
   ),
   support: (

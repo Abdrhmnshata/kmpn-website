@@ -194,6 +194,63 @@ dashboard; their links use `{{ .RedirectTo }}&token_hash=…&type=…` so they
 sign in from any browser, and the magic-link one carries `{{ .Token }}` for
 the code login. Edit the file first, then paste it into Supabase.
 
+## KMPN's own solutions (حلول كامبين)
+
+`/team/solutions`: a tab for each solution, with the open one under it. A
+person on KMPN's team sees only the solutions the director gave them, and a
+404 for the others (`requireSolution`, `lib/solutions/team.ts`); clients get a
+404. A new solution becomes a tab in `TABS`, `INSIDE` and, if clients may have
+it, `CLIENT_PAGE` (`lib/solutions/registry.ts`).
+
+«الإدارة», the director's tab, says who on the team sees what
+(`solution_team`, `supabase/migrations/0007_solution_team.sql`), shares
+solutions with clients (below), and lists everything in the Notion database
+*KMPN Tech Solutions* (AI Hub), read with `NOTION_PORTAL_TOKEN`: the **KMPN
+Portal** integration must be connected to it. That database's *Portal* tag
+turns a solution on: only *Active* ones show to the team and to clients.
+
+**Creative reporting**, `/team/solutions/creative-reporting`: how each ad
+creative performs, per ad account.
+
+- **Data** comes from Meta's Marketing API into Supabase, one row per ad per
+  day (`lib/creative/sync.ts`): by itself every morning (`vercel.json`), or
+  with «حدّث دلوقتي». The last 8 days are read again each time, because Meta
+  adds purchases to past days. Covers are copied to the private
+  `creative-media` bucket; videos play from Meta.
+- **Ads that show the same video, image or catalog are one creative.** Only
+  sales campaigns count, unless «اعرض كل الحملات» is on.
+- **Verdicts** (كسبان، زوّد ميزانيته، بيتعب، راجعه…) are fixed rules in
+  `lib/creative/verdict.ts`, against the account's target and floor ROAS.
+- **Setup**, once: run `supabase/migrations/0005_creative_reporting.sql`; set
+  `META_ACCESS_TOKEN` and `CRON_SECRET` on Vercel (Production). Then the
+  director adds each ad account on the page. Account ids live in the database,
+  not here: this repository is public.
+- **Locally**, without the service-role key, it uses files in `.data/creative`
+  (git-ignored); `/preview/solutions` shows the pages without sign-in, under
+  `next dev` only.
+- The client's own report in «التسليمات» (`lib/reports/creative.ts`) still
+  reads the older claude.ai artifact.
+
+**Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: how long an ad
+account's prepaid balance lasts and which Fawry codes the week needs. Balance
+and spend come from Meta (the same `META_ACCESS_TOKEN`, which here needs to
+manage the ad account: Meta gives the balance to nobody else); codes and
+planned spend from the team's Google Sheet, read by the service account of
+`/report`. «تم الدفع» and the planned spend are written straight into the
+sheet, so it must be shared with that account as **Editor**; `fw_log` keeps who
+did it. Each account is a row in `fw_accounts` (added in Supabase). The
+arithmetic is in `lib/fawry/calc.ts`.
+
+**Sharing with clients** is the director's: in «الإدارة», each solution can
+be given to chosen clients (`solution_shares`, from
+`supabase/migrations/0006_shared_solutions.sql`), and nothing is until then. It
+shows in their portal under «أدواتك» (`/portal/tools`), read only, with the data
+of the ad accounts tied to that client (`customer_id`) and nothing of KMPN's
+own (verdicts, campaign names). Taking the *Portal* tag off in
+Notion hides it from them within five minutes. An account that
+was given only part of its client's portal does not get them
+(`lib/solutions/shares.ts`).
+
 ## Deploy
 
 Push to GitHub, import the repo in Vercel, set the two env vars above, deploy.
