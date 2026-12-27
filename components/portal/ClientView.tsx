@@ -4,7 +4,6 @@ import {
   DashboardView,
   InvoicesView,
   MeetingsView,
-  ProjectsView,
   ResourcesView,
   TicketsList,
   type Tab,
@@ -13,6 +12,7 @@ import { Closed } from "@/components/portal/Closed";
 import { ContractsView } from "@/components/portal/V1Views";
 import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
 import { PageHead } from "@/components/portal/Bits";
+import { ProjectsView } from "@/components/portal/Projects";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
 import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
 import { pageOpen } from "@/lib/portal/nav";
@@ -91,7 +91,15 @@ export async function ClientView({
             ) : tab === "dashboard" ? (
               <DashboardView name={company} data={data} verified href={href} reportHref={`${deliveries}&view=content`} />
             ) : tab === "projects" ? (
-              <ProjectsView data={data} />
+              <ProjectsView
+                data={data}
+                links={{
+                  resources: href("resources"),
+                  meetings,
+                  meeting: (id) => `${meetings}&meeting=${id}`,
+                  delivery: (v) => `${deliveries}&view=${v}`,
+                }}
+              />
             ) : tab === "deliverables" ? (
               <Deliveries
                 data={data}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { customerIdsFor, deliveryCustomerIds, getEditThreads, type PortalData } from "@/lib/portal/notion";
+import { customerIdsFor, deliveryCustomerIds, getEditThreads, type Deliverable, type PortalData } from "@/lib/portal/notion";
 import { PortalReport } from "@/components/report/PortalReport";
 import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
@@ -41,6 +41,20 @@ const REPORTS: { key: DeliveryView; label: string }[] = [
 /** The view asked for in the address; which tab it lands on is settled by <Deliveries>. */
 export function deliveryView(raw: string | undefined): DeliveryView | undefined {
   return raw && /^[a-z0-9-]{1,40}$/.test(raw) ? raw : undefined;
+}
+
+/**
+ * Where each of the client's deliverables opens on this page (its tab) and
+ * the title it has there: one shown as a deliverable of its own keeps that
+ * title, any other its row's name.
+ */
+export function deliveryPlaces(data: PortalData) {
+  const own = new Map(deliveriesOf(data).flatMap((d) => (d.page ? [[d.page, d] as const] : [])));
+  return (d: Deliverable): { view: DeliveryView; title: string } => {
+    const item = own.get(d.id);
+    if (item) return { view: item.tab.key, title: item.title };
+    return { view: isGuide(d) ? "guides" : isSheet(d) ? "sheets" : "library", title: d.name };
+  };
 }
 
 function Tab({

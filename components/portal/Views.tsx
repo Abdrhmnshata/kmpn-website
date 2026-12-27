@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { customerIdsFor, type PortalData, type Project, type Ticket } from "@/lib/portal/notion";
+import { customerIdsFor, type PortalData, type Ticket } from "@/lib/portal/notion";
 import {
   INVOICE_STATUS,
   TICKET_STATUS,
@@ -11,9 +11,7 @@ import {
   deliverableStatus,
   formatDate,
   formatMoney,
-  formatRange,
   isAwaiting,
-  isDoneProject,
   isPendingResource,
   isSentResource,
   meetingLabel,
@@ -23,9 +21,9 @@ import {
 } from "@/lib/portal/format";
 import { meetingOpens, type Section } from "@/lib/portal/layer";
 import { PORTAL_NAV, pageOpen, pageWithheld } from "@/lib/portal/nav";
+import { openWork } from "@/lib/portal/projects";
 import { reportForCustomers } from "@/lib/reports/clients";
 import { Empty, NotLinked, PageHead, Status } from "./Bits";
-import { ProjectsTimeline } from "./ClientDeliveries";
 import { ItemComments } from "./ItemComments";
 import { ReceiveResource, ResourceRow } from "./ResourceUpload";
 import { Icon } from "./ShellIcons";
@@ -49,26 +47,6 @@ export type Tab =
 export type HrefFor = (tab: Tab) => string;
 
 /* ------------------------------------------------------------ helpers ---- */
-
-/** Top-level projects with their sub-projects, open ones first. */
-function tree(projects: Project[]) {
-  const ids = new Set(projects.map((p) => p.id));
-  const children = new Map<string, Project[]>();
-  const top: Project[] = [];
-  for (const p of projects) {
-    if (p.parentId && ids.has(p.parentId)) {
-      children.set(p.parentId, [...(children.get(p.parentId) ?? []), p]);
-    } else {
-      top.push(p);
-    }
-  }
-  const order = (a: Project, b: Project) =>
-    Number(isDoneProject(a.status)) - Number(isDoneProject(b.status)) ||
-    (a.start ?? "9").localeCompare(b.start ?? "9");
-  top.sort(order);
-  children.forEach((list) => list.sort(order));
-  return { top, children };
-}
 
 function Card({
   title,
@@ -117,8 +95,7 @@ export function DashboardView({
   /** The creative report's page (the home's ad summary links there). */
   reportHref: string;
 }) {
-  const { top } = tree(data.projects);
-  const openProjects = top.filter((p) => !isDoneProject(p.status));
+  const openProjects = openWork(data.projects);
   const awaiting = data.resources.filter((r) => isAwaiting(r.status));
   const reportIds = customerIdsFor(data, "reports");
   const report = reportForCustomers(reportIds);
@@ -206,7 +183,7 @@ export function DashboardView({
               ))}
             </ul>
           ) : (
-            <Empty>{top.length ? "تم تسليم جميع المشاريع." : "ليس لديك أي مشاريع حتى الآن."}</Empty>
+            <Empty>{data.projects.length ? "تم تسليم جميع المشاريع." : "ليس لديك أي مشاريع حتى الآن."}</Empty>
           )}
         </Card>
 
@@ -353,69 +330,10 @@ export function DashboardView({
   );
 }
 
-/* ------------------------------------------------------------ projects ---- */
-
-/** `canComment`: the signed-in client; not the team's view or the preview. */
-export function ProjectsView({ data, canComment = false }: { data: PortalData; canComment?: boolean }) {
-  const { top, children } = tree(data.projects);
-  const services = [...new Set(data.customers.flatMap((c) => c.services))];
-  return (
-    <>
-      <PageHead title="المشاريع" lead="مراحل العمل التي ينفذها فريق كامبين معك، وحالة كل مرحلة." />
-      {services.length ? (
-        <div className="p-chips">
-          {services.map((s) => (
-            <span key={s} className="p-chip">
-              {serviceLabel(s)}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      <ProjectsTimeline customerIds={customerIdsFor(data, "projects")} />
-
-      {top.length ? (
-        <div className="p-list">
-          {top.map((p) => {
-            const kids = children.get(p.id) ?? [];
-            const [label, tone] = projectStatus(p.status);
-            return (
-              <article key={p.id} className="card p-project">
-                <div className="p-row">
-                  <div className="p-row-main">
-                    <h2>{p.name}</h2>
-                    {formatRange(p.start, p.end) ? (
-                      <span className="p-meta">{formatRange(p.start, p.end)}</span>
-                    ) : null}
-                  </div>
-                  <div className="p-row-side">
-                    <Status label={label} tone={tone} />
-                  </div>
-                  <ItemComments kind="project" id={p.id} name={p.name} enabled={canComment} />
-                </div>
-                {kids.length ? (
-                  <ul className="p-subs">
-                    {kids.map((k) => (
-                      <li key={k.id}>
-                        <span>{k.name}</span>
-                        <Status label={projectStatus(k.status)[0]} tone={projectStatus(k.status)[1]} />
-                        <ItemComments kind="project" id={k.id} name={k.name} enabled={canComment} small />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <Empty>ليس لديك أي مشاريع حتى الآن.</Empty>
-      )}
-    </>
-  );
-}
-
 /* ----------------------------------------------------------- resources ---- */
+
+/** A resource's row on the page, for links straight to it. */
+export const resourceAnchor = (id: string) => `r-${id.replace(/-/g, "")}`;
 
 /** «لم يسلّم بعد» first what was asked for, then what was sent in part; «سلّمته» first what is in review. */
 const RESOURCE_ORDER = ["awaiting from client", "partially delivered", "in reviewing", "client delivered", "fully delivered"];
@@ -455,6 +373,7 @@ export function ResourcesView({
     return (
       <ResourceRow
         key={r.id}
+        anchor={resourceAnchor(r.id)}
         resourceId={r.id}
         canUpload={canUpload}
         waiting={waiting}
