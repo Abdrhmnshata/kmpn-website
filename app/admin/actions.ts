@@ -5,6 +5,8 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { listSignups, setTeamMember } from "@/lib/supabase/admin";
 import { PICKS_MAX, isDeliverableKey, isResourceKey, type AccountAccess } from "@/lib/portal/access";
 import { SECTIONS, handedWith } from "@/lib/portal/layer";
+import { solutionChoices } from "@/lib/solutions/choices";
+import { TEAM_TAG, setGrant } from "@/lib/solutions/team";
 import {
   getClient,
   saveTicket,
@@ -97,13 +99,35 @@ export async function unlinkEmail(_: AdminState, form: FormData): Promise<AdminS
 }
 
 /**
+ * The solutions chosen while linking an account to a client: `give` ticked,
+ * `keep` left unticked, which takes back one it was given before. Only ones
+ * that hold this client's data, and only for a confirmed account.
+ */
+async function giveWithLink(form: FormData, client: string, email: string, by: string): Promise<void> {
+  const give = form.getAll("give").map(String);
+  const keep = form.getAll("keep").map(String);
+  if (!give.length && !keep.length) return;
+  const [signups, choices] = await Promise.all([listSignups(), solutionChoices()]);
+  const account = signups?.find((s) => s.email.toLowerCase() === email);
+  if (!account?.verified) throw new Error("no confirmed account for the solutions");
+  const possible = choices.ofClient(client).map((s) => s.id);
+  if (![...give, ...keep].every((s) => possible.includes(s))) throw new Error("a solution without this client's data");
+  const had = choices.given(account.id);
+  for (const s of give) if (!had.includes(s)) await setGrant(s, account.id, true, by);
+  for (const s of keep) if (had.includes(s)) await setGrant(s, account.id, false, by);
+  revalidateTag(TEAM_TAG);
+  revalidatePath("/team/solutions", "layout");
+  revalidatePath("/portal", "layout");
+}
+
+/**
  * What one account sees of one client, linking them when they were not: all
  * the client sees ("all"), or some sections, and of its resources and
  * deliverables all or only some ("some").
  * One write, so a new account never opens more than it was given.
  */
 export async function saveAccess(_: AdminState, form: FormData): Promise<AdminState> {
-  await requireAdmin({ strict: true });
+  const me = await requireAdmin({ strict: true });
   const id = field(form, "client");
   const email = field(form, "email").toLowerCase();
   const scope = field(form, "scope");
@@ -138,6 +162,13 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
         : [...client.accounts, { email, access }],
     );
     refresh({ walk: !linked });
+    // After the link, which stands whatever happens here: what is left is one tick below.
+    try {
+      await giveWithLink(form, id, email, me.email);
+    } catch (err) {
+      console.error("[admin] solutions:", err instanceof Error ? err.message : err);
+      return { error: `اتربط بـ ${client.company}، بس الحلول ما اتحفظتش. اختارها من «الحلول اللي يشوفها» تحت.` };
+    }
     return { ok: true, message: linked ? "اتحفظ." : `اتربط بـ ${client.company}.` };
   } catch (err) {
     return failure(err);

@@ -11,13 +11,6 @@ import { solutionChoices } from "@/lib/solutions/choices";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "المسجّلين · لوحة المدير" };
 
-const choice = (c: AdminClient): ClientChoice => ({
-  id: c.id,
-  company: c.company,
-  open: c.open,
-  ads: reportForCustomers([c.id]) !== null,
-});
-
 /** Everyone with an account, a line each; `?open=<account>` opens one. */
 export default async function SignupsPage({
   searchParams,
@@ -40,8 +33,15 @@ export default async function SignupsPage({
   };
   const active = filter in groups ? (filter as keyof typeof groups) : "all";
   const list = groups[active];
+  const solutions = await solutionChoices();
+  const choice = (c: AdminClient): ClientChoice => ({
+    id: c.id,
+    company: c.company,
+    open: c.open,
+    ads: reportForCustomers([c.id]) !== null,
+    solutions: solutions.ofClient(c.id),
+  });
   const choices = clients.map(choice);
-  const solutionsOf = await solutionChoices();
 
   return (
     <>
@@ -86,7 +86,7 @@ export default async function SignupsPage({
                 ].filter(Boolean),
                 solutions:
                   s.verified && !isAdminEmail(s.email)
-                    ? solutionsOf({
+                    ? solutions.of({
                         id: s.id,
                         team: s.team,
                         customers: clientsOf(s.email).map((c) => ({
@@ -95,6 +95,7 @@ export default async function SignupsPage({
                         })),
                       })
                     : [],
+                given: solutions.given(s.id),
                 linked: clientsOf(s.email).map((c) => ({
                   client: choice(c),
                   access: c.accounts.find((a) => a.email === s.email.toLowerCase())?.access ?? null,
