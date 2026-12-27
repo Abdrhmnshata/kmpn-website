@@ -17,6 +17,8 @@ export type ReportClient = {
   extraTabs: { title: string; label: string }[];
   /** The client's rows in Notion "KC - Master Customers": their portal shows this report. */
   customerIds: string[];
+  /** Also shows «أداء المحتوى الإعلاني», from the ad account with the same slug in Creative reporting. */
+  creatives?: boolean;
 };
 
 export const REPORT_CLIENTS: Record<string, ReportClient> = {
@@ -30,6 +32,7 @@ export const REPORT_CLIENTS: Record<string, ReportClient> = {
       { title: "MOM - Ottroja", label: "شهر بشهر" },
     ],
     customerIds: ["381c45aa-cc37-8045-803e-e170a3109eaf"], // Ottroga
+    creatives: true,
   },
 };
 

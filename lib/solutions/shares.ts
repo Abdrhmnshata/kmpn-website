@@ -118,9 +118,32 @@ const none = (err: unknown): ClientTool[] => {
   return [];
 };
 
-/** The same for the director looking at a client's portal, as one of its accounts or as the client (null). */
-export const toolsAs = (customers: PortalData["customers"], accountId: string | null) =>
+/** The same for the director looking at a client's portal as one of its accounts. */
+export const toolsAs = (customers: PortalData["customers"], accountId: string) =>
   mineOf(customers, accountId).then(toolsIn).catch(none);
+
+/**
+ * For the director looking at a client as a whole: what is shared with all of
+ * it, and what only some of its people were given, with their names.
+ */
+export async function toolsOfClient(
+  customers: PortalData["customers"],
+  people: { id: string; name: string }[],
+): Promise<{ tools: ClientTool[]; some: { label: string; names: string[] }[] }> {
+  try {
+    const [mine, grants] = await Promise.all([mineOf(customers, null), listGrants()]);
+    const names = (solution: string) =>
+      people.filter((p) => grants.some((g) => g.solution === solution && g.member === p.id)).map((p) => p.name);
+    const given = new Set(grants.map((g) => g.solution).filter((s) => names(s).length));
+    const [whole, tools] = await Promise.all([toolsIn(mine), toolsIn({ ...mine, given })]);
+    const some = tools
+      .filter((t) => !whole.some((w) => w.solution.id === t.solution.id))
+      .map((t) => ({ label: CLIENT_LABEL[t.solution.id] ?? t.solution.name, names: names(t.solution.id) }));
+    return { tools, some };
+  } catch (err) {
+    return { tools: none(err), some: [] };
+  }
+}
 
 /** The menu's link: the solution itself when there is one, a page listing them when there are more. */
 export function toolsLink(tools: ClientTool[]): { label: string; href: string } | null {

@@ -26,6 +26,8 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
     return null;
   }
 
+  if (!s) return null;
+
   const now = metrics(s.total);
   const was = s.prevTotal ? metrics(s.prevTotal) : null;
   const money = s.currency === "EGP" ? "ج.م" : s.currency;
@@ -42,7 +44,6 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
     .filter((c) => c.cur.spend >= floorSpend && c.cur.purchases > 0)
     .sort((a, b) => (metrics(b.cur).roas ?? 0) - (metrics(a.cur).roas ?? 0))
     .slice(0, 3);
-  const media = `/api/creative/${client.slug}/`;
 
   return (
     <section className="home-ads">
@@ -91,10 +92,10 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
                 <li key={c.key}>
                   <Link href={reportHref} className="home-best-item">
                     <span className="home-best-cover">
-                      {c.thumb ? (
-                        // Served by /api/creative (signed-in only); no next/image.
+                      {c.cover ? (
+                        // A signed link that ends within the hour; no next/image.
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={media + c.thumb} alt="" loading="lazy" />
+                        <img src={c.cover} alt="" loading="lazy" />
                       ) : null}
                     </span>
                     <span className="home-best-text">

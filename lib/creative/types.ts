@@ -90,13 +90,25 @@ export function isDay(v: unknown): v is string {
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v;
 }
 
-/** The last day that has ended in the account's own time zone. */
-export function yesterdayIn(timezone: string, now = new Date()) {
-  let today: string;
+/** The day it is in the account's own time zone. */
+export function todayIn(timezone: string, now = new Date()) {
   try {
-    today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
+    return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
   } catch {
-    today = now.toISOString().slice(0, 10);
+    return now.toISOString().slice(0, 10);
   }
-  return addDays(today, -1);
+}
+
+/** The last day that has ended there. */
+export const yesterdayIn = (timezone: string, now = new Date()) => addDays(todayIn(timezone, now), -1);
+
+/**
+ * The last day held from its start to its end. A sync also brings the hours
+ * of the day it runs in, so that day only counts once a later day's sync has
+ * read it again.
+ */
+export function lastFullDay(a: Pick<Account, "syncedTo" | "lastSyncAt" | "timezone">): string | null {
+  if (!a.syncedTo) return null;
+  const ended = yesterdayIn(a.timezone, a.lastSyncAt ? new Date(a.lastSyncAt) : new Date());
+  return a.syncedTo < ended ? a.syncedTo : ended;
 }

@@ -213,9 +213,11 @@ turns a solution on: only *Active* ones show to the team and to clients.
 creative performs, per ad account.
 
 - **Data** comes from Meta's Marketing API into Supabase, one row per ad per
-  day (`lib/creative/sync.ts`): by itself every morning (`vercel.json`), or
-  with «حدّث دلوقتي». The last 8 days are read again each time, because Meta
-  adds purchases to past days. Covers are copied to the private
+  day (`lib/creative/sync.ts`): by itself every hour (`vercel.json`; some
+  time within the hour on the Hobby plan), or with «حدّث دلوقتي». The last 9 days
+  are read again each time, because Meta adds purchases to past days. Today's
+  hours show under «النهارده» only; every other period ends with the last whole
+  day. Covers are copied to the private
   `creative-media` bucket; videos play from Meta.
 - **Ads that show the same video, image or catalog are one creative.** Only
   sales campaigns count, unless «اعرض كل الحملات» is on.
@@ -228,8 +230,9 @@ creative performs, per ad account.
 - **Locally**, without the service-role key, it uses files in `.data/creative`
   (git-ignored); `/preview/solutions` shows the pages without sign-in, under
   `next dev` only.
-- The client's own report in «التسليمات» (`lib/reports/creative.ts`) still
-  reads the older claude.ai artifact.
+- **The client's own report** in «التسليمات», and the ad summary on their home,
+  are the same numbers without the verdicts (`lib/reports/creative.ts`), for a
+  client with `creatives` in `lib/reports/clients.ts`.
 
 **Fawry codes (أكواد فوري)**, `/team/solutions/fawry`: the team adds a code
 made on Meta, the client sees it at once as unpaid (`/portal/tools/fawry`),
