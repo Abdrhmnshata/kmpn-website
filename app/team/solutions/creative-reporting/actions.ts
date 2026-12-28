@@ -106,11 +106,23 @@ export async function syncNow(slug: string): Promise<SyncState> {
   return { ok: true, more: true, message: held ? `وصلنا لـ ${fmtDay(held)}، ولسه بنكمّل. سيب الصفحة مفتوحة.` : "لسه بنكمّل…" };
 }
 
+const readIds = (list: unknown): string[] =>
+  Array.isArray(list) ? list.filter((id) => typeof id === "string" && /^\d{1,30}$/.test(id)).slice(0, 500) : [];
+
 /** One creative's days, for its window. */
 export async function creativeDays(slug: string, from: string, to: string, adIds: string[]): Promise<DayTotals[] | null> {
   await requireSolution(CREATIVE, `${PATH}/${slug}`);
-  const ids = Array.isArray(adIds) ? adIds.filter((id) => typeof id === "string" && /^\d{1,30}$/.test(id)).slice(0, 500) : [];
+  const ids = readIds(adIds);
   if (!isDay(from) || !isDay(to) || !ids.length) return null;
   const account = await accountBySlug(slug);
   return account ? loadCreativeDays(account.id, from, to, ids) : null;
+}
+
+/** The days of up to 8 rows of a report, for its lines. */
+export async function creativeSeries(slug: string, from: string, to: string, groups: string[][]): Promise<DayTotals[][] | null> {
+  await requireSolution(CREATIVE, `${PATH}/${slug}`);
+  const rows = Array.isArray(groups) ? groups.slice(0, 8).map(readIds) : [];
+  if (!isDay(from) || !isDay(to)) return null;
+  const account = await accountBySlug(slug);
+  return account ? Promise.all(rows.map((ids) => (ids.length ? loadCreativeDays(account.id, from, to, ids) : []))) : null;
 }

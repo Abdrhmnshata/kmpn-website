@@ -66,6 +66,8 @@ export type Ad = {
   videoLength: number | null;
   headline: string;
   body: string;
+  /** Where the ad sends people; null = not read yet, '' = Meta had none. */
+  landing: string | null;
   previewUrl: string | null;
   /** Path in the media store; null = not fetched yet, '' = Meta had none. */
   thumb: string | null;

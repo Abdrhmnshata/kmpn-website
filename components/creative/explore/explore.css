@@ -1,0 +1,647 @@
+/* The ready-made reports, on creative.css and the site's tokens. */
+
+.ex {
+  gap: 20px 32px;
+}
+
+.ex-main {
+  display: grid;
+  gap: 16px;
+}
+
+.ex-main > * {
+  min-width: 0;
+}
+
+.ex-main > .cx-seg {
+  justify-self: start;
+}
+
+/* The place of the notes; it takes no room until there is one. */
+.ex-main > p:empty {
+  position: absolute;
+}
+
+.ex-main h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.ex-main h2 small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ex-main h3 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* ---------- the list of reports ------------------------- */
+
+.ex-nav {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.ex-nav > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ex-nav h3 {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ex-nav button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--fg2);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ex-nav button:hover {
+  color: var(--fg);
+}
+
+.ex-nav button[aria-current="page"] {
+  background: var(--sunk);
+  color: var(--fg);
+}
+
+@media (min-width: 1100px) {
+  .ex {
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ex-nav {
+    position: sticky;
+    top: 100px;
+    flex-direction: column;
+    gap: 12px;
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+  }
+
+  .ex-nav > div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .ex-nav h3 {
+    padding: 0 12px 2px;
+  }
+
+  .ex-nav button {
+    min-height: 34px;
+  }
+}
+
+/* ---------- filters and metrics ------------------------- */
+
+.ex-main .cx-pick input {
+  width: 96px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14.5px;
+}
+
+.ex-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ex-new {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ex-new select,
+.ex-new input,
+.ex-columns select {
+  height: 40px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14.5px;
+}
+
+.ex-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-columns select {
+  height: 34px;
+  border-style: dashed;
+  border-radius: 999px;
+  color: var(--fg2);
+  font-size: 13.5px;
+}
+
+.ex-column {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+}
+
+.ex-column button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--fg2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+[dir="rtl"] .ex-column button:first-child {
+  padding: 0 12px 0 4px;
+}
+
+[dir="rtl"] .ex-column button:last-child {
+  padding: 0 4px 0 12px;
+}
+
+.ex-column.is-on {
+  border-color: var(--fg);
+}
+
+.ex-column.is-on button:first-child {
+  color: var(--fg);
+}
+
+.ex-n {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--page);
+  font-size: 11px;
+}
+
+/* ---------- cards --------------------------------------- */
+
+.ex-main .cx-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+
+.ex-mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+}
+
+.ex-mosaic > span {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ex-mosaic .cx-nocover {
+  font-size: 0;
+}
+
+.ex-badges {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.ex-badges > span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--page);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ex-rank {
+  color: var(--muted);
+}
+
+.ex-lines {
+  display: grid;
+  width: 100%;
+  margin-block: 2px 4px;
+  color: var(--fg2);
+  font-size: 13.5px;
+}
+
+.ex-lines > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 3px;
+}
+
+.ex-lines b {
+  color: var(--fg);
+}
+
+.ex-lines b.is-good {
+  color: var(--good);
+}
+
+.ex-lines b.is-ok {
+  color: var(--mid);
+}
+
+.ex-lines b.is-bad {
+  color: var(--poor);
+}
+
+.ex-lines > span > span:last-child {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ex-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.ex-week {
+  border-top: 1px solid var(--line);
+}
+
+.ex-week summary {
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ex-week summary .p-meta {
+  margin-inline-start: 12px;
+  font-weight: 500;
+}
+
+.ex-week .cx-cards {
+  padding-bottom: 20px;
+}
+
+/* ---------- table --------------------------------------- */
+
+.ex-table thead button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ex-table thead th[aria-sort] {
+  color: var(--fg);
+}
+
+.ex-table input[type="checkbox"] {
+  display: block;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.ex-row-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ex-table small {
+  font-weight: 500;
+}
+
+/* It reads left to right in a right-to-left cell, so its start is not the cell's. */
+.ex-table td .cx-delta {
+  margin-right: 6px;
+}
+
+.ex-table tfoot {
+  color: var(--fg2);
+}
+
+.ex-table tfoot tr:first-child > * {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.ex-place {
+  min-width: 86px;
+}
+
+/* ---------- bars ---------------------------------------- */
+
+.ex-bars {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ex-bars th,
+.ex-bars td {
+  padding: 7px 10px;
+  text-align: start;
+}
+
+.ex-bars thead th {
+  min-width: 150px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ex-bars tbody th {
+  width: 24%;
+  min-width: 130px;
+}
+
+.ex-bars tbody th button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ex-bars tbody td {
+  vertical-align: middle;
+}
+
+.ex-bar {
+  display: inline-block;
+  width: calc(100% - 78px);
+  margin-inline-end: 8px;
+  vertical-align: middle;
+}
+
+.ex-bar > span {
+  display: block;
+  height: 16px;
+  border-end-end-radius: 4px;
+  border-start-end-radius: 4px;
+  background: var(--accent);
+}
+
+.ex-bars td .num {
+  display: inline-block;
+  width: 66px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- lines --------------------------------------- */
+
+.ex-main {
+  --c1: #257de0;
+  --c2: #f47230;
+  --c3: #00b894;
+  --c4: #f2a600;
+  --c5: #ee7fac;
+  --c6: #008a17;
+  --c7: #6a4ce2;
+  --c8: #ec4647;
+}
+
+[data-tw="dark"] .ex-main {
+  --c1: #338ced;
+  --c2: #e76624;
+  --c3: #00a888;
+  --c4: #d28e05;
+  --c5: #e24d8b;
+  --c6: #0aac23;
+  --c7: #9887ef;
+  --c8: #eb6263;
+}
+
+.ex-c1 { --c: var(--c1); }
+.ex-c2 { --c: var(--c2); }
+.ex-c3 { --c: var(--c3); }
+.ex-c4 { --c: var(--c4); }
+.ex-c5 { --c: var(--c5); }
+.ex-c6 { --c: var(--c6); }
+.ex-c7 { --c: var(--c7); }
+.ex-c8 { --c: var(--c8); }
+
+.ex-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.ex-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg2);
+  font-size: 13.5px;
+}
+
+.ex-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ex-legend li > span:last-child {
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-key {
+  flex: none;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.ex-line path {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ex-line circle {
+  fill: var(--c);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.ex-tip {
+  width: 260px;
+}
+
+.ex-tip dl > div {
+  align-items: center;
+  gap: 10px;
+}
+
+.ex-tip dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ex-tip dt > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-tip dd {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.page .ex-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--fg2);
+}
+
+/* ---------- a row's window ------------------------------ */
+
+.ex-scores,
+.ex-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 6px;
+}
+
+.ex-scores dt,
+.ex-all dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ex-scores dd,
+.ex-all dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ex-scores dd {
+  font-size: 22px;
+}
+
+.cx-dialog .is-good {
+  color: var(--good);
+}
+
+.cx-dialog .is-ok {
+  color: var(--mid);
+}
+
+.cx-dialog .is-bad {
+  color: var(--poor);
+}
+
+.ex-all {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.ex-add {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+
+.ex-main .cx-pick {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 599px) {
+  .ex-main .cx-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+
+  .ex-table tbody th {
+    min-width: 190px;
+  }
+}

@@ -251,6 +251,7 @@ export async function fetchInsights(metaId: string, from: string, to: string): P
 
 /* --------------------------------------------------------------- ads ---- */
 
+type Linked = { link?: string; call_to_action?: { value?: { link?: string } } };
 type RawCreative = {
   title?: string;
   body?: string;
@@ -261,11 +262,13 @@ type RawCreative = {
   video_id?: string;
   product_set_id?: string;
   effective_object_story_id?: string;
+  object_story_spec?: { link_data?: Linked; video_data?: Linked; template_data?: Linked };
   asset_feed_spec?: {
     videos?: { video_id?: string }[];
     images?: { hash?: string }[];
     titles?: { text?: string }[];
     bodies?: { text?: string }[];
+    link_urls?: { website_url?: string }[];
   };
 };
 export type RawAd = {
@@ -286,12 +289,30 @@ export type AdDetails = {
   videoId: string | null;
   headline: string;
   body: string;
+  landing: string;
   previewUrl: string | null;
   /** Where Meta has the cover now; the link stops working after a few days. */
   cover: string | null;
 };
 
 const https = (v?: string) => (v?.startsWith("https://") ? v : null);
+
+/** The page an ad opens, as "shop.com/products/x": without the tracking that makes one page look like many. */
+function landingOf(c: RawCreative): string {
+  const s = c.object_story_spec;
+  const linked = [s?.link_data, s?.video_data, s?.template_data].map((d) => d?.link ?? d?.call_to_action?.value?.link);
+  const url = [...linked, c.asset_feed_spec?.link_urls?.find((l) => l.website_url)?.website_url].find(Boolean);
+  if (!url || !URL.canParse(url)) return "";
+  const { protocol, host, pathname } = new URL(url);
+  if (!/^https?:$/.test(protocol)) return "";
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // A name with a stray % in it stays as it is.
+  }
+  return `${host.replace(/^www\./, "")}${path}`.replace(/\/+$/, "").slice(0, 500);
+}
 
 /** What an ad shows, so every ad with the same video or image counts as one creative. */
 export function readAd(ad: RawAd): AdDetails {
@@ -318,6 +339,7 @@ export function readAd(ad: RawAd): AdDetails {
     videoId: video,
     headline: (c.title ?? feed?.titles?.[0]?.text ?? "").slice(0, 500),
     body: (c.body ?? feed?.bodies?.[0]?.text ?? "").slice(0, 4000),
+    landing: landingOf(c),
     previewUrl: https(ad.preview_shareable_link),
     // An image ad's own file is sharper than the thumbnail made of it.
     cover: (format === "image" ? https(c.image_url) : null) ?? https(c.thumbnail_url),
@@ -327,7 +349,7 @@ export function readAd(ad: RawAd): AdDetails {
 const AD_FIELDS =
   "id,name,effective_status,created_time,preview_shareable_link," +
   "creative.thumbnail_width(640).thumbnail_height(640)" +
-  "{title,body,object_type,image_hash,image_url,thumbnail_url,video_id,product_set_id,effective_object_story_id,asset_feed_spec}";
+  "{title,body,object_type,image_hash,image_url,thumbnail_url,video_id,product_set_id,effective_object_story_id,object_story_spec,asset_feed_spec}";
 
 const ANY_STATUS = [
   "ACTIVE",

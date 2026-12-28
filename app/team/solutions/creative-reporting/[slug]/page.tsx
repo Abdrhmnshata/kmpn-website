@@ -6,7 +6,7 @@ import { requireSolution } from "@/lib/solutions/team";
 import { loadReport, type ReportQuery } from "@/lib/creative/report";
 import { StoreError, store } from "@/lib/creative/store";
 import { clientChoices } from "@/lib/solutions/clients";
-import { creativeDays, saveGoals, syncNow } from "../actions";
+import { creativeDays, creativeSeries, saveGoals, syncNow } from "../actions";
 
 export const dynamic = "force-dynamic";
 /** The sync button's actions run under this page's limit. */
@@ -32,7 +32,7 @@ export default async function CreativeReportPage({
     });
   const account = accounts.find((a) => a.slug === slug);
   if (!account) notFound();
-  const report = await loadReport(account, q);
+  const report = await loadReport(account, q, { team: true });
 
   return (
     <ReportView
@@ -45,6 +45,7 @@ export default async function CreativeReportPage({
         sync: syncNow.bind(null, slug),
         goals: me.admin ? { save: saveGoals.bind(null, slug), clients: await clientChoices() } : undefined,
         loadDays: creativeDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
+        loadSeries: creativeSeries.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
       }}
     />
   );

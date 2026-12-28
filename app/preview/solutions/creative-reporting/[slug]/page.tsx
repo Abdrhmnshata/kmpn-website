@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ReportView } from "@/components/creative/ReportView";
 import { loadReport, type ReportQuery } from "@/lib/creative/report";
 import { store } from "@/lib/creative/store";
-import { previewDays } from "../actions";
+import { previewDays, previewSeries } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "معاينة Creative reporting", robots: { index: false } };
@@ -21,7 +21,7 @@ export default async function CreativeReportPreview({
   const accounts = await store().accounts();
   const account = accounts.find((a) => a.slug === slug);
   if (!account) notFound();
-  const report = await loadReport(account, q);
+  const report = await loadReport(account, q, { team: true });
   return (
     <ReportView
       account={account}
@@ -29,7 +29,10 @@ export default async function CreativeReportPreview({
       report={report}
       home="/preview/solutions"
       videoBase={null}
-      actions={{ loadDays: previewDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? "") }}
+      actions={{
+        loadDays: previewDays.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
+        loadSeries: previewSeries.bind(null, slug, report?.range.from ?? "", report?.range.to ?? ""),
+      }}
     />
   );
 }

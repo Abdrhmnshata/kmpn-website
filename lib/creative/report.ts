@@ -1,5 +1,7 @@
 import "server-only";
+import type { ExploreAd } from "./explore";
 import { store } from "./store";
+import { claimsIn, tagsOf } from "./tags";
 import {
   addDays,
   addTo,
@@ -57,6 +59,8 @@ export type Report = {
   totalBefore: Totals | null;
   days: DayTotals[];
   creatives: Creative[];
+  /** Each ad on its own, for the ready-made reports; the team's page only. */
+  ads: ExploreAd[] | null;
   bar: Bar | null;
 };
 
@@ -113,7 +117,7 @@ const cleanName = (name: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export async function loadReport(account: Account, q: ReportQuery): Promise<Report | null> {
+export async function loadReport(account: Account, q: ReportQuery, { team = false } = {}): Promise<Report | null> {
   const { loadedFrom: first, syncedTo: newest } = account;
   const last = lastFullDay(account);
   if (!first || !newest || !last || last < first) return null;
@@ -159,6 +163,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
 
   const spend = (a: Ad) => now.get(a.adId)?.spend ?? 0;
   const creatives: (Creative & { thumb: string | null })[] = [];
+  const each: ExploreAd[] = [];
   for (const [key, list] of groups) {
     const t = sum(now, list);
     if (t.spend <= 0) continue;
@@ -167,7 +172,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
     const withVideo = bySpend.find((a) => a.videoId);
     // Only days this creative ran in: one that is new has nothing before it.
     const old = was && list.some((a) => was.has(a.adId)) ? sum(was, list) : null;
-    creatives.push({
+    const creative: Creative & { thumb: string | null } = {
       key,
       name: cleanName(top.name) || "من غير اسم",
       format: top.format,
@@ -186,7 +191,32 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
       now: t,
       before: old,
       verdict: bar && !partial ? verdictOf(t, old, bar) : null,
-    });
+    };
+    creatives.push(creative);
+    if (!team) continue;
+    for (const a of list) {
+      each.push({
+        id: a.adId,
+        name: a.name,
+        campaign: a.campaign,
+        adset: a.adset,
+        status: a.status,
+        creative: key,
+        creativeName: creative.name,
+        live: creative.active,
+        verdict: creative.verdict,
+        format: a.format,
+        length: a.videoLength ?? creative.length,
+        launched: a.launched,
+        headline: a.headline,
+        body: a.body.trim(),
+        landing: a.landing ?? "",
+        tags: tagsOf(account.slug, a.name),
+        claims: claimsIn(account.slug, a.body),
+        now: now.get(a.adId) ?? zero(),
+        before: was?.get(a.adId) ?? null,
+      });
+    }
   }
   creatives.sort((a, b) => b.now.spend - a.now.spend);
 
@@ -202,6 +232,7 @@ export async function loadReport(account: Account, q: ReportQuery): Promise<Repo
     totalBefore: was ? sum(was, shown) : null,
     days,
     creatives: creatives.map(({ thumb, ...c }) => ({ ...c, cover: thumb ? (urls.get(thumb) ?? null) : null })),
+    ads: team ? each : null,
     bar,
   };
 }
@@ -245,7 +276,7 @@ export async function loadAccounts(): Promise<AccountSummary[]> {
   );
 }
 
-/** One creative's days, for its window. The ads must be this account's. */
+/** The days of some of the account's ads together, for a creative's window or a line on the trend. */
 export const loadCreativeDays = (accountId: string, from: string, to: string, adIds: string[]) =>
   store().daily(accountId, from, to, adIds);
 
