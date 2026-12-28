@@ -9,6 +9,7 @@ const nf = (v: number) => v.toLocaleString("en-US");
 async function Money({ account }: { account: FawryAccount }) {
   const balance = await loadMoney(account);
   if (balance === null) return <p className="p-meta">غير متاح الآن. حدّث الصفحة بعد قليل.</p>;
+  if (balance === "card") return <p className="p-meta">غير متاح حاليًا من ميتا. تجده في صفحة الفوترة في Ads Manager.</p>;
   const low = isLow(account, balance);
   return (
     <>

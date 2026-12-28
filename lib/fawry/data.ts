@@ -179,13 +179,13 @@ export async function loadBalance(account: FawryAccount): Promise<Balance | stri
   }
 }
 
-/** Only what is left on Meta, for the client; null when it is not known. */
-export async function loadMoney(account: FawryAccount): Promise<number | null> {
+/** Only what is left on Meta, for the client; "card" when Meta tells of a card instead, and null when it did not answer. */
+export async function loadMoney(account: FawryAccount): Promise<number | "card" | null> {
   try {
     return Math.round((await local())?.balance ?? (await accountMoney(account.metaId)).balance);
   } catch (err) {
     console.error(`[fawry:${account.slug}] balance:`, err instanceof Error ? err.message : err);
-    return null;
+    return err instanceof MetaError && err.reason === "card" ? "card" : null;
   }
 }
 
