@@ -94,6 +94,7 @@ async function saveDetails(db: Store, account: Account, ids: string[], deadline:
         previewUrl: a.previewUrl,
       })),
     );
+    await db.saveLandings(account.id, ads.map(({ adId, landing }) => ({ adId, landing })));
     for (const a of ads) if (!covers.get(a.creativeKey)) covers.set(a.creativeKey, a.cover);
   }
   if (!covers.size) return { asked, left: false };
@@ -166,7 +167,7 @@ export async function syncAccount(account: Account, deadline: number): Promise<S
     // 3. Details of the ads just seen, of those still marked active, and of any not read yet.
     const held = await db.ads(account.id);
     const due = held
-      .filter((a) => seen.has(a.adId) || (!fresh && a.status === "ACTIVE") || a.creativeKey === "" || a.thumb === null)
+      .filter((a) => seen.has(a.adId) || (!fresh && a.status === "ACTIVE") || a.creativeKey === "" || a.thumb === null || a.landing === null)
       .map((a) => a.adId);
     const { asked, left } = await saveDetails(db, account, due, deadline);
     await settleMissing(db, account, asked);
@@ -242,7 +243,10 @@ async function fillLengths(db: Store, account: Account, before: Ad[], deadline: 
 /** Ads that Meta no longer hands out: counted on their own, and not asked for again. */
 async function settleMissing(db: Store, account: Account, asked: string[]) {
   const ids = new Set(asked);
-  const lost = (await db.ads(account.id)).filter((a) => ids.has(a.adId) && a.creativeKey === "");
+  const held = (await db.ads(account.id)).filter((a) => ids.has(a.adId));
+  const noLanding = held.filter((a) => a.landing === null).map((a) => ({ adId: a.adId, landing: "" }));
+  if (noLanding.length) await db.saveLandings(account.id, noLanding);
+  const lost = held.filter((a) => a.creativeKey === "");
   if (!lost.length) return;
   await db.saveAds(
     account.id,

@@ -224,6 +224,13 @@ creative performs, per ad account.
   about 200 such questions an hour; each run also asks for a few videos' lengths.
 - **Ads that show the same video, image or catalog are one creative.** Only
   sales campaigns count, unless «اعرض كل الحملات» is on.
+- **The ready-made reports** on the team's page (أحسن الكرييتيفز، أحسن هوكس،
+  الترتيب…) are presets over the period's ads: grouping, filters, order, metrics,
+  1–100 scores. Their rules are in `lib/creative/explore.ts` and run in the
+  browser; the screens are in `components/creative/explore`. The client's page
+  keeps the simple board and is never sent this data. Product, angle and visual
+  tags are read from the ads' names (`lib/creative/tags.ts`); landing pages need
+  `supabase/migrations/0011_ad_landing.sql` and fill in over the next syncs.
 - **Verdicts** (كسبان، زوّد ميزانيته، بيتعب، راجعه…) are fixed rules in
   `lib/creative/verdict.ts`, against the account's target and floor ROAS.
 - **Setup**, once: run `supabase/migrations/0005_creative_reporting.sql`; set

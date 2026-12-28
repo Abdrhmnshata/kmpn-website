@@ -23,7 +23,7 @@ const valueOf = (d: DayTotals, m: Measure) => (m === "roas" || m === "cpa" ? rat
 const show = (v: number | null, m: Measure) => (m === "roas" ? fmt.roas(v) : m === "purchases" ? fmt.int(v) : fmt.short(v));
 
 /** The next round number at or above. */
-function ceiling(v: number) {
+export function ceiling(v: number) {
   if (v <= 0) return 1;
   const unit = 10 ** Math.floor(Math.log10(v));
   return ([1, 1.5, 2, 3, 4, 5, 6, 8, 10].find((n) => n * unit >= v) ?? 10) * unit;

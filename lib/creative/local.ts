@@ -55,6 +55,7 @@ const BLANK: Omit<Ad, "adId"> = {
   videoLength: null,
   headline: "",
   body: "",
+  landing: null,
   previewUrl: null,
   thumb: null,
 };
@@ -125,6 +126,7 @@ export function localStore(): Store {
     saveStubs: (id, ads) => change((d) => mergeAds(d, id, ads)),
     saveAds: (id, ads) => change((d) => mergeAds(d, id, ads)),
     saveLengths: (id, ads) => change((d) => mergeAds(d, id, ads)),
+    saveLandings: (id, ads) => change((d) => mergeAds(d, id, ads)),
     saveDays: (id, rows) =>
       change((d) => {
         const byKey = new Map((d.days[id] ?? []).map((r) => [`${r.adId} ${r.day}`, r]));

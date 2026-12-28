@@ -39,6 +39,8 @@ export type Store = {
   saveDays(accountId: string, rows: DayRow[]): Promise<void>;
   /** Only the length of each ad's video. */
   saveLengths(accountId: string, ads: Pick<Ad, "adId" | "videoLength">[]): Promise<void>;
+  /** Only the page each ad opens; does nothing until 0011_ad_landing.sql is run. */
+  saveLandings(accountId: string, ads: { adId: string; landing: string }[]): Promise<void>;
   /** Sets the cover of every ad that shows this creative. */
   saveThumb(accountId: string, creativeKey: string, path: string): Promise<void>;
   putMedia(path: string, bytes: Uint8Array, type: string): Promise<void>;
@@ -63,6 +65,8 @@ export const LOCK_MS = 3 * 60 * 1000;
 
 /** PostgREST and Postgres for "no such table / function": the migration has not been run. */
 const MISSING = new Set(["PGRST205", "PGRST202", "42P01", "42883", "42703"]);
+/** A column that is not there yet, as Postgres and PostgREST say it. */
+const NO_COLUMN = new Set(["42703", "PGRST204"]);
 const BUCKET = "creative-media";
 const URL_SECONDS = 3600;
 
@@ -126,6 +130,7 @@ type AdRow = {
   video_length: number | null;
   headline: string;
   body: string;
+  landing?: string | null;
   preview_url: string | null;
   thumb: string | null;
 };
@@ -204,15 +209,21 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
     },
     async ads(accountId) {
       const out: Ad[] = [];
-      for (let from = 0; ; from += 1000) {
+      let columns = `${AD}, landing`;
+      for (let from = 0; ; ) {
         const { data, error } = await db
           .from("cr_ads")
-          .select(AD)
+          .select(columns)
           .eq("account_id", accountId)
           .order("ad_id")
           .range(from, from + 999);
+        // Before 0011_ad_landing.sql is run: the reports work without their landing pages.
+        if (error && NO_COLUMN.has(error.code) && columns !== AD) {
+          columns = AD;
+          continue;
+        }
         if (error) fail(error);
-        for (const r of data as AdRow[]) {
+        for (const r of data as unknown as AdRow[]) {
           out.push({
             adId: r.ad_id,
             name: r.name,
@@ -227,11 +238,13 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
             videoLength: maybe(r.video_length),
             headline: r.headline,
             body: r.body,
+            landing: r.landing === undefined ? "" : r.landing,
             previewUrl: r.preview_url,
             thumb: r.thumb,
           });
         }
         if (data.length < 1000) return out;
+        from += 1000;
       }
     },
     async videoOf(adId) {
@@ -298,6 +311,14 @@ function supabaseStore(db: NonNullable<ReturnType<typeof adminClient>>): Store {
         ads.map((a) => ({ ad_id: a.adId, account_id: accountId, video_length: a.videoLength })),
         "ad_id",
       ),
+    async saveLandings(accountId, ads) {
+      const rows = ads.map((a) => ({ ad_id: a.adId, account_id: accountId, landing: a.landing }));
+      for (const part of chunks(rows, 500)) {
+        const { error } = await db.from("cr_ads").upsert(part, { onConflict: "ad_id" });
+        if (error && NO_COLUMN.has(error.code)) return;
+        if (error) fail(error);
+      }
+    },
     async saveThumb(accountId, key, path) {
       const { error } = await db
         .from("cr_ads")

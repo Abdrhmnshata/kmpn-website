@@ -4,9 +4,12 @@ import type { Report } from "@/lib/creative/report";
 import type { Account } from "@/lib/creative/types";
 import { fmt, fmtSpan, moneyUnit, rates } from "@/lib/creative/verdict";
 import { EditGoals, type ClientChoice, type FormState } from "./AccountForms";
-import { Board, type LoadDays } from "./Board";
+import { Board } from "./Board";
 import { DayChart } from "./DayChart";
 import { Delta } from "./Delta";
+import type { LoadDays } from "./Details";
+import type { LoadSeries } from "./explore/Charts";
+import { Explorer } from "./explore/Explorer";
 import { SyncButton, type SyncState } from "./SyncButton";
 import { problemText } from "./problems";
 import "./creative.css";
@@ -26,6 +29,8 @@ export type ReportActions = {
   /** The director only. */
   goals?: { save: (state: FormState, form: FormData) => Promise<FormState>; clients: ClientChoice[] };
   loadDays: LoadDays;
+  /** The team only, with the ready-made reports. */
+  loadSeries?: LoadSeries;
 };
 
 export function ReportView({
@@ -232,18 +237,34 @@ export function ReportBody({
             </div>
             <DayChart days={report.days} from={range.from} to={range.to} currency={account.currency} target={account.target} />
           </section>
-          <Board
-            key={`${range.from} ${range.to} ${report.salesOnly}`}
-            creatives={report.creatives}
-            bar={report.creatives.some((c) => c.verdict) ? report.bar : null}
-            currency={account.currency}
-            from={range.from}
-            to={range.to}
-            compared={before !== null}
-            file={`${account.slug}-creatives-${range.from}-${range.to}`}
-            videoBase={videoBase}
-            loadDays={actions.loadDays}
-          />
+          {report.ads && actions.loadSeries ? (
+            <Explorer
+              ads={report.ads}
+              creatives={report.creatives}
+              bar={report.creatives.some((c) => c.verdict) ? report.bar : null}
+              target={account.target}
+              currency={account.currency}
+              from={range.from}
+              to={range.to}
+              compared={before !== null}
+              file={account.slug}
+              videoBase={videoBase}
+              loadDays={actions.loadDays}
+              loadSeries={actions.loadSeries}
+            />
+          ) : (
+            <Board
+              key={`${range.from} ${range.to} ${report.salesOnly}`}
+              creatives={report.creatives}
+              currency={account.currency}
+              from={range.from}
+              to={range.to}
+              compared={before !== null}
+              file={`${account.slug}-creatives-${range.from}-${range.to}`}
+              videoBase={videoBase}
+              loadDays={actions.loadDays}
+            />
+          )}
         </>
       ) : (
         <Empty>مفيش إنفاق في المدة دي.</Empty>
