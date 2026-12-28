@@ -13,6 +13,15 @@
   min-width: 0;
 }
 
+.ex-main > .cx-seg {
+  justify-self: start;
+}
+
+/* The place of the notes; it takes no room until there is one. */
+.ex-main > p:empty {
+  position: absolute;
+}
+
 .ex-main h2 {
   font-size: 24px;
   font-weight: 700;
@@ -84,6 +93,7 @@
     position: sticky;
     top: 100px;
     flex-direction: column;
+    gap: 12px;
     max-height: calc(100dvh - 120px);
     overflow-y: auto;
   }
@@ -95,7 +105,11 @@
   }
 
   .ex-nav h3 {
-    padding: 0 12px 4px;
+    padding: 0 12px 2px;
+  }
+
+  .ex-nav button {
+    min-height: 34px;
   }
 }
 
@@ -231,6 +245,10 @@
   overflow: hidden;
 }
 
+.ex-mosaic .cx-nocover {
+  font-size: 0;
+}
+
 .ex-badges {
   position: absolute;
   top: 8px;
@@ -353,8 +371,9 @@
   font-weight: 500;
 }
 
+/* It reads left to right in a right-to-left cell, so its start is not the cell's. */
 .ex-table td .cx-delta {
-  margin-inline-start: 6px;
+  margin-right: 6px;
 }
 
 .ex-table tfoot {
@@ -604,4 +623,25 @@
 
 .ex-all {
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.ex-add {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+
+.ex-main .cx-pick {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 599px) {
+  .ex-main .cx-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+  }
+
+  .ex-table tbody th {
+    min-width: 190px;
+  }
 }
