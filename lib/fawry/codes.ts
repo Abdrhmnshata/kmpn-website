@@ -23,7 +23,7 @@ export type NewCode = { code: string; amount: number; day: string; platform: str
 
 /** What came of a change: "changed" is a code someone else changed first, "gone" one that was deleted. */
 export type WriteResult = "ok" | "changed" | "gone" | "failed";
-/** What came of setting the safe balance. */
+/** What came of setting the safe balance, or the balance to count from. */
 export type SafeResult = "ok" | "amount" | "failed";
 export type AddResult = "ok" | "taken" | "code" | "amount" | "day" | "failed";
 
@@ -42,3 +42,22 @@ export const waitingOf = (codes: Code[]) => codes.filter((c) => c.status === "Pe
 export const monthsOf = (codes: Code[], today: string) => [...new Set([today.slice(0, 7), ...codes.map((c) => c.day.slice(0, 7))])].sort().reverse();
 
 export const inMonth = (codes: Code[], month: string) => codes.filter((c) => c.day.startsWith(month)).sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id);
+
+/** Money by day (YYYY-MM-DD). */
+export type ByDay = Map<string, number>;
+
+/**
+ * About what is left, from the balance someone read on Meta: with every code
+ * paid since, less what the ads spent since. `spent` is what that first day had
+ * spent already. A day never ends under zero: past it the card pays, and that is
+ * not taken out of the next code.
+ */
+export function countBalance(from: { balance: number; day: string; spent: number }, paid: ByDay, spend: ByDay): number {
+  const days = [...new Set([from.day, ...paid.keys(), ...spend.keys()])].filter((d) => d >= from.day).sort();
+  let left = from.balance;
+  for (const d of days) {
+    const out = (spend.get(d) ?? 0) - (d === from.day ? from.spent : 0);
+    left = Math.max(0, left + (paid.get(d) ?? 0) - Math.max(0, out));
+  }
+  return left;
+}

@@ -4,7 +4,7 @@ import { ClientBalance } from "@/components/fawry/ClientBalance";
 import { ClientCodes } from "@/components/fawry/ClientCodes";
 import { FawryPage } from "@/components/fawry/FawryPage";
 import { plain, type CodeState, type NewCode, type WriteResult } from "@/lib/fawry/codes";
-import { addCode, deleteCode, fawryAccounts, loadCodes, setCodeStatus, setSafe } from "@/lib/fawry/data";
+import { addCode, deleteCode, fawryAccounts, loadCodes, setCodeStatus, setCounted, setSafe } from "@/lib/fawry/data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "معاينة أكواد فوري", robots: { index: false } };
@@ -35,6 +35,10 @@ async function safe(value: number | null) {
   "use server";
   return setSafe(await open(), value, TEAM);
 }
+async function counted(value: number | null) {
+  "use server";
+  return setCounted(await open(), value, TEAM);
+}
 async function pay(id: number, to: "Paid" | "Pending"): Promise<WriteResult> {
   "use server";
   return setCodeStatus(await open(), id, to, CLIENT, true);
@@ -52,5 +56,5 @@ export default async function FawryPreview({ searchParams }: { searchParams: Pro
       </>
     );
   }
-  return <FawryPage account={account} data={await loadCodes(account, month)} here="/preview/solutions/fawry" setSafe={safe} actions={{ add, status, remove }} />;
+  return <FawryPage account={account} data={await loadCodes(account, month)} here="/preview/solutions/fawry" setSafe={safe} setCounted={counted} actions={{ add, status, remove }} />;
 }

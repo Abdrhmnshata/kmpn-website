@@ -7,9 +7,10 @@ import "./fawry.css";
 const nf = (v: number) => v.toLocaleString("en-US");
 
 async function Money({ account }: { account: FawryAccount }) {
-  const balance = await loadMoney(account);
-  if (balance === null) return <p className="p-meta">غير متاح الآن. حدّث الصفحة بعد قليل.</p>;
-  if (balance === "card") return <p className="p-meta">غير متاح حاليًا من ميتا. تجده في صفحة الفوترة في Ads Manager.</p>;
+  const money = await loadMoney(account);
+  if (money === null) return <p className="p-meta">غير متاح الآن. حدّث الصفحة بعد قليل.</p>;
+  if (money === "card") return <p className="p-meta">غير متاح حاليًا من ميتا. تجده في صفحة الفوترة في Ads Manager.</p>;
+  const { balance, counted } = money;
   const low = isLow(account, balance);
   return (
     <>
@@ -17,6 +18,7 @@ async function Money({ account }: { account: FawryAccount }) {
         <span className="num">{nf(balance)}</span> <small>ج.م</small>
       </strong>
       {low && account.safe !== null ? <Status label={`أقل من الحد الآمن ${nf(account.safe)} ج.م`} tone="bad" /> : null}
+      {counted ? <p className="p-meta">رقم تقريبي، محسوب من الأكواد المدفوعة والإنفاق على الإعلانات.</p> : null}
     </>
   );
 }

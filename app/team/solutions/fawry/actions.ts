@@ -6,7 +6,7 @@ import { requireSolution } from "@/lib/solutions/team";
 import { isDay } from "@/lib/creative/types";
 import { CODE_STATES, PLATFORMS, isCode, plain, type AddResult, type CodeState, type NewCode, type SafeResult, type WriteResult } from "@/lib/fawry/codes";
 import { tellNewCode } from "@/lib/fawry/alerts";
-import { addCode, deleteCode, fawryAccounts, setCodeStatus, setSafe } from "@/lib/fawry/data";
+import { addCode, deleteCode, fawryAccounts, setCodeStatus, setCounted, setSafe } from "@/lib/fawry/data";
 
 /** What the team's buttons on the Fawry codes do. Each change is logged under the person's address. */
 
@@ -46,6 +46,13 @@ export async function safeBalance(slug: string, value: number | null): Promise<S
   if (!at) return "failed";
   if (value !== null && !(typeof value === "number" && value > 0 && value <= MAX)) return "amount";
   return setSafe(at.account, value, at.who);
+}
+
+export async function countedBalance(slug: string, value: number | null): Promise<SafeResult> {
+  const at = await open(slug);
+  if (!at) return "failed";
+  if (value !== null && !(typeof value === "number" && value >= 0 && value <= MAX)) return "amount";
+  return setCounted(at.account, value, at.who);
 }
 
 export async function removeCode(slug: string, id: number): Promise<WriteResult> {
