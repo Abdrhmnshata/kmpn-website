@@ -115,55 +115,15 @@ export function readBalance(display: string | undefined): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** An amount as Meta's payment fields write it: in pounds, and again in piastres. */
-type Amount = { amount?: string | number; amount_in_hundredths?: string | number; offsetted_amount?: string | number };
-type StoredBalance = { balance?: Amount };
-
-const plain = (v: string | number | undefined) => (v === undefined || v === "" ? NaN : Number(String(v).replace(/,/g, "")));
-
-/**
- * The money paid in ahead, out of an account's payment methods. Meta does not
- * document this field, so an amount counts only when it is certain to be in
- * pounds and not in piastres: written with its decimals, or next to the same
- * amount in piastres. Null when any of them is not.
- */
-export function readStored(rows: StoredBalance[] | undefined): number | null {
-  if (!rows?.length) return null;
-  let sum = 0;
-  for (const { balance: b } of rows) {
-    const value = plain(b?.amount);
-    const small = plain(b?.amount_in_hundredths ?? b?.offsetted_amount);
-    const sure = Number.isNaN(small) ? /\.\d{1,2}$/.test(String(b?.amount)) : Math.abs(value * 100 - small) < 1;
-    if (!Number.isFinite(value) || !sure) return null;
-    sum += value;
-  }
-  return sum;
-}
-
-/** The same balance when a card is the account's main payment method, which is all `funding_source_details` tells of. */
-async function storedBalance(metaId: string): Promise<number | null> {
-  try {
-    const { all_payment_methods: p } = await graph<{ all_payment_methods?: { payment_method_stored_balances?: { data?: StoredBalance[] } } }>(
-      `act_${metaId}`,
-      { fields: "all_payment_methods{payment_method_stored_balances{balance}}" },
-    );
-    const rows = p?.payment_method_stored_balances?.data;
-    const value = readStored(rows);
-    // Names only: what an account pays with stays out of the logs.
-    if (value === null) console.error("[meta] stored balance:", !p ? "no payment methods" : !rows?.length ? "none" : `not read, has ${Object.keys(rows[0].balance ?? {}).join(",") || "nothing"}`);
-    return value;
-  } catch (err) {
-    if (err instanceof MetaError && (err.reason === "token" || err.reason === "limit")) throw err;
-    console.error("[meta] stored balance:", err instanceof Error ? err.message : err);
-    return null;
-  }
-}
-
 /** `funding_source_details.type` of money paid in ahead; a card is 1. */
 const STORED = 20;
 
-/** The money paid in ahead that an ad account still has. */
-export async function accountMoney(metaId: string): Promise<{ balance: number; timezone: string }> {
+/**
+ * The money paid in ahead that an ad account still has. Meta tells only of the
+ * account's main payment method, so once that is a card the balance is null:
+ * no other field has it.
+ */
+export async function accountMoney(metaId: string): Promise<{ balance: number | null; timezone: string }> {
   const a = await graph<{ funding_source_details?: { type?: number; display_string?: string }; timezone_name?: string }>(
     `act_${metaId}`,
     { fields: "funding_source_details,timezone_name", locale: "en_US" },
@@ -171,8 +131,8 @@ export async function accountMoney(metaId: string): Promise<{ balance: number; t
   const main = a.funding_source_details;
   // Meta leaves the funding out for a token that may only read results.
   if (!main) throw new MetaError("permission", "no funding_source_details");
-  const balance = readBalance(main.display_string) ?? (await storedBalance(metaId));
-  if (balance === null) throw new MetaError(main.type === STORED ? "failed" : "card", `the main payment method is of type ${main.type}, and no balance beside it`);
+  const balance = readBalance(main.display_string);
+  if (balance === null && main.type === STORED) throw new MetaError("failed", "a balance in words that are not known");
   return { balance, timezone: a.timezone_name ?? "Africa/Cairo" };
 }
 

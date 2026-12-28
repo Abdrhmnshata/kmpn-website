@@ -88,7 +88,7 @@ export async function warnLowBalances(now = new Date()): Promise<void> {
         account,
         [
           `:warning: *رصيد إعلانات ${plain(account.name)} أقل من ${nf(account.safe)} ج.م*`,
-          `الرصيد الحالي على ميتا: *${nf(money.balance)} ج.م*${left}`,
+          `الرصيد الحالي على ميتا: *${money.counted ? "نحو " : ""}${nf(money.balance)} ج.م*${left}`,
           `إن كان لديك كود لم يُدفع بعد، ستجده في <${PAGE}|البورتال>.`,
         ].join("\n"),
       );
