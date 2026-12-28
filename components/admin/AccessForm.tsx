@@ -47,8 +47,9 @@ function usePicks(saved: string[] | null | undefined) {
 }
 
 /**
- * What one account sees of one client: «الكل», or only some sections and,
- * under the resources and the deliverables, only some of them. The same form links the account to
+ * What one account sees of one client: «الكل», only some sections and,
+ * under the resources and the deliverables, only some of them, or «ولا قسم»:
+ * nothing but the solutions it is given. The same form links the account to
  * the client the first time, so it never sees more than it was given, not
  * even for a moment.
  */
@@ -62,7 +63,7 @@ export function AccessForm({
 }: {
   email: string;
   /** `open`: the client's own sections. An account gets some of these, never more. */
-  client: { id: string; company: string; open: Section[]; ads: boolean };
+  client: { id: string; company: string; open: Section[]; ads: boolean; solutions: { label: string }[] };
   access: AccountAccess | null;
   linked: boolean;
   /** Given with the link, each on its own: «الكل» does not bring them. None once it is linked. */
@@ -71,7 +72,8 @@ export function AccessForm({
   children?: React.ReactNode;
 }) {
   const [state, action, pending] = useActionState<AdminState, FormData>(saveAccess, {});
-  const [some, setSome] = useState(access !== null);
+  const [scope, setScope] = useState<"all" | "some" | "none">(!access ? "all" : access.sections.length ? "some" : "none");
+  const some = scope === "some";
   const [sections, setSections] = useState<ReadonlySet<Section>>(new Set(access?.sections ?? []));
   const resources = usePicks(access?.resources);
   const deliverables = usePicks(access?.deliverables);
@@ -90,7 +92,7 @@ export function AccessForm({
         const form = new FormData();
         form.set("client", client.id);
         form.set("email", email);
-        form.set("scope", some ? "some" : "all");
+        form.set("scope", scope);
         for (const s of sections) form.append("section", s);
         form.set("resources", resources.picked ? "some" : "all");
         for (const key of resources.picked ?? []) form.append("resource", key);
@@ -101,21 +103,29 @@ export function AccessForm({
       }}
     >
       <div className="a-checks" role="group" aria-label={`اللي يشوفه من ${client.company}`}>
-        <Pill label="الكل" checked={!some} onChange={() => setSome(false)} />
+        <Pill label="الكل" checked={scope === "all"} onChange={() => setScope("all")} />
         {client.open.map((s) => (
           <Pill
             key={s}
             label={sectionShort(s, client.open)}
             checked={some && sections.has(s)}
             onChange={() => {
-              // From «الكل», a section starts a list of its own.
+              // From «الكل» or «ولا قسم», a section starts a list of its own.
               setSections(some ? toggled(sections, s) : new Set([s]));
-              setSome(true);
+              setScope("some");
             }}
           />
         ))}
+        {client.solutions.length || scope === "none" ? (
+          <Pill label="ولا قسم" checked={scope === "none"} onChange={() => setScope("none")} />
+        ) : null}
       </div>
 
+      {scope === "none" ? (
+        <p className="p-meta">
+          مش هيشوف أي قسم. بوابته هتفتح على اللي تختاره له بس: {client.solutions.map((s) => s.label).join(" أو ")}.
+        </p>
+      ) : null}
       {client.ads && chosen("reports") && !noReports ? (
         <p className="p-meta">التقارير فيها أرقام الإعلانات والمبيعات، وبتظهر في الرئيسية.</p>
       ) : null}
@@ -137,7 +147,7 @@ export function AccessForm({
               <Pill key={s.id} label={s.label} checked={given.has(s.id)} onChange={() => setGiven(toggled(given, s.id))} />
             ))}
           </div>
-          <SolutionNotes solutions={solutions} given={given} whole={!some} />
+          <SolutionNotes solutions={solutions} given={given} whole={scope === "all"} />
         </>
       ) : null}
 

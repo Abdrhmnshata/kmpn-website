@@ -5,7 +5,8 @@ import { ClientView } from "@/components/portal/ClientView";
 import { adminSnapshot } from "@/lib/admin/data";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
-import { toolsAs } from "@/lib/solutions/shares";
+import { onlyTools } from "@/lib/portal/nav";
+import { toolsAs, toolsLink } from "@/lib/solutions/shares";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "عرض كموظف · لوحة المدير" };
@@ -29,15 +30,17 @@ export default async function ViewAsAccount({
   const data = await getPortalDataForCustomer(id, account.email);
   if (data.unread) return <TryAgain />;
   if (!data.linked) notFound();
-  const { month, ...view } = search;
   const tools = await toolsAs(data.customers, accountId);
+  // Without sections its home is the solution (app/portal/page.tsx).
+  const tab = search.tab ?? onlyTools(data.open, toolsLink(tools))?.replace("/portal/", "");
+  const { month, ...view } = { ...search, tab };
 
   return (
     <ClientView
       data={data}
       base={`/admin/view/${id}/${accountId}`}
       tools={tools}
-      tool={search.tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}/${accountId}`} tab={search.tab} month={month} customerId={id} /> : undefined}
+      tool={tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}/${accountId}`} tab={tab} month={month} customerId={id} /> : undefined}
       {...view}
       banner={
         <div className="container">

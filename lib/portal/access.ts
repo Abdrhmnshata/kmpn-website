@@ -9,7 +9,9 @@ import { SECTIONS, SECTION_OPTION, type Section } from "./layer";
  *   owner@client.com, ahmed@client.com [Projects, Resources: 90de76671e7a 4f1b…]
  *   sara@client.com [Deliverables: 7c1e0a5b22d4]
  *
- * An address without brackets sees everything the client sees. Kept in the
+ * An address without brackets sees everything the client sees; empty
+ * brackets, no section at all: only the solutions given to the account
+ * itself (lib/solutions/shares.ts). Kept in the
  * same column on purpose: linking an account and limiting it are one write,
  * and a limit cannot go missing while the link stays. Anything in the
  * brackets that is not understood opens nothing.
