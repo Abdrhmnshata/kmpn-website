@@ -199,8 +199,8 @@ the code login. Edit the file first, then paste it into Supabase.
 
 `/partner` reads and writes Notion (`lib/partners/notion.ts`). With
 `PIPEDRIVE_API_TOKEN` set, a client a partner refers there also becomes a deal in
-Pipedrive (KMPN Commerce, Qualified, titled «client (via partner)»), labelled *Referral*,
-with the partner in the deal's *Partner* field, a note, the client and phone as its contact and the company as its
+Pipedrive (KMPN Commerce, Qualified, titled «client (via partner)»), labelled *Referral*
+(also its source channel, once Data fields > Source channel has that option), with the partner in the deal's *Partner* field, a note, the client and phone as its contact and the company as its
 organization, and tied to its Notion row by the deal's `channel_id`. From then on
 *Partner Status* follows the deal: when the partner's or the director's page is opened
 (within about two minutes), and with the hourly run. The stages and their statuses are

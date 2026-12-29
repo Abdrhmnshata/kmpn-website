@@ -92,15 +92,17 @@ async function optionOf(field: Field, label: string, signal: AbortSignal): Promi
 }
 
 /**
- * Where the deal came from: the label "Referral", and the partner in the deal's
- * own field "Partner" (made the first time). Either one that Pipedrive refuses is
- * left out: a deal without it is better than no deal.
+ * Where the deal came from: the label "Referral", the same as its source channel
+ * when the company's list of channels has one, and the partner in the deal's own
+ * field "Partner" (made the first time). Any of them that Pipedrive refuses is left
+ * out: a deal without it is better than no deal.
  */
 async function sourceOf(partner: string, signal: AbortSignal) {
   const failed = (what: string) => (err: unknown) => void console.error(`[partners] pipedrive ${what}:`, why(err));
   const { data: fields } = await call<Field[]>("v2/dealFields?limit=500", signal);
   const labels = fields.find((f) => f.field_code === "label_ids");
   const label = labels && (await optionOf(labels, REFERRAL, signal).catch(failed("label")));
+  const channel = fields.find((f) => f.field_code === "channel")?.options?.find((o) => sameName(o.label, REFERRAL))?.id;
   const custom = async () => {
     const field =
       fields.find((f) => f.is_custom_field && sameName(f.field_name, "Partner")) ??
@@ -108,7 +110,7 @@ async function sourceOf(partner: string, signal: AbortSignal) {
     const id = await optionOf(field, partner, signal);
     return id ? { [field.field_code]: id } : undefined;
   };
-  return { label_ids: label ? [label] : undefined, custom_fields: (await custom().catch(failed("partner field"))) || undefined };
+  return { channel, label_ids: label ? [label] : undefined, custom_fields: (await custom().catch(failed("partner field"))) || undefined };
 }
 
 /** Every deal the query finds; Pipedrive leaves out deleted and archived ones. */
