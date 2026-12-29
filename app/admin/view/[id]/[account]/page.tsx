@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
+import { requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot } from "@/lib/admin/data";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
@@ -19,6 +20,7 @@ export default async function ViewAsAccount({
   params: Promise<{ id: string; account: string }>;
   searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string; month?: string }>;
 }) {
+  await requireAdmin();
   const [{ id, account: accountId }, search, { signups }] = await Promise.all([
     params,
     searchParams,
