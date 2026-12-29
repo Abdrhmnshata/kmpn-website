@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import Link from "next/link";
 import { hrSnapshot, isCurrent } from "@/lib/hr/data";
 import { Empty, Status } from "@/components/portal/Bits";
@@ -12,6 +13,7 @@ export const metadata = { title: "الفريق · الموارد البشرية"
 
 /** Everyone on the team, one line each; a line opens its edit form. */
 export default async function HrTeamPage({ searchParams }: { searchParams: Promise<{ all?: string; type?: string }> }) {
+  await requireAdmin();
   const [{ all, type = "all" }, hr, signups] = await Promise.all([
     searchParams,
     hrSnapshot({ payroll: false }),

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import Link from "next/link";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead, Status } from "@/components/portal/Bits";
@@ -7,6 +8,7 @@ import { TICKET_STATUS, formatDate } from "@/lib/portal/format";
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
+  await requireAdmin();
   const { clients, signups, tickets, partners, errors, clientsOf, clientById } = await adminSnapshot({ partners: true });
   const waiting = signups?.filter((s) => s.verified && !clientsOf(s.email).length) ?? [];
   const unconfirmed = signups?.filter((s) => !s.verified) ?? [];

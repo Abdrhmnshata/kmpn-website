@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import Link from "next/link";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead } from "@/components/portal/Bits";
@@ -9,6 +10,7 @@ export const metadata = { title: "العملاء والصلاحيات · لوح�
 
 /** Active contracts only; the rest of KC stays one click away (?all=1). */
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  await requireAdmin();
   const [{ all }, { clients, errors }] = await Promise.all([
     searchParams,
     adminSnapshot({ signups: false, tickets: false }),
