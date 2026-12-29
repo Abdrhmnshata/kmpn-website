@@ -46,14 +46,18 @@ const ExitIcon = () => (
 export function Header({
   ctaHref = "#contact",
   portal,
+  account,
 }: {
   ctaHref?: string;
   portal?: { open: readonly string[]; admin: boolean };
+  /** The director's preview (/admin/as): the previewed person instead of who is signed in. */
+  account?: { name: string; href: string };
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { theme, toggle } = useTheme();
-  const portalName = usePortalName();
-  const accountHref = portalName ? "/portal" : "/login";
+  const signedIn = usePortalName();
+  const portalName = account?.name ?? signedIn;
+  const accountHref = account?.href ?? (portalName ? "/portal" : "/login");
   const accountLabel = portalName ? `أهلاً، ${portalName}` : "تسجيل الدخول";
 
   const themeLabel = theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن";

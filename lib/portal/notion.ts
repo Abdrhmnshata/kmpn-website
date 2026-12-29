@@ -1561,29 +1561,20 @@ export async function getPortalData(email: string): Promise<PortalData> {
  * (/admin/view/<id>) and the team's local preview (app/preview). Kept for a
  * minute like a client's own data, so moving between its tabs answers at
  * once; the director's changes clear it ("portal-data").
- *
- * `email`: as one of the accounts linked to it sees it instead, with only
- * what that account was given. Nothing when it is not linked to this client.
  */
-export async function getPortalDataForCustomer(id: string, email?: string): Promise<PortalData> {
+export async function getPortalDataForCustomer(id: string): Promise<PortalData> {
   if (!isNotionConfigured()) return EMPTY;
-  const address = email?.toLowerCase();
   const homes = async () => {
     const row = await customerById(id);
     return { value: row ? [homeOf(row)] : [], complete: Boolean(row) };
   };
-  return remembered(`customer:${id.replace(/-/g, "")}${address ? `:${address}` : ""}`, homes, async (walks) => {
+  return remembered(`customer:${id.replace(/-/g, "")}`, homes, async (walks) => {
     let found = true;
     const row = await safely("customer", null, () => customerById(id), () => {
       found = false;
     });
     if (!row) return { data: { ...EMPTY, unread: !found }, complete: false };
-    if (address && !accountsOf(row).some((a) => a.email === address)) return { data: EMPTY, complete: false };
-    const result = await build(
-      [toCustomer(row, address)],
-      address ? { property: "Email", email: { equals: address } } : { property: "Customer", relation: { contains: row.id } },
-      walks,
-    );
+    const result = await build([toCustomer(row)], { property: "Customer", relation: { contains: row.id } }, walks);
     return { data: result.data, complete: found && result.complete };
   });
 }

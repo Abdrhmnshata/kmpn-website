@@ -11,7 +11,7 @@ import {
 import { Closed } from "@/components/portal/Closed";
 import { ContractsView } from "@/components/portal/V1Views";
 import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
-import { PageHead } from "@/components/portal/Bits";
+import { NotLinked, PageHead } from "@/components/portal/Bits";
 import { ProjectsView } from "@/components/portal/Projects";
 import { MeetingDetail } from "@/components/portal/MeetingDetail";
 import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
@@ -22,7 +22,8 @@ import { toolsLink, type ClientTool } from "@/lib/solutions/shares";
 /**
  * One client's portal exactly as they see it, in the same shell, read-only
  * (no edit requests, no ticket form, no sign-out): the director's "view as
- * client" page, the team's /team pages and the local preview. Only the team's
+ * client" page and preview of one account (/admin/as), the team's /team pages
+ * and the local preview. Only the team's
  * «تم الاستلام» on resources writes anything (`receive`). Pages are links under `base`
  * (?tab=…).
  */
@@ -44,6 +45,8 @@ export async function ClientView({
   receive,
   tools = [],
   tool,
+  person,
+  home,
 }: {
   data: PortalData;
   base: string;
@@ -53,6 +56,10 @@ export async function ClientView({
   tool?: React.ReactNode;
   /** The client's KC id, for KMPN's team: «تم الاستلام» on resources the client sent. */
   receive?: string;
+  /** One account instead of the whole client: greeted by its name, and told so while its address is not confirmed. */
+  person?: { name: string; verified: boolean };
+  /** Before the home's own content, or in place of it (`only`). */
+  home?: { note: React.ReactNode; only?: boolean };
   /** The note above the page (who this is, the way back). */
   banner?: React.ReactNode;
   tab?: string;
@@ -72,6 +79,8 @@ export async function ClientView({
   ) as Key;
   const href = (t: Tab) => `${base}?tab=${t}`;
   const company = data.customers.map((c) => c.company).join("، ");
+  const name = person?.name ?? company;
+  const verified = person?.verified ?? true;
   const label = TABS.find((t) => t.key === tab)?.label ?? "";
   const closed = !pageOpen(tab, data.open);
   const deliveries = `${base}?tab=deliverables`;
@@ -86,7 +95,7 @@ export async function ClientView({
         open={data.open}
         withheld={data.withheld}
         admin={false}
-        name={company}
+        name={name}
         viewer
         base={base}
         tools={toolsLink(tools)}
@@ -96,12 +105,18 @@ export async function ClientView({
       >
         <div className="container portal portal-wide">
           <div className="portal-main">
+            {tab === "dashboard" && !tool ? home?.note : null}
+            {!data.linked && !tool && !closed && tab !== "dashboard" && tab !== "support" ? (
+              <NotLinked verified={verified} unread={data.unread} support={href("support")} />
+            ) : null}
             {tool ? (
               tool
             ) : closed ? (
               <Closed title={label} page={tab} access={data} />
             ) : tab === "dashboard" ? (
-              <DashboardView name={company} data={data} verified href={href} reportHref={`${deliveries}&view=content`} />
+              home?.only ? null : (
+                <DashboardView name={name} data={data} verified={verified} href={href} reportHref={`${deliveries}&view=content`} />
+              )
             ) : tab === "projects" ? (
               <ProjectsView
                 data={data}

@@ -44,7 +44,7 @@ export function TryAgain() {
  * Shown while the client's email isn't on any customer in Notion yet.
  * `unread`: Notion did not answer, so a linked client is not told otherwise.
  */
-export function NotLinked({ verified, unread }: { verified: boolean; unread: boolean }) {
+export function NotLinked({ verified, unread, support = "/portal/support" }: { verified: boolean; unread: boolean; support?: string }) {
   return (
     <div className="p-banner">
       {verified && unread ? (
@@ -54,7 +54,7 @@ export function NotLinked({ verified, unread }: { verified: boolean; unread: boo
       ) : verified ? (
         <>
           <strong>حسابك جاهز.</strong> لم نربطه بمشاريعك بعد؛ إذا كنت عميلًا لكامبين{" "}
-          <Link href="/portal/support" className="p-link">
+          <Link href={support} className="p-link">
             افتح تذكرة
           </Link>{" "}
           وسنربطه خلال يوم عمل.

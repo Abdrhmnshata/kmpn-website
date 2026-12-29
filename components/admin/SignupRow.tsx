@@ -98,60 +98,61 @@ export function SignupRow({
     <section key={client.id} className="a-person-client">
       {isLinked && (linked.length > 1 || adding || team || admin) ? <h3>{client.company}</h3> : null}
       <AccessForm email={email} client={client} access={access} linked={isLinked} solutions={isLinked ? [] : withLink(client)}>
-        {isLinked ? (
-          <>
-            <Link href={`/admin/view/${client.id}/${id}`} prefetch={false} className="p-link a-reset">
-              معاينة
-            </Link>
-            <UnlinkClient clientId={client.id} email={email} />
-          </>
-        ) : null}
+        {isLinked ? <UnlinkClient clientId={client.id} email={email} /> : null}
       </AccessForm>
     </section>
   );
 
   return (
     <article ref={row} className="a-person">
-      <h2>
-        <button
-          type="button"
-          className="a-person-row"
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={() => {
-            setOpen(!open);
-            setSeen(true);
-          }}
-        >
-          <span className="a-person-face" aria-hidden="true">
-            {[...name][0]?.toUpperCase()}
-          </span>
-          <span className="a-person-who">
-            <bdi className="a-person-name">{name}</bdi>
-            {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
-            {waiting ? <Status label="مستني ربط" tone="warn" /> : null}
-            {team || admin ? <Status label="الفريق" tone="info" /> : null}
-            {all || linked.length ? (
-              <span className="p-meta">
-                {all ? `كل العملاء${linked.length ? "، " : ""}` : null}
-                {linked.length > 2
-                  ? `${linked.length} عملاء`
-                  : linked.map(({ client, access }, i) => (
-                      <span key={client.id}>
-                        {i ? "، " : ""}
-                        <bdi>{client.company}</bdi> · {sees(client, access)}
-                      </span>
-                    ))}
-              </span>
-            ) : null}
-          </span>
-          {waiting && !open ? (
-            <span className="btn-primary a-person-go">اربط</span>
-          ) : (
-            <span className="a-person-arrow" aria-hidden="true" />
-          )}
-        </button>
-      </h2>
+      <div className="a-person-head">
+        <h2>
+          <button
+            type="button"
+            className="a-person-row"
+            aria-expanded={open}
+            aria-controls={panel}
+            onClick={() => {
+              setOpen(!open);
+              setSeen(true);
+            }}
+          >
+            <span className="a-person-face" aria-hidden="true">
+              {[...name][0]?.toUpperCase()}
+            </span>
+            <span className="a-person-who">
+              <bdi className="a-person-name">{name}</bdi>
+              {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
+              {waiting ? <Status label="مستني ربط" tone="warn" /> : null}
+              {team || admin ? <Status label="الفريق" tone="info" /> : null}
+              {all || linked.length ? (
+                <span className="p-meta">
+                  {all ? `كل العملاء${linked.length ? "، " : ""}` : null}
+                  {linked.length > 2
+                    ? `${linked.length} عملاء`
+                    : linked.map(({ client, access }, i) => (
+                        <span key={client.id}>
+                          {i ? "، " : ""}
+                          <bdi>{client.company}</bdi> · {sees(client, access)}
+                        </span>
+                      ))}
+                </span>
+              ) : null}
+            </span>
+            {waiting && !open ? (
+              <span className="btn-primary a-person-go">اربط</span>
+            ) : (
+              <span className="a-person-arrow" aria-hidden="true" />
+            )}
+          </button>
+        </h2>
+        {/* The director's own page is the one they are on. */}
+        {admin ? null : (
+          <Link href={`/admin/as/${id}`} prefetch={false} className="btn-outline a-person-view" aria-label={`معاينة صفحة ${name}`}>
+            معاينة
+          </Link>
+        )}
+      </div>
 
       {seen ? (
         <div id={panel} className="a-person-panel" hidden={!open}>

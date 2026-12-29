@@ -38,7 +38,7 @@ export default async function ViewAsClient({
       data={data}
       base={`/admin/view/${id}`}
       tools={tools}
-      tool={tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}`} tab={tab} month={month} customerId={id} /> : undefined}
+      tool={tab?.startsWith("tools") && tools.length ? <ToolAsClient tools={tools} base={`/admin/view/${id}`} tab={tab} month={month} customerIds={[id]} /> : undefined}
       tab={tab}
       view={view}
       sheet={sheet}

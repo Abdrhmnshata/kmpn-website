@@ -61,19 +61,23 @@ export async function setGrant(solution: string, member: string, on: boolean, by
 export type Tab = { id: string; path: string; label: string; /** Its "Portal" tag in Notion is not Active: only the director sees it. */ off: boolean };
 
 /**
- * The signed-in person's tabs: the solutions they were given that are Active
+ * One team member's tabs: the solutions they were given that are Active
  * in Notion. The director has them all. When Notion does not answer, what was
  * given still shows: the tag is for managing the list, not a lock.
  */
-export const myTabs = cache(async (): Promise<Tab[]> => {
-  const me = await teamMember();
-  if (!me) return [];
+export async function tabsOf(me: { id: string; admin: boolean }): Promise<Tab[]> {
   const [{ solutions, problem }, grants] = await Promise.all([listSolutions(), me.admin ? [] : listGrants()]);
   return TABS.flatMap((t) => {
     const off = !problem && !solutions.find((s) => s.id === t.id)?.onPortal;
     const mine = me.admin || (!off && grants.some((g) => g.solution === t.id && g.member === me.id));
     return mine ? [{ ...t, off }] : [];
   });
+}
+
+/** The signed-in person's tabs. */
+export const myTabs = cache(async (): Promise<Tab[]> => {
+  const me = await teamMember();
+  return me ? tabsOf(me) : [];
 });
 
 export const maySee = async (solution: string) => (await myTabs()).some((t) => t.id === solution);

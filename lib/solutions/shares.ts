@@ -122,6 +122,12 @@ const none = (err: unknown): ClientTool[] => {
 export const toolsAs = (customers: PortalData["customers"], accountId: string) =>
   mineOf(customers, accountId).then(toolsIn).catch(none);
 
+/** And which of its clients it has this solution for (mayOpen, for someone else's account). */
+export async function customersWith(solution: string, customers: PortalData["customers"], accountId: string): Promise<string[]> {
+  const mine = await mineOf(customers, accountId);
+  return mine.customers.filter((c) => sees(mine, solution, c)).map((c) => c.id);
+}
+
 /**
  * For the director looking at a client as a whole: what is shared with all of
  * it, and what only some of its people were given, with their names.

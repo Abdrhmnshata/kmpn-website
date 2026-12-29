@@ -161,6 +161,11 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
 - The public header shows "دخول العملاء", or "أهلاً، …" from the `kp_name`
   cookie the middleware sets — no Supabase SDK on the public pages.
 
+**Preview an account (معاينة)**, `/admin/as/<account>`, from the button on each
+row of `/admin/signups`: the director sees that person's own pages, read-only,
+whoever they are (client, partner, team, or linked to nothing yet). Someone with
+more than one page gets a link to each. Opening it is not logged as a visit.
+
 **Activity log (سجل النشاط)**, `/admin/activity` for the director and
 `/team/activity` for the account managers: which clients opened their portal, first and
 last time, every visit, the device and the city.
