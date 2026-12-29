@@ -224,6 +224,20 @@ the account managers, opens every client's portal, the activity log and
 «تم الاستلام» (`requireClients`). It is off for everyone until given. The rest
 of the team finds a «قريبًا» page on `/team`.
 
+## Partner portal and Pipedrive
+
+`/partner` reads and writes Notion (`lib/partners/notion.ts`). With
+`PIPEDRIVE_API_TOKEN` set, a client a partner refers there also becomes a deal in
+Pipedrive (KMPN Commerce, Qualified, titled «client (via partner)»), labelled *Referral*
+(also its source channel, once Data fields > Source channel has that option), with the partner in the deal's *Partner* field, a note, the client and phone as its contact and the company as its
+organization, and tied to its Notion row by the deal's `channel_id`. From then on
+*Partner Status* follows the deal: when the partner's or the director's page is opened
+(within about two minutes), and with the hourly run. The stages and their statuses are
+in `STATUS` (`lib/partners/pipedrive.ts`); a lost deal is «غير مناسب». Each partner whose
+portal is on also gets one card in the *Partners* pipeline, at Active, when they open the
+portal or with the hourly run; a card already there is left alone. Referrals KMPN adds or sends
+itself stay in Notion only, and values, commissions and emails never go to Pipedrive.
+
 ## KMPN's own solutions (حلول كامبين)
 
 `/team/solutions`: a tab for each solution, with the open one under it. A

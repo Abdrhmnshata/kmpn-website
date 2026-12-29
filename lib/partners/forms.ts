@@ -29,13 +29,25 @@ export function readFeedback(form: FormData): Feedback | { error: string } {
   };
 }
 
-export function readReferral(form: FormData): { client: string; service: string; store: string | null } | { error: string } {
+/** As typed, with 0-9 for ٠-٩; null when it is not a phone number. */
+export function phoneNumber(raw: string): string | null {
+  const phone = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  return /^\+?[\d\s().-]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, "")) ? phone : null;
+}
+
+export type NewReferral = { client: string; phone: string; company: string; service: string; store: string | null };
+
+export function readReferral(form: FormData): NewReferral | { error: string } {
   const client = field(form, "client", 200);
+  const company = field(form, "company", 200);
+  const phone = phoneNumber(field(form, "phone", 30));
   const service = field(form, "service", 300);
   const store = website(field(form, "store", 500));
   if (!client || !service) return { error: "اكتب اسم العميل وما يحتاجه." };
+  if (!company) return { error: "اكتب اسم الشركة." };
+  if (phone === null) return { error: "رقم الموبايل غير صحيح." };
   if (store === null) return { error: "رابط الموقع غير صحيح." };
-  return { client, service, store: store || null };
+  return { client, phone, company, service, store: store || null };
 }
 
 export const NEW_DEAL = { stage: "Under Review", value: null, currency: "EGP", rate: null, payment: "Not due yet" } as const;
