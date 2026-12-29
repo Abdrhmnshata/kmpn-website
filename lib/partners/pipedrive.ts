@@ -74,12 +74,17 @@ const why = (err: unknown) => (err instanceof Error ? err.message : err);
 const plainId = (id: string) => id.replace(/-/g, "").toLowerCase();
 const html = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The company of exactly this name, made when there is none. */
-async function companyId(name: string, signal: AbortSignal): Promise<number> {
+/** The company of exactly this name; undefined when there is none. */
+async function findCompany(name: string, signal: AbortSignal): Promise<number | undefined> {
   const search = new URLSearchParams({ term: name.slice(0, 100), fields: "name", exact_match: "true", limit: "1" });
   const found = await call<{ items: { item: { id: number } }[] }>(`v2/organizations/search?${search}`, signal);
-  return found.data.items[0]?.item.id ?? (await call<{ id: number }>("v2/organizations", signal, { name })).data.id;
+  return found.data.items[0]?.item.id;
 }
+
+const makeCompany = async (name: string, signal: AbortSignal) => (await call<{ id: number }>("v2/organizations", signal, { name })).data.id;
+
+/** The company of exactly this name, made when there is none. */
+const companyId = async (name: string, signal: AbortSignal) => (await findCompany(name, signal)) ?? (await makeCompany(name, signal));
 
 type Option = { id: number; label: string };
 type Field = { field_code: string; field_name: string; options?: Option[] | null; is_custom_field: boolean };
@@ -180,6 +185,11 @@ type PipedriveDeal = { id: number; title: string; org_id?: number | null; channe
  * Gives each of these partners a card in the Partners pipeline. One that has a
  * card, open, lost or archived, keeps it as it is; a card the team made by hand
  * (the partner's name, or its company) counts too.
+ *
+ * Two visits, or a visit and the hourly run, can both find no card and both make
+ * one. So each looks again once it has made its own, and takes it back when an
+ * older one is there: whichever came first stays. The company is made after that,
+ * so there is one of it too.
  */
 export async function addPartnerCards(partners: { id: string; name: string }[]): Promise<void> {
   const signal = AbortSignal.timeout(20_000);
@@ -188,10 +198,18 @@ export async function addPartnerCards(partners: { id: string; name: string }[]):
   for (const p of partners) {
     const channel_id = PARTNER_TIE + plainId(p.id);
     const name = p.name.trim().toLowerCase();
-    if (cards.some((c) => c.channel_id === channel_id || c.title.trim().toLowerCase() === name)) continue;
-    const org_id = await companyId(p.name, signal);
-    if (cards.some((c) => c.org_id === org_id)) continue;
-    await call("v2/deals", signal, { title: p.name, org_id, ...PARTNERS, channel_id });
+    const isTheirs = (c: PipedriveDeal) => c.channel_id === channel_id || c.title.trim().toLowerCase() === name;
+    if (cards.some(isTheirs)) continue;
+    const org_id = await findCompany(p.name, signal);
+    if (org_id && cards.some((c) => c.org_id === org_id)) continue;
+    const { data: made } = await call<{ id: number }>("v2/deals", signal, { title: p.name, org_id, ...PARTNERS, channel_id });
+    if ((await listDeals(`v2/deals?${inPipeline}`, signal)).some((c) => c.id < made.id && isTheirs(c))) {
+      await call(`v2/deals/${made.id}`, signal, undefined, "DELETE");
+      continue;
+    }
+    if (!org_id) {
+      await call(`v2/deals/${made.id}`, signal, { org_id: await makeCompany(p.name, signal) }, "PATCH");
+    }
   }
 }
 
