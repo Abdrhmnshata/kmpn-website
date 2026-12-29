@@ -6,14 +6,15 @@ import type { Stage } from "./types";
  * becomes a deal in the sales pipeline, and where that deal gets to becomes the
  * referral's status (./notion.ts keeps it on the referral's row).
  *
- * A deal remembers its referral in `origin_id`, so neither side needs a new
- * field. Commissions, deal values and partners' emails are never sent.
+ * A deal remembers its referral in `channel_id`, so neither side needs a new
+ * field (Pipedrive leaves `origin_id` empty). Commissions, deal values and
+ * partners' emails are never sent.
  *
  * Off, with everything else as it was, until PIPEDRIVE_API_TOKEN is set.
  */
 
 const HOST = "https://kmpn.pipedrive.com";
-const ORIGIN = "kmpn-portal:";
+const TIE = "kmpn-portal:";
 
 /** KMPN Commerce, and its first stage. */
 const PIPELINE = 1;
@@ -50,9 +51,9 @@ export const isPipedriveConfigured = () => Boolean(token());
 type Answer<T> = { data: T; additional_data?: { next_cursor?: string | null } | null };
 
 /** Never tried twice: a lost answer may hide a deal that was made. */
-async function call<T>(path: string, signal: AbortSignal, body?: unknown): Promise<Answer<T>> {
+async function call<T>(path: string, signal: AbortSignal, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<Answer<T>> {
   const res = await fetch(`${HOST}/api/${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: { "x-api-token": token(), "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
@@ -81,13 +82,18 @@ export async function createReferralDeal(r: Referral): Promise<string> {
   // The partner's form waits for this.
   const signal = AbortSignal.timeout(8000);
   const org = await companyId(r.client, signal);
-  const { data: deal } = await call<{ id: number }>("v2/deals", signal, {
+  const channel_id = TIE + plainId(r.pageId);
+  const { data: deal } = await call<{ id: number; channel_id?: string | null }>("v2/deals", signal, {
     title: `${r.client} (via ${r.partner})`,
     org_id: org,
     pipeline_id: PIPELINE,
     stage_id: FIRST_STAGE,
-    origin_id: ORIGIN + plainId(r.pageId),
+    channel_id,
   });
+  // Without it the status would never come back.
+  if (deal.channel_id !== channel_id) {
+    await call(`v2/deals/${deal.id}`, signal, { channel_id }, "PATCH").catch((err) => console.error("[partners] pipedrive tie:", why(err)));
+  }
   const lines = [`ترشيح من بوابة الشركاء: ${r.partner}`, `محتاج: ${r.service}`, r.store ? `الموقع: ${r.store}` : ""];
   try {
     await call("v1/notes", signal, { deal_id: deal.id, content: lines.filter(Boolean).map(html).join("<br>") });
@@ -97,7 +103,7 @@ export async function createReferralDeal(r: Referral): Promise<string> {
   return `${HOST}/deal/${deal.id}`;
 }
 
-type PipedriveDeal = { origin_id?: string | null; stage_id: number; status: string };
+type PipedriveDeal = { channel_id?: string | null; stage_id: number; status: string };
 
 /**
  * The status of every referral that has a deal, by its Notion id without
@@ -114,9 +120,9 @@ export async function referralStages(): Promise<Map<string, Stage | null> | null
     do {
       const page: Answer<PipedriveDeal[] | null> = await call(`v2/deals?limit=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal);
       for (const d of page.data ?? []) {
-        if (!d.origin_id?.startsWith(ORIGIN)) continue;
+        if (!d.channel_id?.startsWith(TIE)) continue;
         const stage = d.status === "won" ? "Closed Won" : d.status === "lost" ? "Not a Fit" : (STATUS[d.stage_id] ?? null);
-        stages.set(d.origin_id.slice(ORIGIN.length), stage);
+        stages.set(d.channel_id.slice(TIE.length), stage);
       }
       cursor = page.additional_data?.next_cursor;
     } while (cursor);
