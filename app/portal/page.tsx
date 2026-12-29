@@ -2,14 +2,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentClient, portalData } from "@/lib/portal/session";
 import { AlsoPartner, TeamAtPortal } from "@/components/portal/HomeNotes";
+import { Doors } from "@/components/portal/Doors";
 import { DashboardView } from "@/components/portal/Views";
 import { isAdminEmail, isTeamMember, opensClients } from "@/lib/admin/auth";
 import { partnerFor } from "@/lib/partners/notion";
+import { doorsState } from "@/lib/portal/home";
 import { onlyTools } from "@/lib/portal/nav";
 import { myTools, toolsLink } from "@/lib/solutions/shares";
 
 export default async function Dashboard() {
-  const [client, data] = await Promise.all([currentClient(), portalData()]);
+  const [client, doors] = await Promise.all([currentClient(), doorsState()]);
+  // Nothing of their own yet, or let in just now: «الأبواب», not a client's empty cards.
+  if (doors) return <Doors state={doors} person={{ firstName: client.firstName, email: client.email, company: client.company, phone: client.phone }} />;
+  const data = await portalData();
   // The director's own account is not a client: no empty client cards.
   if (client.verified && isAdminEmail(client.email) && !data.linked) {
     return <DirectorHome name={client.firstName} />;

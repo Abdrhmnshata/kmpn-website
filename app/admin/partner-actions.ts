@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import type { AdminState } from "@/app/admin/actions";
 import { requireAdmin } from "@/lib/admin/auth";
+import { listSignups } from "@/lib/supabase/admin";
 import { field, website } from "@/lib/partners/forms";
 import {
   PARTNERS_TAG,
@@ -47,6 +48,18 @@ export async function addPartnerEmail(slug: string, _: AdminState, form: FormDat
     if (!partner.emails.includes(email)) await saveEmails(partner, [...partner.emails, email]);
     return { ok: true, message: "اتضاف." };
   });
+}
+
+/** The same from «المسجّلين», where the partner is chosen: only an address its owner confirmed. */
+export async function linkPartner(_: AdminState, form: FormData): Promise<AdminState> {
+  await requireAdmin({ strict: true });
+  const slug = field(form, "partner", 200);
+  const email = field(form, "email", 160).toLowerCase();
+  if (!slug) return { error: "اختار الشريك." };
+  const account = (await listSignups().catch(() => null))?.find((s) => s.email === email);
+  if (!account?.verified) return { error: "لازم يكون له حساب وأكد إيميله." };
+  const result = await addPartnerEmail(slug, {}, form);
+  return result.ok ? { ok: true, message: "اتربط، وبابه اتفتح." } : result;
 }
 
 export async function removePartnerEmail(slug: string, _: AdminState, form: FormData): Promise<AdminState> {

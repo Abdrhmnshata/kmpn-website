@@ -36,7 +36,7 @@ const pageProfile = cache(getProfile);
  * elsewhere.
  */
 /** The signed-in account as the auth server has it now, once per request. */
-const freshUser = cache(getUser);
+export const freshUser = cache(getUser);
 
 /**
  * Whether the signed-in account is on KMPN's team (the director counts).

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState } from "react";
 import {
   linkEmail,
   saveSections,
@@ -16,6 +16,7 @@ import { SECTION_LABEL } from "@/lib/portal/nav";
 import { TICKET_STATUS } from "@/lib/portal/format";
 import type { TicketStatus } from "@/lib/portal/notion";
 import { Notice, Submit } from "@/components/portal/FormBits";
+import { useKeepDrawing } from "@/components/useKeepDrawing";
 
 /** The director's small forms on /admin; each writes to Notion. */
 
@@ -23,20 +24,6 @@ const LABEL: Record<string, string> = SECTION_LABEL;
 
 function Result({ state }: { state: AdminState }) {
   return <Notice error={state.error} message={state.ok ? state.message : undefined} />;
-}
-
-/**
- * The answer sometimes arrives and React does not draw it: the button stays on
- * «لحظة…», though the change is saved, until anything on the page re-renders
- * (React 19.2 canary in Next 15.5.28). So while it waits, the form re-renders.
- */
-function useKeepDrawing(pending: boolean) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (!pending) return;
-    const timer = setInterval(() => tick((n) => n + 1), 400);
-    return () => clearInterval(timer);
-  }, [pending]);
 }
 
 /** A signed-up account: put it on KMPN's team or take it off. The clients' portals are ClientsToggle. */

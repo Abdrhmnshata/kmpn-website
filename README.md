@@ -166,6 +166,21 @@ row of `/admin/signups`: the director sees that person's own pages, read-only,
 whoever they are (client, partner, team, or linked to nothing yet). Someone with
 more than one page gets a link to each. Opening it is not logged as a visit.
 
+**The doors (الأبواب)**, `/portal` for an account linked to nothing yet: it
+chooses client, partner or new project (or asks for a team account), and waits
+there for the director's answer. `lib/portal/home.ts` decides who sees them.
+
+- The request is kept in the account's `app_metadata.kmpn_request`, written
+  only with the service-role key, so there is no table to create. It opens
+  nothing by itself: linking the account to a client or a partner, or marking it
+  as team, does. The person is then told once and enters their own page.
+- The director answers from `/admin/signups` (filter «طلبات جديدة»): approve,
+  or decline with a note the person sees on the door and can answer by sending
+  again. `/admin` counts the requests waiting. No email is sent about them.
+- A new project is also saved in `contact_leads`, with the source
+  `portal-project`.
+- An unconfirmed address sees only "confirm your email", with a resend button.
+
 **Activity log (سجل النشاط)**, `/admin/activity` for the director and
 `/team/activity` for the account managers: which clients opened their portal, first and
 last time, every visit, the device and the city.

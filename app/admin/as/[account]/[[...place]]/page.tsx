@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PartnerView, type PartnerQuery } from "@/components/partners/PartnerView";
 import { TryAgain } from "@/components/portal/Bits";
+import { Doors } from "@/components/portal/Doors";
+import { DoorsShell } from "@/components/portal/DoorsShell";
 import { ClientView } from "@/components/portal/ClientView";
 import { AlsoPartner, TeamAtPortal } from "@/components/portal/HomeNotes";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
@@ -127,6 +129,15 @@ export default async function ViewAsAccount({
   }
 
   if (data.unread) return <TryAgain />;
+  if (!data.linked && !team && !partner) {
+    return (
+      <div className="page">
+        <DoorsShell viewer banner={banner}>
+          <Doors viewer state={{ kind: "door", verified, request: account.request }} person={{ firstName, email: account.email, company: account.company, phone: account.phone }} />
+        </DoorsShell>
+      </div>
+    );
+  }
   const tools = data.linked ? await toolsAs(data.customers, id) : [];
   // Without sections its home is the solution.
   const tab = search.tab ?? (partner ? undefined : onlyTools(data.open, toolsLink(tools))?.replace("/portal/", ""));
