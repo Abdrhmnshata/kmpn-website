@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentClient, portalData } from "@/lib/portal/session";
 import { DashboardView } from "@/components/portal/Views";
-import { isAdminEmail, isTeamMember } from "@/lib/admin/auth";
+import { isAdminEmail, isTeamMember, opensClients } from "@/lib/admin/auth";
 import { partnerFor } from "@/lib/partners/notion";
 import { onlyTools } from "@/lib/portal/nav";
 import { myTools, toolsLink } from "@/lib/solutions/shares";
@@ -13,9 +13,9 @@ export default async function Dashboard() {
   if (client.verified && isAdminEmail(client.email) && !data.linked) {
     return <DirectorHome name={client.firstName} />;
   }
-  // A team member's own account is not a client either: point them to the clients' portals.
+  // A team member's own account is not a client either: point them to the team's page.
   if (client.verified && !data.linked && (await isTeamMember())) {
-    return <TeamHome name={client.firstName} />;
+    return <TeamHome name={client.firstName} clients={await opensClients()} />;
   }
   // A partner lands here after signing in. One that is also a client keeps this page, with a way to the other.
   // Notion not answering must not take the client's own page down.
@@ -46,7 +46,7 @@ export default async function Dashboard() {
   );
 }
 
-function TeamHome({ name }: { name: string }) {
+function TeamHome({ name, clients }: { name: string; clients: boolean }) {
   return (
     <>
       <h1 className="p-hello">
@@ -57,9 +57,9 @@ function TeamHome({ name }: { name: string }) {
       <div className="p-banner">
         <strong>إنت من فريق كامبين.</strong> البوابة دي للعملاء، وحسابك مش مربوط بعميل. افتح{" "}
         <Link href="/team" prefetch={false} className="p-link">
-          بوابات العملاء
-        </Link>{" "}
-        وشوف بوابة أي عميل زي ما هو شايفها، وأكّد استلام الموارد اللي رفعها.
+          {clients ? "بوابات العملاء" : "صفحة الفريق"}
+        </Link>
+        {clients ? " وشوف بوابة أي عميل زي ما هو شايفها، وأكّد استلام الموارد اللي رفعها." : "، ولوحتك هتبقى هناك قريبًا."}
       </div>
     </>
   );

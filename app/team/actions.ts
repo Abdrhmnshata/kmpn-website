@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { requireTeam } from "@/lib/admin/auth";
+import { requireClients } from "@/lib/admin/auth";
 import { canReceiveResource } from "@/lib/portal/format";
 import { getPortalDataForCustomer, markResourceReceived } from "@/lib/portal/notion";
 
@@ -9,13 +9,13 @@ export type TeamState = { ok?: boolean; error?: string; message?: string };
 
 /**
  * «تم الاستلام» on a resource the client sent: the row moves to "Client
- * delivered" in Notion. KMPN's team and the director only; the row must be
+ * delivered" in Notion. The account managers and the director only; the row must be
  * one of this client's and waiting for that.
  */
 export async function receiveResource(_: TeamState, form: FormData): Promise<TeamState> {
   const customer = String(form.get("customer") ?? "").trim().slice(0, 64);
   const resource = String(form.get("resource") ?? "").trim().slice(0, 64);
-  await requireTeam(`/team/${customer}`);
+  await requireClients(`/team/${customer}`);
   if (!customer || !resource) return { error: "الطلب مش واضح. حدّث الصفحة." };
   try {
     const data = await getPortalDataForCustomer(customer);

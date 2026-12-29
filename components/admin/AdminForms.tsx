@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import {
   linkEmail,
   saveSections,
+  setClients,
   setTeam,
   unlinkEmail,
   updateTicket,
@@ -25,22 +26,46 @@ function Result({ state }: { state: AdminState }) {
 }
 
 /**
- * A signed-up account: put it on KMPN's team (every client's portal, read-only) or take it off.
- * `every`: the same, as the answer to «كل العملاء» in the list of clients.
+ * The answer sometimes arrives and React does not draw it: the button stays on
+ * «لحظة…», though the change is saved, until anything on the page re-renders
+ * (React 19.2 canary in Next 15.5.28). So while it waits, the form re-renders.
  */
-export function TeamToggle({ id, team, every = false }: { id: string; team: boolean; every?: boolean }) {
-  const [state, action] = useActionState<AdminState, FormData>(setTeam, {});
+function useKeepDrawing(pending: boolean) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => tick((n) => n + 1), 400);
+    return () => clearInterval(timer);
+  }, [pending]);
+}
+
+/** A signed-up account: put it on KMPN's team or take it off. The clients' portals are ClientsToggle. */
+export function TeamToggle({ id, team }: { id: string; team: boolean }) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(setTeam, {});
+  useKeepDrawing(pending);
   return (
     <form action={action} className="a-inline">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="team" value={team ? "0" : "1"} />
-      {every ? (
-        <Submit pending="لحظة…">افتحله كل العملاء</Submit>
-      ) : (
-        <button type="submit" className="p-link a-reset">
-          {team ? "شيله من الفريق" : "ضيفه لفريق كامبين"}
-        </button>
-      )}
+      <button type="submit" className="p-link a-reset">
+        {team ? "شيله من الفريق" : "ضيفه لفريق كامبين"}
+      </button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Opens every client's portal, read-only, for an account manager, or closes them. */
+export function ClientsToggle({ id, clients }: { id: string; clients: boolean }) {
+  const [state, action, pending] = useActionState<AdminState, FormData>(setClients, {});
+  useKeepDrawing(pending);
+  return (
+    <form action={action} className="a-inline">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="clients" value={clients ? "0" : "1"} />
+      <Submit pending="لحظة…" variant={clients ? "outline" : undefined}>
+        {clients ? "اقفل عنه العملاء" : "افتحله كل العملاء"}
+      </Submit>
       <Result state={state} />
     </form>
   );

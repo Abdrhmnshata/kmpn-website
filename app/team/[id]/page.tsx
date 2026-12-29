@@ -2,14 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
-import { requireTeam } from "@/lib/admin/auth";
+import { requireClients } from "@/lib/admin/auth";
 import { teamClients } from "@/lib/admin/data";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
 
 export const dynamic = "force-dynamic";
 
 /**
- * One client's portal as the client sees it, for KMPN's team: read-only,
+ * One client's portal as the client sees it, for the account managers: read-only,
  * except the «تم الاستلام» button on resources the client sent.
  */
 export default async function TeamClientView({
@@ -20,7 +20,7 @@ export default async function TeamClientView({
   searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string }>;
 }) {
   const [{ id }, { tab, view, sheet, type, range, report, meeting }] = await Promise.all([params, searchParams]);
-  await requireTeam(`/team/${id}`);
+  await requireClients(`/team/${id}`);
   const same = (a: string) => a.replace(/-/g, "") === id.replace(/-/g, "");
   const clients = await teamClients().catch((err) => {
     console.error("[team] clients:", err instanceof Error ? err.message : err);

@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
-import { Empty, PageHead } from "@/components/portal/Bits";
-import { requireTeam } from "@/lib/admin/auth";
+import { Empty, PageHead, Status } from "@/components/portal/Bits";
+import { opensClients, requireTeam } from "@/lib/admin/auth";
 import { teamClients } from "@/lib/admin/data";
 
 export const dynamic = "force-dynamic";
 
-/** The team's way in: every client with a portal; each opens it read-only. */
+/** The team's way in. The clients' portals are listed only for who the director gave them to. */
 export default async function TeamHome() {
   const me = await requireTeam("/team");
+  if (!(await opensClients())) return <Soon name={me.firstName} />;
   const clients = await teamClients().catch((err) => {
     console.error("[team] clients:", err instanceof Error ? err.message : err);
     return null;
@@ -42,6 +43,29 @@ export default async function TeamHome() {
         ) : (
           <Empty>مفيش عملاء ليهم بوابة لسه.</Empty>
         )}
+      </main>
+    </div>
+  );
+}
+
+/** What the rest of the team will find here. Nothing is read or linked until each one is ready. */
+const SOON = ["مهامك", "طلباتك", "مرتبك", "حضورك ورصيد إجازاتك", "أدواتك"];
+
+/** Everyone else on the team: a page that is on its way, and no client named or listed. */
+function Soon({ name }: { name: string }) {
+  return (
+    <div className="page">
+      <Header ctaHref="/contact" />
+      <main className="container" style={{ paddingBlock: "48px 96px", display: "grid", gap: 20 }}>
+        <PageHead title={`أهلاً ${name}`} lead="لوحتك قريبًا. لسه بنجهّزها، وهتلاقي فيها:" />
+        <ul className="p-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {SOON.map((label) => (
+            <li key={label} className="card p-row">
+              <strong>{label}</strong>
+              <Status label="قريبًا" tone="off" />
+            </li>
+          ))}
+        </ul>
       </main>
     </div>
   );

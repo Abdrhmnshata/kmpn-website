@@ -69,7 +69,7 @@ export function PortalShell({
   withheld = [],
   tools = null,
   admin,
-  team = false,
+  team = null,
   name,
   children,
   viewer = false,
@@ -83,8 +83,8 @@ export function PortalShell({
   /** The solutions this client has: a link of their own in the menu. */
   tools?: ToolsLink;
   admin: boolean;
-  /** On KMPN's team, and linked to a client too: a way to the other clients. */
-  team?: boolean;
+  /** On KMPN's team, and linked to a client too: a way to the team's page, or to the other clients. */
+  team?: "clients" | "team" | null;
   name: string;
   children: React.ReactNode;
   /** Read-only: the director's "view as client" or the team's preview. */
@@ -98,7 +98,7 @@ export function PortalShell({
   /** The bell's list for a viewer; the client's own is asked for by the bell. */
   notices?: BellNotice[];
 }) {
-  const staff = admin ? { href: "/admin", label: "لوحة المدير" } : team ? { href: "/team", label: "كل العملاء" } : null;
+  const staff = admin ? { href: "/admin", label: "لوحة المدير" } : team ? { href: "/team", label: team === "clients" ? "كل العملاء" : "صفحة الفريق" } : null;
   const routePath = usePathname();
   const path = currentPath ?? routePath;
   const linkFor = (href: string) => (base ? previewHref(base, href) : href);

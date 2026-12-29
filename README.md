@@ -162,7 +162,7 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
   cookie the middleware sets — no Supabase SDK on the public pages.
 
 **Activity log (سجل النشاط)**, `/admin/activity` for the director and
-`/team/activity` for the team: which clients opened their portal, first and
+`/team/activity` for the account managers: which clients opened their portal, first and
 last time, every visit, the device and the city.
 
 - `components/portal/VisitPing.tsx` sits in the client's own layout and tells
@@ -194,6 +194,15 @@ SMTP. The Arabic templates are versioned in `supabase/templates/`
 dashboard; their links use `{{ .RedirectTo }}&token_hash=…&type=…` so they
 sign in from any browser, and the magic-link one carries `{{ .Token }}` for
 the code login. Edit the file first, then paste it into Supabase.
+
+## KMPN's team (/team)
+
+Two marks on an account, both in Supabase's `app_metadata`, given by the
+director on `/admin/signups`. `kmpn_team` puts it on the team (`requireTeam`,
+`lib/admin/auth.ts`) and opens no client's data. `kmpn_clients` beside it, for
+the account managers, opens every client's portal, the activity log and
+«تم الاستلام» (`requireClients`). It is off for everyone until given. The rest
+of the team finds a «قريبًا» page on `/team`.
 
 ## KMPN's own solutions (حلول كامبين)
 

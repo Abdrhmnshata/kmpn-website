@@ -25,8 +25,10 @@ export type Signup = {
   verified: boolean;
   created: string;
   lastSignIn: string | null;
-  /** On KMPN's team: may open every client's portal, read-only (see lib/admin/auth.ts). */
+  /** On KMPN's team: its pages and the tools it was given (see lib/admin/auth.ts). */
   team: boolean;
+  /** On the team and given the clients: may open every client's portal, read-only, and the activity log. */
+  clients: boolean;
 };
 
 /**
@@ -35,13 +37,28 @@ export type Signup = {
  */
 export const TEAM_FLAG = "kmpn_team";
 
-/** Marks or unmarks one account as on KMPN's team. */
-export async function setTeamMember(id: string, on: boolean): Promise<void> {
+/** Beside the team mark, for the account managers: every client's portal and the activity log. */
+export const CLIENTS_FLAG = "kmpn_clients";
+
+/** Whether these marks open the clients' portals. Being on the team is not enough, and neither is the clients' mark alone. */
+export const marksOpenClients = (app: Record<string, unknown> | undefined) =>
+  app?.[TEAM_FLAG] === true && app?.[CLIENTS_FLAG] === true;
+
+/** Supabase merges what it is sent into app_metadata: a mark left out stays as it was. */
+async function mark(id: string, marks: Record<string, boolean>): Promise<void> {
   const supabase = adminClient();
   if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  const { error } = await supabase.auth.admin.updateUserById(id, { app_metadata: { [TEAM_FLAG]: on } });
+  const { error } = await supabase.auth.admin.updateUserById(id, { app_metadata: marks });
   if (error) throw error;
 }
+
+/** Marks or unmarks one account as on KMPN's team. Off the team, the clients go too: they never come back on their own. */
+export const setTeamMember = (id: string, on: boolean) =>
+  mark(id, on ? { [TEAM_FLAG]: true } : { [TEAM_FLAG]: false, [CLIENTS_FLAG]: false });
+
+/** Opens or closes every client's portal for one account; opening puts it on the team. */
+export const setClientsAccess = (id: string, on: boolean) =>
+  mark(id, on ? { [TEAM_FLAG]: true, [CLIENTS_FLAG]: true } : { [CLIENTS_FLAG]: false });
 
 /** Every portal account, newest first; null when the key is not set. */
 export async function listSignups(): Promise<Signup[] | null> {
@@ -64,6 +81,7 @@ export async function listSignups(): Promise<Signup[] | null> {
         created: u.created_at,
         lastSignIn: u.last_sign_in_at ?? null,
         team: (u.app_metadata as Record<string, unknown> | undefined)?.[TEAM_FLAG] === true,
+        clients: marksOpenClients(u.app_metadata as Record<string, unknown> | undefined),
       });
     }
     if (data.users.length < 200) break;
