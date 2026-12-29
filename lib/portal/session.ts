@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { getAuthClient, requireUser } from "@/lib/supabase/auth";
 import { sessionClaims } from "@/lib/supabase/claims";
-import { TEAM_FLAG } from "@/lib/supabase/admin";
+import { TEAM_FLAG, marksOpenClients } from "@/lib/supabase/admin";
 import type { Section } from "./layer";
 import { getPortalAccess, getPortalData } from "./notion";
 
@@ -15,10 +15,15 @@ export const currentAccountId = cache(async (): Promise<string | null> => {
   return supabase ? ((await sessionClaims(supabase))?.id ?? null) : null;
 });
 
-/** Whether the session says KMPN's team. Only for showing the link to /team, which asks the auth server itself. */
-export const onTeam = cache(async (): Promise<boolean> => {
+/**
+ * What the session says of KMPN's team: "clients" for who opens the clients'
+ * portals. Only for naming the link to /team, which asks the auth server itself.
+ */
+export const onTeam = cache(async (): Promise<"clients" | "team" | null> => {
   const supabase = await getAuthClient();
-  return supabase ? (await sessionClaims(supabase))?.app[TEAM_FLAG] === true : false;
+  const app = supabase ? (await sessionClaims(supabase))?.app : undefined;
+  if (marksOpenClients(app)) return "clients";
+  return app?.[TEAM_FLAG] === true ? "team" : null;
 });
 
 /**

@@ -1,11 +1,11 @@
 import { ActivityPage } from "@/components/admin/Activity";
-import { requireTeam } from "@/lib/admin/auth";
+import { requireClients } from "@/lib/admin/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "سجل النشاط · فريق كامبين" };
 
 export default async function TeamActivity({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
-  await requireTeam("/team/activity");
+  await requireClients("/team/activity");
   const { filter } = await searchParams;
   return (
     <ActivityPage

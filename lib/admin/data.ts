@@ -25,7 +25,7 @@ function kept<T>(key: string, tag: string, load: () => Promise<T>): Promise<T> {
 }
 
 const clientsSource = () => kept("admin-clients-v3", "admin-clients", listClients);
-const signupsSource = () => kept("admin-signups-v1", "admin-signups", listSignups);
+const signupsSource = () => kept("admin-signups-v2", "admin-signups", listSignups);
 const ticketsSource = () => kept("admin-tickets-v1", "admin-tickets", listAllTickets);
 const partnersSource = () => kept("admin-partners-v1", "admin-partners", listPartnerRequests);
 
@@ -37,7 +37,7 @@ export const activitySources = {
 };
 
 /**
- * The clients whose portal KMPN's team may open from /team: real clients
+ * The clients whose portal the account managers may open from /team: real clients
  * (not KMPN's own projects) with a dashboard in KC. Same 30-second cache.
  */
 export async function teamClients(): Promise<AdminClient[]> {

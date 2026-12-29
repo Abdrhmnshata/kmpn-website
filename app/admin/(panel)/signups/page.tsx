@@ -78,6 +78,7 @@ export default async function SignupsPage({
                 verified: s.verified,
                 team: s.team,
                 admin: isAdminEmail(s.email),
+                clients: s.clients,
                 details: [
                   s.phone,
                   s.company,

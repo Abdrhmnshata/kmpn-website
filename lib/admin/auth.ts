@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getProfile, getUser, profileOf, type Profile } from "@/lib/supabase/auth";
-import { TEAM_FLAG } from "@/lib/supabase/admin";
+import { TEAM_FLAG, marksOpenClients } from "@/lib/supabase/admin";
 
 /**
  * Who may open the director's dashboard (/admin): confirmed portal accounts
@@ -58,9 +58,30 @@ export async function teamMember(): Promise<{ id: string; admin: boolean; profil
 }
 
 /**
- * For the team's pages (/team) and the receipt action: KMPN's team and the
- * director. A redirect to /login when signed out, a plain 404 for clients.
- * The team sees every client's portal read-only; /admin stays the director's.
+ * Whether the signed-in account may open every client's portal: the director,
+ * and whoever on the team the director gave the clients to (the account
+ * managers). Asks the auth server too, so taking it back works at once.
+ */
+export async function opensClients(): Promise<boolean> {
+  const user = await freshUser();
+  if (!user?.email_confirmed_at) return false;
+  return isAdminEmail(user.email ?? "") || marksOpenClients(user.app_metadata as Record<string, unknown> | undefined);
+}
+
+/**
+ * For the clients' portals, their activity log and the receipt action: a
+ * redirect to /login when signed out, a plain 404 for the rest of the team.
+ */
+export async function requireClients(next: string): Promise<Profile> {
+  const profile = await requireTeam(next);
+  if (!(await opensClients())) notFound();
+  return profile;
+}
+
+/**
+ * For the team's pages (/team): KMPN's team and the director. A redirect to
+ * /login when signed out, a plain 404 for clients. It opens no client's data:
+ * that is requireClients. /admin stays the director's.
  */
 export async function requireTeam(next = "/team"): Promise<Profile> {
   const user = await freshUser();

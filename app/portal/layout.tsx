@@ -27,7 +27,7 @@ export default async function PortalLayout({ children }: { children: React.React
         withheld={withheld}
         tools={toolsLink(tools)}
         admin={admin}
-        team={client.verified && team}
+        team={client.verified ? team : null}
         name={client.firstName}
       >
         <div className="container portal portal-wide">

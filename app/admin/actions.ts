@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
-import { listSignups, setTeamMember } from "@/lib/supabase/admin";
+import { listSignups, setClientsAccess, setTeamMember } from "@/lib/supabase/admin";
 import { PICKS_MAX, isDeliverableKey, isResourceKey, type AccountAccess } from "@/lib/portal/access";
 import { SECTIONS, handedWith } from "@/lib/portal/layer";
 import { solutionChoices } from "@/lib/solutions/choices";
@@ -189,9 +189,10 @@ export async function saveAccess(_: AdminState, form: FormData): Promise<AdminSt
 }
 
 /**
- * Marks a signed-up account as on KMPN's team, or takes the mark off. Only a
- * confirmed address may get it: it opens every client's portal. Taking it off
- * works at once (the team pages ask Supabase on every visit).
+ * Marks a signed-up account as on KMPN's team, or takes the mark off, and the
+ * clients with it. Only a confirmed address may get it. It opens no client's
+ * portal: that is setClients. Taking it off works at once (the team pages ask
+ * Supabase on every visit).
  */
 export async function setTeam(_: AdminState, form: FormData): Promise<AdminState> {
   await requireAdmin({ strict: true });
@@ -208,6 +209,30 @@ export async function setTeam(_: AdminState, form: FormData): Promise<AdminState
     return { ok: true, message: on ? "بقى من فريق كامبين." : "اتشال من الفريق." };
   } catch (err) {
     console.error("[admin] team:", err instanceof Error ? err.message : err);
+    return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
+  }
+}
+
+/**
+ * Opens every client's portal and the activity log for one account (the
+ * account managers), or closes them. Opening puts it on the team, so only a
+ * confirmed address may get it. Closing works at once and leaves it on the team.
+ */
+export async function setClients(_: AdminState, form: FormData): Promise<AdminState> {
+  await requireAdmin({ strict: true });
+  const id = field(form, "id");
+  const on = field(form, "clients") === "1";
+  if (!id) return { error: "الحساب مش موجود." };
+  try {
+    const account = (await listSignups())?.find((s) => s.id === id);
+    if (!account) return { error: "الحساب مش موجود، أو مفتاح Supabase مش متضاف." };
+    if (on && !account.verified) return { error: "لازم يأكد إيميله الأول." };
+    await setClientsAccess(id, on);
+    revalidateTag("admin-signups");
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: on ? "بقى يشوف كل العملاء." : "اتقفلت عنه بوابات العملاء." };
+  } catch (err) {
+    console.error("[admin] clients:", err instanceof Error ? err.message : err);
     return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
   }
 }

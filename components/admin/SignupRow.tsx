@@ -7,7 +7,7 @@ import type { Section } from "@/lib/portal/layer";
 import { Status } from "@/components/portal/Bits";
 import { AccessForm } from "./AccessForm";
 import { accessLabel } from "./AdminBits";
-import { TeamToggle, UnlinkClient } from "./AdminForms";
+import { ClientsToggle, TeamToggle, UnlinkClient } from "./AdminForms";
 import { SolutionPicks, type SolutionChoice } from "./SolutionPicks";
 
 /** `ads`: its reports hold the ad figures (a performance sheet, lib/reports/clients.ts). */
@@ -28,6 +28,8 @@ export type SignupPerson = {
   /** KMPN's team; `admin`, the director, cannot be taken off it. */
   team: boolean;
   admin: boolean;
+  /** On the team and opens every client's portal. */
+  clients: boolean;
   /** Phone, company and dates, shown only once the row is open. */
   details: string[];
   linked: { client: ClientChoice; access: AccountAccess | null }[];
@@ -38,8 +40,8 @@ export type SignupPerson = {
 };
 
 /**
- * «كل العملاء» in the list of clients: KMPN's team, which opens every portal
- * from /team, one at a time. Not a link to each client: a portal of all of
+ * «كل العملاء» in the list of clients: an account manager on KMPN's team, who
+ * opens every portal from /team, one at a time. Not a link to each client: a portal of all of
  * them at once takes more calls than Notion allows.
  */
 const EVERY = "every";
@@ -72,7 +74,7 @@ export function SignupRow({
 
   const has = new Set(linked.map((l) => l.client.id));
   // Once it is linked, the client is in `linked`, and the choice is done.
-  const all = team || admin;
+  const all = admin || person.clients;
   if (asked && (has.has(asked) || (all && asked === EVERY))) setAsked("");
   const rest = clients.filter((c) => !has.has(c.id));
   const adding = rest.find((c) => c.id === asked);
@@ -94,7 +96,7 @@ export function SignupRow({
 
   const block = (client: ClientChoice, access: AccountAccess | null, isLinked: boolean) => (
     <section key={client.id} className="a-person-client">
-      {isLinked && (linked.length > 1 || adding || all) ? <h3>{client.company}</h3> : null}
+      {isLinked && (linked.length > 1 || adding || team || admin) ? <h3>{client.company}</h3> : null}
       <AccessForm email={email} client={client} access={access} linked={isLinked} solutions={isLinked ? [] : withLink(client)}>
         {isLinked ? (
           <>
@@ -153,18 +155,6 @@ export function SignupRow({
 
       {seen ? (
         <div id={panel} className="a-person-panel" hidden={!open}>
-          {all ? (
-            <section className="a-person-client">
-              <h3>كل العملاء</h3>
-              <p className="p-meta">
-                بيفتح بوابة أي عميل من{" "}
-                <Link href="/team" prefetch={false} className="p-link">
-                  صفحة الفريق
-                </Link>
-                ، للقراءة.
-              </p>
-            </section>
-          ) : null}
           {/* One keyed list: the form just used to link stays in place, with its message. */}
           {[
             ...linked.map(({ client, access }) => block(client, access, true)),
@@ -177,7 +167,7 @@ export function SignupRow({
                 aria-label={linked.length ? "عميل كمان" : "العميل"}
               >
                 <option value="">{linked.length ? "+ عميل كمان" : "اختار العميل"}</option>
-                {all ? null : <option value={EVERY}>كل العملاء</option>}
+                {team || admin ? null : <option value={EVERY}>كل العملاء</option>}
                 {rest.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.company}
@@ -187,12 +177,25 @@ export function SignupRow({
             ) : null,
             adding ? block(adding, null, false) : null,
           ]}
-          {asked === EVERY ? (
+          {/* One section before and after the save, so the form stays in place, with its message. */}
+          {team || admin || asked === EVERY ? (
             <section className="a-person-client">
-              <p className="p-meta">
-                لفريق كامبين بس: <bdi dir="ltr">{email}</bdi> هيشوف بوابات كل العملاء.
-              </p>
-              <TeamToggle id={id} team={false} every />
+              <h3>بوابات العملاء</h3>
+              {all ? (
+                <p className="p-meta">
+                  بيفتح بوابة أي عميل من{" "}
+                  <Link href="/team" prefetch={false} className="p-link">
+                    صفحة الفريق
+                  </Link>
+                  ، للقراءة، ومعاها سجل نشاط العملاء.
+                </p>
+              ) : (
+                <p className="p-meta">
+                  {team ? "مقفولة. " : null}للأكاونت مانجر بس: <bdi dir="ltr">{email}</bdi>{" "}
+                  {team ? "هيشوف بوابات كل العملاء ونشاطهم." : "هيبقى من فريق كامبين ويشوف بوابات كل العملاء ونشاطهم."}
+                </p>
+              )}
+              {admin ? null : <ClientsToggle id={id} clients={person.clients} />}
             </section>
           ) : null}
           {person.solutions.length ? (

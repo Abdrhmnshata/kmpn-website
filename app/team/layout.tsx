@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
 /**
- * KMPN's team: every client's portal, read-only, as the client sees it. Who
- * may open it is checked on each page (lib/admin/auth.ts, requireTeam), so the
- * login page can send people back to the exact page they asked for.
+ * KMPN's team. Who may open what is checked on each page (lib/admin/auth.ts:
+ * requireTeam, and requireClients for the clients' portals), so the login page
+ * can send people back to the exact page they asked for.
  */
 export const metadata: Metadata = {
-  title: "بوابات العملاء · فريق كامبين",
+  title: "فريق كامبين",
   robots: { index: false, follow: false },
 };
 
