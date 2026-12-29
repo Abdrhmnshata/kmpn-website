@@ -12,6 +12,7 @@ import {
   postComment,
   type NotionPage,
 } from "@/lib/portal/notion";
+import { createReferralDeal, isPipedriveConfigured, referralStages, stageOf } from "./pipedrive";
 import { siteCover, siteStores, siteStudio } from "./portfolio";
 import {
   CURRENCIES,
@@ -44,6 +45,9 @@ import {
  *   referrals   "Partner Referrals", shared by all, each row on one partner;
  *   meetings    the partner's own meetings database, when it has one;
  *   portfolio   KMPN's studio and Shopify lists, the same for every partner.
+ *
+ * A client a partner refers also becomes a deal in Pipedrive, and from then on
+ * the row's Partner Status follows that deal (./pipedrive.ts).
  *
  * A database shows only once the "KMPN Portal" integration is connected to it.
  */
@@ -254,10 +258,38 @@ const RANK = ["High", "Medium", "Low"];
 const rank = (c: ClientRow) => (RANK.indexOf(c.priority ?? "") + 4) % 4;
 const newest = [{ timestamp: "created_time", direction: "descending" }];
 
+/**
+ * A referral that has a deal in Pipedrive takes its status from there, and the
+ * row in Notion is brought up to date. What Pipedrive cannot tell stays as it is.
+ */
+async function followPipedrive(deals: Deal[]): Promise<Deal[]> {
+  if (!deals.some((d) => d.from === "partner")) return deals;
+  const stages = await referralStages();
+  if (!stages) return deals;
+  return Promise.all(
+    deals.map(async (d) => {
+      const stage = stageOf(stages, d.id);
+      if (stage === undefined) return d;
+      if (stage && stage !== d.stage) {
+        await patch(d.id, { "Partner Status": select(stage) }).catch((err) =>
+          console.error("[partners] status:", err instanceof Error ? err.message : err),
+        );
+      }
+      return { ...d, stage: stage ?? d.stage, linked: true };
+    }),
+  );
+}
+
+/** Every partner's referrals, for the hourly run, so Notion is right even when no partner opens the portal. */
+export async function syncReferralStages(): Promise<void> {
+  if (!isNotionConfigured() || !isPipedriveConfigured()) return;
+  await followPipedrive((await notionQuery(DS.referrals)).map(dealRow));
+}
+
 /** Only what this partner has open is read. */
 async function ownData(row: PartnerRow) {
   const { value } = await keepComplete(
-    ["partner-data-v2", row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
+    ["partner-data-v3", row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
     SECONDS,
     async () => {
       const open = (s: Section, source: string | null) => (row.sections.includes(s) ? source : null);
@@ -276,7 +308,7 @@ async function ownData(row: PartnerRow) {
       return {
         value: {
           clients: clients.rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
-          deals: deals.rows,
+          deals: await followPipedrive(deals.rows),
           meetings: meetings.rows.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
           unread,
         },
@@ -386,7 +418,7 @@ const dealProperties = (deal: DealInput) => ({
   "Commission Payment": select(deal.payment),
 });
 
-/** `tellFrom`: the partner's own account when it sent the client, so KMPN is notified. */
+/** `tellFrom`: the partner's own account when it sent the client, so KMPN is notified and the client goes to Pipedrive. */
 export async function addDeal(row: PartnerRow, from: Direction, deal: DealInput, tellFrom?: From) {
   const page = await notionCall<{ id: string }>("pages", {
     parent: { type: "data_source_id", data_source_id: DS.referrals },
@@ -396,7 +428,17 @@ export async function addDeal(row: PartnerRow, from: Direction, deal: DealInput,
       "Referred By": select(from === "partner" ? "Partner" : "KMPN"),
     },
   });
-  if (tellFrom) await tell(page.id, tellFrom, `${row.name} رشّحوا عميل جديد: ${deal.client}`);
+  if (!tellFrom) return;
+  let crm = "";
+  if (isPipedriveConfigured()) {
+    try {
+      crm = `\nعلى Pipedrive: ${await createReferralDeal({ pageId: page.id, partner: row.name, client: deal.client, service: deal.service, store: deal.store })}`;
+    } catch (err) {
+      console.error("[partners] pipedrive deal:", err instanceof Error ? err.message : err);
+      crm = "\nماتأكدناش إنه نزل على Pipedrive. راجعوه هناك، ولو مش موجود ضيفوه بإيدكم.";
+    }
+  }
+  await tell(page.id, tellFrom, `${row.name} رشّحوا عميل جديد: ${deal.client}${crm}`);
 }
 
 /* ---- the director's changes (/admin/partner-portal) ---- */

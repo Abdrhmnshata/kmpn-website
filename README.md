@@ -195,6 +195,17 @@ dashboard; their links use `{{ .RedirectTo }}&token_hash=…&type=…` so they
 sign in from any browser, and the magic-link one carries `{{ .Token }}` for
 the code login. Edit the file first, then paste it into Supabase.
 
+## Partner portal and Pipedrive
+
+`/partner` reads and writes Notion (`lib/partners/notion.ts`). With
+`PIPEDRIVE_API_TOKEN` set, a client a partner refers there also becomes a deal in
+Pipedrive (KMPN Commerce, Qualified, titled «client (via partner)», with a note), tied
+to its Notion row by the deal's `origin_id`. From then on *Partner Status* follows the
+deal: when the partner's or the director's page is opened (within about two
+minutes), and with the hourly run. The stages and their statuses are in `STATUS`
+(`lib/partners/pipedrive.ts`); a lost deal is «غير مناسب». Referrals KMPN adds or sends
+itself stay in Notion only, and values, commissions and emails never go to Pipedrive.
+
 ## KMPN's own solutions (حلول كامبين)
 
 `/team/solutions`: a tab for each solution, with the open one under it. A

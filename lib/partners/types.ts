@@ -56,6 +56,8 @@ export type Deal = {
   /** Percent of the deal's value. */
   rate: number | null;
   payment: Payment;
+  /** It has a deal in Pipedrive, which sets `stage`. */
+  linked?: boolean;
 };
 
 /** A Notion or site image; sizes are known only for the site's own. */
