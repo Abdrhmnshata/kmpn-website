@@ -4,7 +4,7 @@ import { TryAgain } from "@/components/portal/Bits";
 import { ClientView } from "@/components/portal/ClientView";
 import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { getPortalDataForCustomer } from "@/lib/portal/notion";
-import { isAdminEmail } from "@/lib/admin/auth";
+import { isAdminEmail, requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot } from "@/lib/admin/data";
 import { bare, toolsOfClient } from "@/lib/solutions/shares";
 
@@ -19,6 +19,7 @@ export default async function ViewAsClient({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string; view?: string; sheet?: string; type?: string; range?: string; report?: string; meeting?: string; month?: string }>;
 }) {
+  await requireAdmin();
   const [{ id }, { tab, view, sheet, type, range, report, meeting, month }, { signups, clientsOf }] = await Promise.all([
     params,
     searchParams,

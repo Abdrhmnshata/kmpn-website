@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import Link from "next/link";
 import { hrSnapshot } from "@/lib/hr/data";
 import { Empty, Status } from "@/components/portal/Bits";
@@ -19,6 +20,7 @@ import { judgeMonth, overtimeMinutes } from "@/lib/hr/month";
 export const dynamic = "force-dynamic";
 
 export default async function HrHome() {
+  await requireAdmin();
   const [hr, ready] = await Promise.all([hrSnapshot(), moreReady()]);
   const more = ready ? await laterPhases(hr) : null;
   const { current, offToday, birthdays, payroll, month, employee, errors } = hr;

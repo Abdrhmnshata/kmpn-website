@@ -1,5 +1,5 @@
 import { adminSnapshot } from "@/lib/admin/data";
-import { isAdminEmail } from "@/lib/admin/auth";
+import { isAdminEmail, requireAdmin } from "@/lib/admin/auth";
 import { Empty, PageHead } from "@/components/portal/Bits";
 import { Filters, SignupsSetup, SourceErrors } from "@/components/admin/AdminBits";
 import { SignupRow, type ClientChoice } from "@/components/admin/SignupRow";
@@ -17,6 +17,7 @@ export default async function SignupsPage({
 }: {
   searchParams: Promise<{ filter?: string; open?: string }>;
 }) {
+  await requireAdmin();
   const [{ filter = "all", open }, { clients, signups, errors, clientsOf }] = await Promise.all([
     searchParams,
     adminSnapshot({ tickets: false }),

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead, Status } from "@/components/portal/Bits";
 import { Filters, SignupsSetup, SourceErrors } from "@/components/admin/AdminBits";
@@ -22,6 +23,7 @@ function whatsapp(phone: string) {
 }
 
 export default async function AdminPartnersPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+  await requireAdmin();
   const [{ type = "all" }, { partners, errors }] = await Promise.all([
     searchParams,
     adminSnapshot({ signups: false, tickets: false, partners: true }),
