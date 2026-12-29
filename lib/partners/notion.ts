@@ -12,7 +12,7 @@ import {
   postComment,
   type NotionPage,
 } from "@/lib/portal/notion";
-import { createReferralDeal, isPipedriveConfigured, referralStages, stageOf } from "./pipedrive";
+import { addPartnerCards, createReferralDeal, isPipedriveConfigured, referralStages, stageOf } from "./pipedrive";
 import { siteCover, siteStores, siteStudio } from "./portfolio";
 import {
   CURRENCIES,
@@ -286,6 +286,21 @@ export async function syncReferralStages(): Promise<void> {
   await followPipedrive((await notionQuery(DS.referrals)).map(dealRow));
 }
 
+/** Every open partner's card in Pipedrive, for the hourly run. */
+export async function syncPartnerCards(): Promise<void> {
+  if (!isPipedriveConfigured()) return;
+  await addPartnerCards((await listPartners()).filter((p) => p.active));
+}
+
+/** The same for the partner who has just opened the portal, looked up once an hour at most. */
+export async function partnerCard(row: PartnerRow): Promise<void> {
+  if (!isPipedriveConfigured()) return;
+  await keepComplete(["partner-card-v1", row.id, row.name], 3600, async () => {
+    await addPartnerCards([row]);
+    return { value: true, complete: true };
+  }).catch((err) => console.error("[partners] pipedrive card:", err instanceof Error ? err.message : err));
+}
+
 /** Only what this partner has open is read. */
 async function ownData(row: PartnerRow) {
   const { value } = await keepComplete(
@@ -419,20 +434,23 @@ const dealProperties = (deal: DealInput) => ({
 });
 
 /** `tellFrom`: the partner's own account when it sent the client, so KMPN is notified and the client goes to Pipedrive. */
-export async function addDeal(row: PartnerRow, from: Direction, deal: DealInput, tellFrom?: From) {
+export async function addDeal(row: PartnerRow, from: Direction, deal: DealInput & { phone?: string; company?: string }, tellFrom?: From) {
   const page = await notionCall<{ id: string }>("pages", {
     parent: { type: "data_source_id", data_source_id: DS.referrals },
     properties: {
       ...dealProperties(deal),
       Partner: { relation: [{ id: row.id }] },
       "Referred By": select(from === "partner" ? "Partner" : "KMPN"),
+      // Only here: the director's form does not have them, so saving it must not empty them.
+      ...(deal.phone ? { Phone: { phone_number: deal.phone } } : {}),
+      ...(deal.company ? { Company: notionRich(deal.company) } : {}),
     },
   });
   if (!tellFrom) return;
   let crm = "";
   if (isPipedriveConfigured()) {
     try {
-      crm = `\nعلى Pipedrive: ${await createReferralDeal({ pageId: page.id, partner: row.name, client: deal.client, service: deal.service, store: deal.store })}`;
+      crm = `\nعلى Pipedrive: ${await createReferralDeal({ pageId: page.id, partner: row.name, client: deal.client, phone: deal.phone, company: deal.company, service: deal.service, store: deal.store })}`;
     } catch (err) {
       console.error("[partners] pipedrive deal:", err instanceof Error ? err.message : err);
       crm = "\nماتأكدناش إنه نزل على Pipedrive. راجعوه هناك، ولو مش موجود ضيفوه بإيدكم.";

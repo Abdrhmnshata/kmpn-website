@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { PartnerView, type PartnerQuery } from "@/components/partners/PartnerView";
 import { signOut } from "@/app/auth-actions";
 import { isAdminEmail } from "@/lib/admin/auth";
-import { getPartner, partnerFor } from "@/lib/partners/notion";
+import { getPartner, partnerCard, partnerFor } from "@/lib/partners/notion";
 import { requireUser } from "@/lib/supabase/auth";
 import { referClient, sendFeedback } from "./actions";
 
@@ -29,6 +30,7 @@ export default async function PartnerPage({ searchParams }: { searchParams: Prom
     notFound();
   }
 
+  after(() => partnerCard(row));
   const partner = await getPartner(row);
   const href = (p: Record<string, string>) => (Object.keys(p).length ? `/partner?${new URLSearchParams(p)}` : "/partner");
   return (

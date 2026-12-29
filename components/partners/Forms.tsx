@@ -37,6 +37,8 @@ export function ReferForm({ action }: { action: PartnerAction }) {
     <form action={send} className="p-form">
       <div className="pt-fields">
         <Field label="اسم العميل" name="client" maxLength={200} required />
+        <Field label="رقم موبايل العميل" name="phone" type="tel" dir="ltr" maxLength={30} required />
+        <Field label="اسم الشركة" name="company" maxLength={200} required />
         <Field label="الموقع (اختياري)" name="store" dir="ltr" placeholder="example.com" maxLength={500} />
       </div>
       <Field label="ماذا يحتاج؟" name="service" maxLength={300} required />
