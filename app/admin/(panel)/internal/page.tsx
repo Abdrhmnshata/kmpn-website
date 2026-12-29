@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead } from "@/components/portal/Bits";
 import { SourceErrors } from "@/components/admin/AdminBits";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "مشاريع داخلية · لوحة المدير" };
 
 export default async function InternalPage() {
+  await requireAdmin();
   const { internal, errors } = await adminSnapshot({ signups: false, tickets: false });
 
   return (

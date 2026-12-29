@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import { hrSnapshot } from "@/lib/hr/data";
 import { Empty, Status } from "@/components/portal/Bits";
 import { Filters, SourceErrors } from "@/components/admin/AdminBits";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "الإجازات · الموارد البشرية" };
 
 export default async function HrLeavesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  await requireAdmin();
   const [{ status = "all" }, hr] = await Promise.all([searchParams, hrSnapshot({ payroll: false })]);
   const active = (LEAVE_STATUSES as readonly string[]).includes(status) ? status : "all";
   const list = hr.leaves.filter((l) => active === "all" || l.status === active);

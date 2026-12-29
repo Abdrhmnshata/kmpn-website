@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getClient } from "@/lib/portal/notion";
@@ -12,6 +13,7 @@ export const metadata = { title: "العميل · لوحة المدير" };
 
 /** One KC row: who opens its portal, and which sections it gets. */
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await params;
   // From the dashboard's shared cache; a row added in the last 30 seconds is read fresh.
   const { signups, clientById } = await adminSnapshot({ tickets: false });

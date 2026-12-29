@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead, Status } from "@/components/portal/Bits";
 import { Filters, SourceErrors } from "@/components/admin/AdminBits";
@@ -11,6 +12,7 @@ export const metadata = { title: "الدعم الفني · لوحة المدير
 const ORDER: TicketStatus[] = ["new", "progress", "answered", "closed"];
 
 export default async function AdminSupportPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  await requireAdmin();
   const [{ status = "open" }, { tickets, errors, clientById }] = await Promise.all([
     searchParams,
     adminSnapshot({ signups: false }),
