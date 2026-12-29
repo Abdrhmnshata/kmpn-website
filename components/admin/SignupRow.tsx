@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AccountAccess } from "@/lib/portal/access";
+import { askLabel, plainName, type DoorRequest } from "@/lib/portal/doors";
 import type { Section } from "@/lib/portal/layer";
 import { Status } from "@/components/portal/Bits";
 import { AccessForm } from "./AccessForm";
 import { accessLabel } from "./AdminBits";
 import { ClientsToggle, TeamToggle, UnlinkClient } from "./AdminForms";
+import { RequestPanel } from "./RequestPanel";
 import { SolutionPicks, type SolutionChoice } from "./SolutionPicks";
 
 /** `ads`: its reports hold the ad figures (a performance sheet, lib/reports/clients.ts). */
@@ -33,6 +35,11 @@ export type SignupPerson = {
   /** Phone, company and dates, shown only once the row is open. */
   details: string[];
   linked: { client: ClientChoice; access: AccountAccess | null }[];
+  /** The partner whose portal it opens. */
+  partner: string | null;
+  /** Nothing of its own yet: it sees «الأبواب», and `request` is what it asked for there. */
+  outside: boolean;
+  request: DoorRequest | null;
   /** The solutions this account could have; empty when there are none for it. */
   solutions: SolutionChoice[];
   /** Ids of the solutions it was given, seen or not. */
@@ -54,17 +61,22 @@ const EVERY = "every";
 export function SignupRow({
   person,
   clients,
+  partners,
   startOpen,
 }: {
   person: SignupPerson;
   /** Every client it could be linked to. */
   clients: ClientChoice[];
+  /** The partners' portals it could be let into. */
+  partners: { slug: string; name: string }[];
   startOpen: boolean;
 }) {
-  const { id, name, email, verified, team, admin, linked } = person;
+  const { id, name, email, verified, team, admin, linked, partner } = person;
+  const request = person.outside ? person.request : null;
+  const named = request?.role === "client" ? clients.find((c) => plainName(c.company) === plainName(request.company)) : undefined;
   const [open, setOpen] = useState(startOpen);
   const [seen, setSeen] = useState(startOpen);
-  const [asked, setAsked] = useState("");
+  const [asked, setAsked] = useState(named?.id ?? "");
   const panel = useId();
   const row = useRef<HTMLElement>(null);
 
@@ -78,7 +90,7 @@ export function SignupRow({
   if (asked && (has.has(asked) || (all && asked === EVERY))) setAsked("");
   const rest = clients.filter((c) => !has.has(c.id));
   const adding = rest.find((c) => c.id === asked);
-  const waiting = verified && !team && !admin && !linked.length;
+  const waiting = request?.status === "sent";
 
   /** Chosen with the link itself; the ones it could have already are under its clients. */
   const withLink = (client: ClientChoice) =>
@@ -98,63 +110,81 @@ export function SignupRow({
     <section key={client.id} className="a-person-client">
       {isLinked && (linked.length > 1 || adding || team || admin) ? <h3>{client.company}</h3> : null}
       <AccessForm email={email} client={client} access={access} linked={isLinked} solutions={isLinked ? [] : withLink(client)}>
-        {isLinked ? (
-          <>
-            <Link href={`/admin/view/${client.id}/${id}`} prefetch={false} className="p-link a-reset">
-              معاينة
-            </Link>
-            <UnlinkClient clientId={client.id} email={email} />
-          </>
-        ) : null}
+        {isLinked ? <UnlinkClient clientId={client.id} email={email} /> : null}
       </AccessForm>
     </section>
   );
 
   return (
     <article ref={row} className="a-person">
-      <h2>
-        <button
-          type="button"
-          className="a-person-row"
-          aria-expanded={open}
-          aria-controls={panel}
-          onClick={() => {
-            setOpen(!open);
-            setSeen(true);
-          }}
-        >
-          <span className="a-person-face" aria-hidden="true">
-            {[...name][0]?.toUpperCase()}
-          </span>
-          <span className="a-person-who">
-            <bdi className="a-person-name">{name}</bdi>
-            {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
-            {waiting ? <Status label="مستني ربط" tone="warn" /> : null}
-            {team || admin ? <Status label="الفريق" tone="info" /> : null}
-            {all || linked.length ? (
-              <span className="p-meta">
-                {all ? `كل العملاء${linked.length ? "، " : ""}` : null}
-                {linked.length > 2
-                  ? `${linked.length} عملاء`
-                  : linked.map(({ client, access }, i) => (
-                      <span key={client.id}>
-                        {i ? "، " : ""}
-                        <bdi>{client.company}</bdi> · {sees(client, access)}
-                      </span>
-                    ))}
-              </span>
-            ) : null}
-          </span>
-          {waiting && !open ? (
-            <span className="btn-primary a-person-go">اربط</span>
-          ) : (
-            <span className="a-person-arrow" aria-hidden="true" />
-          )}
-        </button>
-      </h2>
+      <div className="a-person-head">
+        <h2>
+          <button
+            type="button"
+            className="a-person-row"
+            aria-expanded={open}
+            aria-controls={panel}
+            onClick={() => {
+              setOpen(!open);
+              setSeen(true);
+            }}
+          >
+            <span className="a-person-face" aria-hidden="true">
+              {[...name][0]?.toUpperCase()}
+            </span>
+            <span className="a-person-who">
+              <bdi className="a-person-name">{name}</bdi>
+              {verified ? null : <Status label="ما أكدش إيميله" tone="off" />}
+              {request ? (
+                <Status label={waiting ? `طلب: ${askLabel(request)}` : "مستني تعديله"} tone={waiting ? "warn" : "off"} />
+              ) : person.outside ? (
+                <Status label="ما اختارش باب" tone="off" />
+              ) : null}
+              {team || admin ? <Status label="الفريق" tone="info" /> : null}
+              {request?.company ? (
+                <span className="p-meta">
+                  <bdi>{request.company}</bdi>
+                </span>
+              ) : null}
+              {partner ? (
+                <span className="p-meta">
+                  شريك · <bdi>{partner}</bdi>
+                </span>
+              ) : null}
+              {all || linked.length ? (
+                <span className="p-meta">
+                  {all ? `كل العملاء${linked.length ? "، " : ""}` : null}
+                  {linked.length > 2
+                    ? `${linked.length} عملاء`
+                    : linked.map(({ client, access }, i) => (
+                        <span key={client.id}>
+                          {i ? "، " : ""}
+                          <bdi>{client.company}</bdi> · {sees(client, access)}
+                        </span>
+                      ))}
+                </span>
+              ) : null}
+            </span>
+            {waiting && !open ? (
+              <span className="btn-primary a-person-go">راجع</span>
+            ) : (
+              <span className="a-person-arrow" aria-hidden="true" />
+            )}
+          </button>
+        </h2>
+        {/* The director's own page is the one they are on. */}
+        {admin ? null : (
+          <Link href={`/admin/as/${id}`} prefetch={false} className="btn-outline a-person-view" aria-label={`معاينة صفحة ${name}`}>
+            معاينة
+          </Link>
+        )}
+      </div>
 
       {seen ? (
         <div id={panel} className="a-person-panel" hidden={!open}>
+          {request ? (
+            <RequestPanel key={request.at + request.status} id={id} email={email} request={request} partners={partners} matched={named && asked === named.id ? named.company : null} />
+          ) : null}
           {/* One keyed list: the form just used to link stays in place, with its message. */}
           {[
             ...linked.map(({ client, access }) => block(client, access, true)),

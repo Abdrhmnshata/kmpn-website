@@ -8,10 +8,11 @@ import { CLIENT_LABEL, CLIENT_PAGE, CREATIVE, FAWRY } from "@/lib/solutions/regi
 import { bare, type ClientTool } from "@/lib/solutions/shares";
 
 /** A solution, or the list of them, inside the director's "view as client": read only. `tab` is "tools" or "tools/…". */
-export async function ToolAsClient({ tools, base, tab, month, customerId }: { tools: ClientTool[]; base: string; tab: string; month?: string; customerId: string }) {
+export async function ToolAsClient({ tools, base, tab, month, customerIds }: { tools: ClientTool[]; base: string; tab: string; month?: string; customerIds: string[] }) {
   const open = tools.find((t) => CLIENT_PAGE[t.solution.id] === `/portal/${tab}`);
   if (open?.solution.id === FAWRY) {
-    const account = (await fawryAccounts())?.find((a) => a.customerId === bare(customerId));
+    const mine = customerIds.map(bare);
+    const account = (await fawryAccounts())?.find((a) => mine.includes(a.customerId ?? ""));
     return (
       <>
         <PageHead title="شحن الإعلانات" lead="انسخ الكود، ادفعه عن طريق فوري، ثم اضغط «تم الدفع»." />

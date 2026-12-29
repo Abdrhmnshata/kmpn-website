@@ -50,12 +50,15 @@ export function Submit({
   children,
   pending: pendingLabel = "لحظة…",
   variant = "primary",
+  busy = false,
 }: {
   children: React.ReactNode;
   pending?: string;
   variant?: "primary" | "outline";
+  /** Waiting, for a form sent without `action` (components/useKeepDrawing.ts). */
+  busy?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useFormStatus().pending || busy;
   return (
     <button
       type="submit"

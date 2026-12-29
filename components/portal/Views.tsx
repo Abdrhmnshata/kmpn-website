@@ -144,7 +144,7 @@ export function DashboardView({
           ) : null}
         </div>
       ))}
-      {!data.linked ? <NotLinked verified={verified} unread={data.unread} /> : null}
+      {!data.linked ? <NotLinked verified={verified} unread={data.unread} support={href("support")} /> : null}
 
       {adsSummary ? (
         <Suspense fallback={<AdsSnapshotSkeleton />}>

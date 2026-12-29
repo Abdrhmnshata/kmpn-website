@@ -124,7 +124,15 @@ export function PartnerDeal({ slug, partner, deal, clients = [] }: { slug: strin
             ])}
         <Field label="الموقع" name="store" dir="ltr" defaultValue={deal?.store ?? ""} maxLength={500} />
         <Field label="الخدمة" name="service" defaultValue={deal?.service} maxLength={300} />
-        {pick("الحالة", "stage", deal?.stage ?? "Client Contacted", STAGES.map((s) => [s, STAGE_LABEL[s]]))}
+        {deal?.linked ? (
+          <div className="p-label">
+            <span>الحالة (بتتغيّر من Pipedrive)</span>
+            <input type="hidden" name="stage" value={deal.stage} />
+            <strong>{STAGE_LABEL[deal.stage]}</strong>
+          </div>
+        ) : (
+          pick("الحالة", "stage", deal?.stage ?? "Client Contacted", STAGES.map((s) => [s, STAGE_LABEL[s]]))
+        )}
         <Field label="قيمة الاتفاق" name="value" inputMode="decimal" dir="ltr" defaultValue={deal?.value ?? ""} />
         {pick("العملة", "currency", deal?.currency ?? "EGP", CURRENCIES.map((c) => [c, c]))}
         <Field label="نسبة العمولة %" name="rate" inputMode="decimal" dir="ltr" defaultValue={deal?.rate ?? ""} />

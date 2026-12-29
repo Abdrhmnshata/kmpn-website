@@ -161,6 +161,26 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
 - The public header shows "دخول العملاء", or "أهلاً، …" from the `kp_name`
   cookie the middleware sets — no Supabase SDK on the public pages.
 
+**Preview an account (معاينة)**, `/admin/as/<account>`, from the button on each
+row of `/admin/signups`: the director sees that person's own pages, read-only,
+whoever they are (client, partner, team, or linked to nothing yet). Someone with
+more than one page gets a link to each. Opening it is not logged as a visit.
+
+**The doors (الأبواب)**, `/portal` for an account linked to nothing yet: it
+chooses client, partner or new project (or asks for a team account), and waits
+there for the director's answer. `lib/portal/home.ts` decides who sees them.
+
+- The request is kept in the account's `app_metadata.kmpn_request`, written
+  only with the service-role key, so there is no table to create. It opens
+  nothing by itself: linking the account to a client or a partner, or marking it
+  as team, does. The person is then told once and enters their own page.
+- The director answers from `/admin/signups` (filter «طلبات جديدة»): approve,
+  or decline with a note the person sees on the door and can answer by sending
+  again. `/admin` counts the requests waiting. No email is sent about them.
+- A new project is also saved in `contact_leads`, with the source
+  `portal-project`.
+- An unconfirmed address sees only "confirm your email", with a resend button.
+
 **Activity log (سجل النشاط)**, `/admin/activity` for the director and
 `/team/activity` for the account managers: which clients opened their portal, first and
 last time, every visit, the device and the city.
@@ -203,6 +223,20 @@ director on `/admin/signups`. `kmpn_team` puts it on the team (`requireTeam`,
 the account managers, opens every client's portal, the activity log and
 «تم الاستلام» (`requireClients`). It is off for everyone until given. The rest
 of the team finds a «قريبًا» page on `/team`.
+
+## Partner portal and Pipedrive
+
+`/partner` reads and writes Notion (`lib/partners/notion.ts`). With
+`PIPEDRIVE_API_TOKEN` set, a client a partner refers there also becomes a deal in
+Pipedrive (KMPN Commerce, Qualified, titled «client (via partner)»), labelled *Referral*
+(also its source channel, once Data fields > Source channel has that option), with the partner in the deal's *Partner* field, a note, the client and phone as its contact and the company as its
+organization, and tied to its Notion row by the deal's `channel_id`. From then on
+*Partner Status* follows the deal: when the partner's or the director's page is opened
+(within about two minutes), and with the hourly run. The stages and their statuses are
+in `STATUS` (`lib/partners/pipedrive.ts`); a lost deal is «غير مناسب». Each partner whose
+portal is on also gets one card in the *Partners* pipeline, at Active, when they open the
+portal or with the hourly run; a card already there is left alone. Referrals KMPN adds or sends
+itself stay in Notion only, and values, commissions and emails never go to Pipedrive.
 
 ## KMPN's own solutions (حلول كامبين)
 

@@ -3,14 +3,16 @@ import Link from "next/link";
 import { adminSnapshot } from "@/lib/admin/data";
 import { Empty, PageHead, Status } from "@/components/portal/Bits";
 import { SignupsSetup, SourceErrors, Stat } from "@/components/admin/AdminBits";
+import { askLabel } from "@/lib/portal/doors";
 import { TICKET_STATUS, formatDate } from "@/lib/portal/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
   await requireAdmin();
-  const { clients, signups, tickets, partners, errors, clientsOf, clientById } = await adminSnapshot({ partners: true });
-  const waiting = signups?.filter((s) => s.verified && !clientsOf(s.email).length) ?? [];
+  const { clients, signups, tickets, partners, errors, clientById, outside, asks } = await adminSnapshot({ partners: true });
+  const waiting = signups?.filter(asks) ?? [];
+  const idle = signups?.filter((s) => outside(s) && !asks(s)) ?? [];
   const unconfirmed = signups?.filter((s) => !s.verified) ?? [];
   const open = tickets.filter((t) => t.status === "new" || t.status === "progress");
   const onPortal = clients.filter((c) => c.emails.length);
@@ -31,9 +33,9 @@ export default async function AdminHome() {
           href="/admin/signups"
         />
         <Stat
-          label="مستنيين ربط"
+          label="طلبات مستنية موافقتك"
           value={signups ? waiting.length : "—"}
-          sub="أكدوا الإيميل ومش مربوطين بعميل"
+          sub={signups ? `${idle.length} لسه ما كملوش طلبهم` : undefined}
           href="/admin/signups?filter=waiting"
           alert={waiting.length > 0}
         />
@@ -57,9 +59,9 @@ export default async function AdminHome() {
       <div className="p-grid">
         <section className="card p-card">
           <div className="p-card-head">
-            <h2>مستنيين ربط</h2>
+            <h2>طلبات مستنية موافقتك</h2>
             <Link href="/admin/signups?filter=waiting" prefetch={false} className="p-link" style={{ fontSize: 14 }}>
-              اربطهم ←
+              راجعهم ←
             </Link>
           </div>
           {waiting.length ? (
@@ -67,15 +69,22 @@ export default async function AdminHome() {
               {waiting.slice(0, 5).map((s) => (
                 <li key={s.id}>
                   <span>
-                    {s.name || s.email}
-                    {s.company ? <span className="p-meta"> · {s.company}</span> : null}
+                    <Link href={`/admin/signups?open=${s.id}`} prefetch={false} className="p-link">
+                      {s.name || s.email}
+                    </Link>
+                    {s.request ? (
+                      <span className="p-meta">
+                        {" "}
+                        · {askLabel(s.request)} · <bdi>{s.request.company}</bdi>
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="p-meta">{formatDate(s.created)}</span>
+                  <span className="p-meta">{formatDate(s.request?.at || s.created)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty>{signups ? "كل اللي أكدوا مربوطين بعملائهم." : "محتاج مفتاح Supabase علشان تظهر."}</Empty>
+            <Empty>{signups ? "راجعت كل الطلبات. مفيش حاجة مستنياك." : "محتاج مفتاح Supabase علشان تظهر."}</Empty>
           )}
         </section>
 

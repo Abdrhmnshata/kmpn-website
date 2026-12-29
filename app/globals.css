@@ -1149,7 +1149,11 @@ body {
 
 /* ---------- footer -------------------------------------- */
 
+/* On a page shorter than the screen it sits at the bottom, with nothing under it
+   (.page is at least one screen high). On a longer page this changes nothing. */
 .ftr {
+  position: sticky;
+  top: 100vh;
   background: #0b0b0b;
   color: #faf7f2;
 }

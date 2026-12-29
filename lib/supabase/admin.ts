@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { REQUEST_FLAG, requestIn, type DoorRequest } from "@/lib/portal/doors";
 
 /**
  * Supabase with the service-role key, for the director's dashboard only:
@@ -29,6 +30,8 @@ export type Signup = {
   team: boolean;
   /** On the team and given the clients: may open every client's portal, read-only, and the activity log. */
   clients: boolean;
+  /** What they asked to be, from «الأبواب»; null once they are in, or if they never asked. */
+  request: DoorRequest | null;
 };
 
 /**
@@ -44,8 +47,8 @@ export const CLIENTS_FLAG = "kmpn_clients";
 export const marksOpenClients = (app: Record<string, unknown> | undefined) =>
   app?.[TEAM_FLAG] === true && app?.[CLIENTS_FLAG] === true;
 
-/** Supabase merges what it is sent into app_metadata: a mark left out stays as it was. */
-async function mark(id: string, marks: Record<string, boolean>): Promise<void> {
+/** Supabase merges what it is sent into app_metadata: a mark left out stays as it was, and null takes one off. */
+async function mark(id: string, marks: Record<string, boolean | DoorRequest | null>): Promise<void> {
   const supabase = adminClient();
   if (!supabase) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
   const { error } = await supabase.auth.admin.updateUserById(id, { app_metadata: marks });
@@ -59,6 +62,9 @@ export const setTeamMember = (id: string, on: boolean) =>
 /** Opens or closes every client's portal for one account; opening puts it on the team. */
 export const setClientsAccess = (id: string, on: boolean) =>
   mark(id, on ? { [TEAM_FLAG]: true, [CLIENTS_FLAG]: true } : { [CLIENTS_FLAG]: false });
+
+/** What an account asked to be; null takes the request away. */
+export const setRequest = (id: string, request: DoorRequest | null) => mark(id, { [REQUEST_FLAG]: request });
 
 /** Every portal account, newest first; null when the key is not set. */
 export async function listSignups(): Promise<Signup[] | null> {
@@ -82,6 +88,7 @@ export async function listSignups(): Promise<Signup[] | null> {
         lastSignIn: u.last_sign_in_at ?? null,
         team: (u.app_metadata as Record<string, unknown> | undefined)?.[TEAM_FLAG] === true,
         clients: marksOpenClients(u.app_metadata as Record<string, unknown> | undefined),
+        request: requestIn(u.app_metadata as Record<string, unknown> | undefined),
       });
     }
     if (data.users.length < 200) break;

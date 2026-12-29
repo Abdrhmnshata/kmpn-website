@@ -2,8 +2,9 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/lib/admin/auth";
-import { listSignups, setClientsAccess, setTeamMember } from "@/lib/supabase/admin";
+import { listSignups, setClientsAccess, setRequest, setTeamMember } from "@/lib/supabase/admin";
 import { PICKS_MAX, isDeliverableKey, isResourceKey, type AccountAccess } from "@/lib/portal/access";
+import { REQUEST_MAX } from "@/lib/portal/doors";
 import { SECTIONS, handedWith } from "@/lib/portal/layer";
 import { solutionChoices } from "@/lib/solutions/choices";
 import { TEAM_TAG, setGrant } from "@/lib/solutions/team";
@@ -233,6 +234,33 @@ export async function setClients(_: AdminState, form: FormData): Promise<AdminSt
     return { ok: true, message: on ? "بقى يشوف كل العملاء." : "اتقفلت عنه بوابات العملاء." };
   } catch (err) {
     console.error("[admin] clients:", err instanceof Error ? err.message : err);
+    return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
+  }
+}
+
+/**
+ * Answers what someone asked for at «الأبواب» with a no and why («note»),
+ * which they read on their door and may send again, or closes it («done»: a new project
+ * the team has called about). A yes has no action of its own: linking the
+ * account to a client or a partner, or putting it on the team, opens the door.
+ */
+export async function answerRequest(_: AdminState, form: FormData): Promise<AdminState> {
+  await requireAdmin({ strict: true });
+  const id = field(form, "id");
+  const done = field(form, "answer") === "done";
+  const reason = field(form, "reason").slice(0, REQUEST_MAX.reason);
+  if (!done && !reason) return { error: "اكتب له يعدّل إيه." };
+  try {
+    const request = (await listSignups())?.find((s) => s.id === id)?.request;
+    if (!request) return { error: "الطلب ده مش موجود. اعمل refresh." };
+    // Changed since the page was opened: not answered unseen.
+    if (request.at !== field(form, "at")) return { error: "الطلب اتغيّر. اعمل refresh وراجعه تاني." };
+    await setRequest(id, done ? null : { ...request, status: "declined", reason });
+    revalidateTag("admin-signups");
+    revalidatePath("/admin", "layout");
+    return { ok: true, message: done ? "اتقفل الطلب." : "ملاحظتك هتظهر على بابه." };
+  } catch (err) {
+    console.error("[admin] request:", err instanceof Error ? err.message : err);
     return { error: "حصل خطأ ومتحفظش التعديل. جرّب تاني." };
   }
 }

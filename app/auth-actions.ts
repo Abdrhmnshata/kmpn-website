@@ -115,6 +115,21 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   redirect("/portal");
 }
 
+/** The confirmation message again, for someone signed in with an address not confirmed yet. */
+export async function resendConfirmation(): Promise<FormState> {
+  const user = await getUser();
+  if (!user?.email) redirect("/login");
+  if (user.email_confirmed_at) redirect("/portal");
+  const supabase = await getAuthClient();
+  if (!supabase) return { error: OFF };
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: user.email,
+    options: { emailRedirectTo: `${await origin()}/auth/callback?next=/portal` },
+  });
+  return error ? { error: arabic(error) } : { ok: true };
+}
+
 /* --------------------------------------------------------------- login ---- */
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
