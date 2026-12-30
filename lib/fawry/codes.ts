@@ -47,17 +47,8 @@ export const inMonth = (codes: Code[], month: string) => codes.filter((c) => c.d
 export type ByDay = Map<string, number>;
 
 /**
- * About what is left, from the balance someone read on Meta: with every code
- * paid since, less what the ads spent since. `spent` is what that first day had
- * spent already. A day never ends under zero: past it the card pays, and that is
- * not taken out of the next code.
+ * The balance now, from one someone read on Meta and what moved since, the
+ * oldest first: top-ups over zero, charges under it. It never goes under zero:
+ * past it the card pays, and that is not taken out of the next top-up.
  */
-export function countBalance(from: { balance: number; day: string; spent: number }, paid: ByDay, spend: ByDay): number {
-  const days = [...new Set([from.day, ...paid.keys(), ...spend.keys()])].filter((d) => d >= from.day).sort();
-  let left = from.balance;
-  for (const d of days) {
-    const out = (spend.get(d) ?? 0) - (d === from.day ? from.spent : 0);
-    left = Math.max(0, left + (paid.get(d) ?? 0) - Math.max(0, out));
-  }
-  return left;
-}
+export const countBalance = (from: number, moved: { amount: number }[]) => moved.reduce((left, m) => Math.max(0, left + m.amount), from);

@@ -20,13 +20,18 @@ async function Balance({ account, setCounted }: { account: FawryAccount; setCoun
   return (
     <>
       <p className="fw-balance">
-        الرصيد على ميتا {b.counted ? "حوالي " : ""}<b className={`num ${isLow(account, b.balance) ? "is-bad" : ""}`}>{nf(b.balance)}</b> ج.م
+        الرصيد على ميتا {b.counted ? "حوالي " : ""}<b className={`num ${isLow(account, b) ? "is-bad" : ""}`}>{nf(b.balance)}</b> ج.م
+        {b.due ? (
+          <>
+            ، عليه مستحق <b className="num">{nf(b.due)}</b> فيتبقى <b className="num">{nf(b.left)}</b>
+          </>
+        ) : null}
         {b.hours === null ? null : (
           <>
             ، يكفي حوالي <b className={`num ${b.hours < 12 ? "is-bad" : ""}`}>{nf(b.hours)}</b> ساعة
           </>
         )}
-        . صرف النهارده <b className="num">{nf(b.todaySpend)}</b> ج.م.{b.counted ? " الرصيد محسوب، مش من ميتا." : ""}
+        . صرف النهارده <b className="num">{nf(b.todaySpend)}</b> ج.م.{b.counted ? " الرصيد محسوب من آخر رقم اتكتب وسجل الشحن والخصم على ميتا." : ""}
       </p>
       {form}
     </>

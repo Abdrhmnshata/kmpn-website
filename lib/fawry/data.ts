@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MetaError, accountMoney, dailySpend } from "@/lib/creative/meta";
+import { MetaError, accountMoney, dailySpend, movementsSince, type Movement } from "@/lib/creative/meta";
 import { adminClient } from "@/lib/supabase/admin";
 import { UNDO_MINUTES, countBalance, inMonth, monthsOf, waitingOf, type AddResult, type ByDay, type Code, type CodeState, type NewCode, type SafeResult, type WriteResult } from "./codes";
 
@@ -21,11 +21,11 @@ export type FawryAccount = {
   /** Under this balance on Meta the client is warned; null when the team set no limit. */
   safe: number | null;
   /** The balance the team read on Meta, to count from while Meta does not tell it; null when they wrote none. */
-  counted: { balance: number; at: string; /** What that day had spent by then. */ spent: number } | null;
+  counted: { balance: number; at: string } | null;
 };
 export type Who = { email: string; name: string };
 
-type AccountRow = { id: string; slug: string; name: string; meta_id: string; customer_id: string | null; safe_balance?: number | null; counted_balance?: number | null; counted_at?: string | null; counted_spent?: number | null };
+type AccountRow = { id: string; slug: string; name: string; meta_id: string; customer_id: string | null; safe_balance?: number | null; counted_balance?: number | null; counted_at?: string | null };
 type CodeRow = {
   id: number;
   code: string;
@@ -42,7 +42,7 @@ type CodeRow = {
 /* ------------------------------------------------- without the database ---- */
 
 /** What `next dev` uses without the keys: .data/fawry.json, git-ignored. */
-type Local = { account: AccountRow; codes: CodeRow[]; /** Null as when the main payment method is a card. */ balance: number | null; spend: Record<string, number> };
+type Local = { account: AccountRow; codes: CodeRow[]; /** Null as when the main payment method is a card. */ balance: number | null; due?: number; moved?: Movement[]; spend: Record<string, number> };
 const FILE = () => path.join(process.cwd(), ".data", "fawry.json");
 async function local(): Promise<Local | null> {
   if (process.env.NODE_ENV === "production" || adminClient()) return null;
@@ -60,7 +60,7 @@ const readAccount = (r: AccountRow): FawryAccount => ({
   metaId: r.meta_id,
   customerId: r.customer_id,
   safe: r.safe_balance == null ? null : Number(r.safe_balance),
-  counted: r.counted_balance == null || !r.counted_at ? null : { balance: Number(r.counted_balance), at: r.counted_at, spent: Number(r.counted_spent ?? 0) },
+  counted: r.counted_balance == null || !r.counted_at ? null : { balance: Number(r.counted_balance), at: r.counted_at },
 });
 const missing = (code?: string) => code === "PGRST205" || code === "42P01";
 
@@ -163,8 +163,8 @@ export async function loadCodes(account: FawryAccount, wanted?: string, who?: st
   };
 }
 
-/** `counted` when it is about right, not Meta's own figure. */
-export type Money = { balance: number; counted: boolean };
+/** `due` is what the ads spent and Meta will take from the balance, 0 when it is out of it already; `left` is what stays after that. `counted` when it is worked out, not Meta's own figure. */
+export type Money = { balance: number; due: number; left: number; counted: boolean };
 export type Balance = Money & { todaySpend: number; /** How long it lasts at this pace; null when nothing is being spent. */ hours: number | null };
 
 /** Before this hour today's spend says little: yesterday's pace is used. */
@@ -174,7 +174,7 @@ const dayIn = (timezone: string, at: Date) => new Intl.DateTimeFormat("en-CA", {
 
 async function metaMoney(account: FawryAccount) {
   const copy = await local();
-  return copy ? { balance: copy.balance, timezone: "Africa/Cairo" } : accountMoney(account.metaId);
+  return copy ? { balance: copy.balance, due: copy.due ?? 0, timezone: "Africa/Cairo" } : accountMoney(account.metaId);
 }
 
 async function spendOf(account: FawryAccount, from: string, to: string): Promise<ByDay> {
@@ -182,48 +182,42 @@ async function spendOf(account: FawryAccount, from: string, to: string): Promise
   return copy ? new Map(Object.entries(copy.spend).filter(([d]) => d >= from && d <= to)) : dailySpend(account.metaId, from, to);
 }
 
-/** The codes for Meta marked paid since, by the day they were. */
-async function paidSince(account: FawryAccount, at: string, timezone: string): Promise<ByDay> {
-  const out: ByDay = new Map();
-  for (const c of await codeRows(account)) {
-    if (c.platform !== "Meta" || c.status !== "Paid" || !c.paid_at || Date.parse(c.paid_at) <= Date.parse(at)) continue;
-    const day = dayIn(timezone, new Date(c.paid_at));
-    out.set(day, (out.get(day) ?? 0) + Number(c.amount));
-  }
-  return out;
+async function movedSince(account: FawryAccount, at: string): Promise<Movement[]> {
+  const copy = await local();
+  return copy ? (copy.moved ?? []).filter((m) => m.at > at) : movementsSince(account.metaId, at);
 }
 
-/** What is left on Meta: its own figure, or else counted from the one the team wrote. `spend` is there when it had to be read, from `since` on. */
-async function readMoney(account: FawryAccount, now: Date, since?: string): Promise<Money & { timezone: string; spend: ByDay | null }> {
-  const { balance, timezone } = await metaMoney(account);
-  if (balance !== null) return { balance, counted: false, timezone, spend: null };
+/**
+ * What is on Meta: its own figure, or else the one the team wrote with what
+ * Meta's log says went in and out since. The codes' own state is not used: a
+ * code paid but not marked so here is in the log all the same.
+ */
+async function readMoney(account: FawryAccount): Promise<Money & { timezone: string }> {
+  const { balance, due, timezone } = await metaMoney(account);
+  if (balance !== null) return { balance, due: 0, left: balance, counted: false, timezone };
   if (!account.counted) throw new MetaError("card", "the main payment method is not the balance, and none was written to count from");
-  const day = dayIn(timezone, new Date(account.counted.at));
-  const [paid, spend] = await Promise.all([
-    paidSince(account, account.counted.at, timezone),
-    spendOf(account, since && since < day ? since : day, dayIn(timezone, now)),
-  ]);
-  return { balance: countBalance({ ...account.counted, day }, paid, spend), counted: true, timezone, spend };
+  const now = countBalance(account.counted.balance, await movedSince(account, account.counted.at));
+  return { balance: now, due, left: Math.max(0, now - due), counted: true, timezone };
 }
+
+const rounded = ({ balance, due, left, counted }: Money): Money => ({ balance: Math.round(balance), due: Math.round(due), left: Math.round(left), counted });
 
 /** The ad account's money on Meta now, or why it is not known. */
 export async function loadBalance(account: FawryAccount): Promise<Balance | string> {
   try {
     const now = new Date();
-    // A day more than any time zone needs, so yesterday is always in it.
-    const money = await readMoney(account, now, new Date(now.getTime() - 2 * 864e5).toISOString().slice(0, 10));
+    const money = await readMoney(account);
     const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: money.timezone, hour: "2-digit", minute: "2-digit" }).format(now).split(":").map(Number);
     const hour = (h % 24) + m / 60;
     const today = dayIn(money.timezone, now);
     const before = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
-    const spend = money.spend ?? (await spendOf(account, before, today));
+    const spend = await spendOf(account, before, today);
     const spent = spend.get(today) ?? 0;
     const rate = hour >= EARLY_HOUR && spent > 0 ? spent / hour : (spend.get(before) ?? 0) / 24;
     return {
-      balance: Math.round(money.balance),
-      counted: money.counted,
+      ...rounded(money),
       todaySpend: Math.round(spent),
-      hours: rate > 0 ? Math.round(money.balance / rate) : null,
+      hours: rate > 0 ? Math.round(money.left / rate) : null,
     };
   } catch (err) {
     console.error(`[fawry:${account.slug}] balance:`, err instanceof Error ? err.message : err);
@@ -234,15 +228,15 @@ export async function loadBalance(account: FawryAccount): Promise<Balance | stri
 /** Only what is left on Meta, for the client; "card" when Meta tells of a card instead, and null when it did not answer. */
 export async function loadMoney(account: FawryAccount): Promise<Money | "card" | null> {
   try {
-    const { balance, counted } = await readMoney(account, new Date());
-    return { balance: Math.round(balance), counted };
+    return rounded(await readMoney(account));
   } catch (err) {
     console.error(`[fawry:${account.slug}] balance:`, err instanceof Error ? err.message : err);
     return err instanceof MetaError && err.reason === "card" ? "card" : null;
   }
 }
 
-export const isLow = (account: FawryAccount, balance: number) => account.safe !== null && balance < account.safe;
+/** By what stays after what is due: the rest is spent already. */
+export const isLow = (account: FawryAccount, { left }: Money) => account.safe !== null && left < account.safe;
 
 /* ------------------------------------------------------------- write ---- */
 
@@ -271,20 +265,9 @@ export async function setSafe(account: FawryAccount, value: number | null, who: 
   return "ok";
 }
 
-/** The balance the team reads on Meta now, to count from; null to stop. What today spent so far is kept with it, so only the spend after it is taken off. */
+/** The balance the team reads on Meta now, to count from; null to stop. */
 export async function setCounted(account: FawryAccount, value: number | null, who: Who): Promise<SafeResult> {
-  let row: Pick<AccountRow, "counted_balance" | "counted_at" | "counted_spent"> = { counted_balance: null, counted_at: null, counted_spent: null };
-  if (value !== null) {
-    try {
-      const now = new Date();
-      const today = dayIn((await metaMoney(account)).timezone, now);
-      const spent = (await spendOf(account, today, today)).get(today) ?? 0;
-      row = { counted_balance: value, counted_at: now.toISOString(), counted_spent: spent };
-    } catch (err) {
-      console.error(`[fawry:${account.slug}] counted balance:`, err instanceof Error ? err.message : err);
-      return "failed";
-    }
-  }
+  const row = { counted_balance: value, counted_at: value === null ? null : new Date().toISOString() };
   const db = adminClient();
   if (db) {
     const { data, error } = await db.from("fw_accounts").update(row).eq("id", account.id).select("id");

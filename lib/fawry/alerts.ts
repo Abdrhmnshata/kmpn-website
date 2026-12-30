@@ -81,14 +81,14 @@ export async function warnLowBalances(now = new Date()): Promise<void> {
       if (account.safe === null) return forget(account);
       const money = await loadBalance(account);
       if (typeof money === "string") return; // not known: neither low nor fine
-      if (!isLow(account, money.balance)) return forget(account);
+      if (!isLow(account, money)) return forget(account);
       if (!(await claim(account, now))) return;
       const left = money.hours === null ? "" : ` · يكفي نحو ${nf(money.hours)} ساعة بمعدل الإنفاق الحالي`;
       const sent = await send(
         account,
         [
           `:warning: *رصيد إعلانات ${plain(account.name)} أقل من ${nf(account.safe)} ج.م*`,
-          `الرصيد الحالي على ميتا: *${money.counted ? "نحو " : ""}${nf(money.balance)} ج.م*${left}`,
+          `${money.due ? "المتبقي على ميتا بعد خصم المستحق" : "الرصيد الحالي على ميتا"}: *${money.counted ? "نحو " : ""}${nf(money.left)} ج.م*${left}`,
           `إن كان لديك كود لم يُدفع بعد، ستجده في <${PAGE}|البورتال>.`,
         ].join("\n"),
       );
