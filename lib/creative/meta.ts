@@ -118,22 +118,71 @@ export function readBalance(display: string | undefined): number | null {
 /** `funding_source_details.type` of money paid in ahead; a card is 1. */
 const STORED = 20;
 
+/** The API gives plain amounts in hundredths, as piastres. */
+const HUNDREDTHS = 100;
+
 /**
  * The money paid in ahead that an ad account still has. Meta tells only of the
  * account's main payment method, so once that is a card the balance is null:
- * no other field has it.
+ * no other field has it. `due` is what the ads spent and Meta has not taken yet.
  */
-export async function accountMoney(metaId: string): Promise<{ balance: number | null; timezone: string }> {
-  const a = await graph<{ funding_source_details?: { type?: number; display_string?: string }; timezone_name?: string }>(
+export async function accountMoney(metaId: string): Promise<{ balance: number | null; due: number; timezone: string }> {
+  const a = await graph<{ funding_source_details?: { type?: number; display_string?: string }; balance?: string; timezone_name?: string }>(
     `act_${metaId}`,
-    { fields: "funding_source_details,timezone_name", locale: "en_US" },
+    { fields: "funding_source_details,balance,timezone_name", locale: "en_US" },
   );
   const main = a.funding_source_details;
   // Meta leaves the funding out for a token that may only read results.
   if (!main) throw new MetaError("permission", "no funding_source_details");
   const balance = readBalance(main.display_string);
   if (balance === null && main.type === STORED) throw new MetaError("failed", "a balance in words that are not known");
-  return { balance, timezone: a.timezone_name ?? "Africa/Cairo" };
+  return { balance, due: num(a.balance) / HUNDREDTHS, timezone: a.timezone_name ?? "Africa/Cairo" };
+}
+
+/** Money put in the balance, or taken by Meta for the ads when it is under zero. */
+export type Movement = { at: string; amount: number };
+type Activity = { event_type?: string; event_time?: string; extra_data?: string };
+
+/** One line of the account's activity log as money; null when it is not about money that moved. */
+export function readMovement(a: Activity): Movement | null {
+  const [field, sign] = a.event_type === "funding_event_successful" ? ["amount", 1] : a.event_type === "ad_account_billing_charge" ? ["new_value", -1] : ["", 0];
+  if (!field) return null;
+  let value: unknown;
+  try {
+    value = (JSON.parse(a.extra_data ?? "") as Record<string, unknown>)[field];
+  } catch {
+    // Told below: a movement left out would make the balance wrong.
+  }
+  const amount = typeof value === "string" && value.trim() ? Number(value) : value;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || !a.event_time || Number.isNaN(Date.parse(a.event_time)))
+    throw new MetaError("failed", `a ${a.event_type} in words that are not known`);
+  return { at: new Date(a.event_time).toISOString(), amount: (sign * amount) / HUNDREDTHS };
+}
+
+/** Every top-up that reached the account and every charge for its ads after this moment, the oldest first. */
+export async function movementsSince(metaId: string, since: string): Promise<Movement[]> {
+  const from = Date.parse(since);
+  const params: Record<string, string> = {
+    category: "BUDGET",
+    fields: "event_type,event_time,extra_data",
+    since: String(Math.floor(from / 1000)),
+    until: String(Math.ceil(Date.now() / 1000)),
+    limit: "200",
+  };
+  const rows: Activity[] = [];
+  for (let after = ""; ; ) {
+    const page = await graph<Page<Activity>>(`act_${metaId}/activities`, after ? { ...params, after } : params);
+    rows.push(...(page.data ?? []));
+    if (!page.paging?.next) break;
+    const cursor = page.paging.cursors?.after;
+    // Half a log is a wrong balance.
+    if (!cursor || cursor === after) throw new MetaError("failed", "the activity log stopped before its end");
+    after = cursor;
+  }
+  return rows
+    .map(readMovement)
+    .filter((m): m is Movement => m !== null && Date.parse(m.at) > from)
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** What the whole account spent on each day it spent anything. */

@@ -294,7 +294,11 @@ when. The codes are in `fw_codes` (`supabase/migrations/0008_fawry_codes.sql`,
 to be run before this is deployed); `fw_log` keeps every change and who made it.
 The ad account's balance on Meta is shown to the team above them (the same
 `META_ACCESS_TOKEN`, which here needs to manage the ad account: Meta gives the
-balance to nobody else). Each account is a row in `fw_accounts` (added in
+balance to nobody else). While a card is the main payment method Meta does not
+tell it: the team writes the «Funds» it reads in Ads Manager once, and the portal
+adds every top-up and takes off every charge in the account's activity log since
+(`movementsSince`). What the ads spent and Meta has not charged yet is shown next
+to it, and the safe balance is checked against what stays after it. Each account is a row in `fw_accounts` (added in
 Supabase). Locally, without the service-role key, `/preview/solutions/fawry`
 has both sides over `.data/fawry.json` (`?as=client` for the client's).
 
