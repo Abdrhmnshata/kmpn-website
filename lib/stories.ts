@@ -78,7 +78,7 @@ export const SEED_STORIES: Story[] = [
     cats: ["متجر", "إعلانات"],
     from: "35",
     to: "250",
-    metric: "أوردر يومياً · إجمالي 98M EGP في 46 شهر",
+    metric: "أوردر يومياً",
     cover: null,
     href: null,
     soon: true,
