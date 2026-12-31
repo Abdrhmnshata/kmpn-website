@@ -72,7 +72,7 @@ export const SEED_STORIES: Story[] = [
     slug: "s3",
     client: "RugMorph",
     country: "مصر",
-    period: "أغسطس 2022 ← يناير 2026",
+    period: "أغسطس 2022 ← الآن",
     title: "من 35 لـ 250 أوردر يومياً",
     tags: ["شوبيفاي", "التسويق بالأداء"],
     cats: ["متجر", "إعلانات"],
@@ -185,12 +185,14 @@ export function tagColors(tag: string): [string, string] {
 
 /**
  * Slugs that have a cover file in `public/assets/slots/`. The handoff shipped
- * no artwork for Kandil Tires, so it falls back to a placeholder rather than
- * a broken image; Cairo Insulation's banner came from the team later.
+ * no artwork for Kandil Tires and Cairo Insulation; theirs came later, from
+ * the store's own home page design and from the team. A slug that is not here
+ * falls back to a placeholder rather than a broken image.
  */
 const SLOT_COVERS = new Set([
   "cairoinsulation",
   "halley",
+  "kandil",
   "oq",
   "s2",
   "s3",
