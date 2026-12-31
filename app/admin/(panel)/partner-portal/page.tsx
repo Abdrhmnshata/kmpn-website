@@ -13,7 +13,7 @@ export default async function AdminPartnerPortals() {
   const partners = await listPartners().catch(() => null);
   return (
     <>
-      <PageHead title="بوابات الشركاء" lead="الشريك الجديد بيتضاف كصف في جدول Partners في نوشن." />
+      <PageHead title="بوابات الشركاء" lead="الشريك الجديد بيتضاف كصف في جدول Partners في نوشن، والميديا باير بيتضاف لوحده لما توافق عليه من «المسجّلين»." />
       <SourceErrors errors={partners ? [] : ["الشركاء"]} />
       {partners?.length ? (
         <div className="p-list">
@@ -25,6 +25,7 @@ export default async function AdminPartnerPortals() {
                     {p.name}
                   </Link>
                 </h2>
+                {p.kind === "buyer" ? <Status label="ميديا باير" tone="info" /> : null}
                 {!p.active ? (
                   <Status label="مقفولة" tone="off" />
                 ) : p.emails.length ? (
@@ -33,7 +34,7 @@ export default async function AdminPartnerPortals() {
                   <Status label="محتاجة إيميل" tone="warn" />
                 )}
               </div>
-              <span className="p-meta">{p.sections.map((s) => SECTION_LABEL[s]).join(" · ")}</span>
+              <span className="p-meta">{p.kind === "buyer" ? "الفرص · العمولات · الدليل" : p.sections.map((s) => SECTION_LABEL[s]).join(" · ")}</span>
               <div className="a-inline">
                 <Link href={`/admin/partner-portal/${p.slug}`} prefetch={false} className="p-link">
                   عدّل

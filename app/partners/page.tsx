@@ -37,6 +37,8 @@ const TrackIcon = ({ kind }: { kind: string }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {kind === "referral" ? (
       <path d="M17 7L7 17M8 7h9v9" />
+    ) : kind === "buyer" ? (
+      <path d="M4 10v4h3l8 4V6l-8 4zM18.5 9.5a4 4 0 0 1 0 5" />
     ) : (
       <>
         <rect x="3" y="3" width="11" height="11" rx="2" />

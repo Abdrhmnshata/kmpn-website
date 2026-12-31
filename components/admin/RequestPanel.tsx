@@ -2,10 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { answerRequest, setClients, setTeam, type AdminState } from "@/app/admin/actions";
-import { linkPartner } from "@/app/admin/partner-actions";
+import { approveBuyer, linkPartner } from "@/app/admin/partner-actions";
 import { Notice, Submit } from "@/components/portal/FormBits";
 import { sendKept, useKeepDrawing } from "@/components/useKeepDrawing";
-import { NEED, REQUEST_MAX, plainName, type DoorRequest } from "@/lib/portal/doors";
+import { NEED, REQUEST_MAX, WORK, plainName, type DoorRequest } from "@/lib/portal/doors";
 import { formatDate } from "@/lib/portal/format";
 
 /** What someone asked for at «الأبواب», with the director's answer. */
@@ -13,18 +13,21 @@ import { formatDate } from "@/lib/portal/format";
 const AS: Record<DoorRequest["role"], string> = {
   client: "طالب يدخل كعميل",
   partner: "طالب يدخل كشريك",
+  buyer: "طالب يدخل كميديا باير",
   team: "طالب يدخل كموظف",
   project: "عايز يبدأ مشروع جديد",
 };
 
 export function RequestPanel({
   id,
+  name,
   email,
   request,
   partners,
   matched,
 }: {
   id: string;
+  name: string;
   email: string;
   request: DoorRequest;
   /** The partners' portals that are open. */
@@ -37,7 +40,9 @@ export function RequestPanel({
     [request.role === "team" ? "القسم" : "كتب اسم الشركة", request.company],
     ["بيتواصل مع", request.contact],
     ["محتاج", request.needs.map((n) => NEED[n].what).join("، ")],
-    ["الموبايل", request.phone],
+    ["بيشتغل", request.work ? WORK[request.work] : ""],
+    [request.role === "buyer" ? "الواتساب" : "الموبايل", request.phone],
+    ["لينك أعماله", request.link],
     ["تفاصيل", request.more],
     ["بعت الطلب", request.at ? formatDate(request.at) : ""],
   ].filter(([, v]) => v);
@@ -73,13 +78,15 @@ export function RequestPanel({
         </p>
       ) : request.role === "partner" ? (
         <PartnerAnswer email={email} partners={partners} company={request.company} />
+      ) : request.role === "buyer" ? (
+        <BuyerAnswer id={id} name={name} />
       ) : request.role === "team" ? (
         <TeamAnswer id={id} />
       ) : (
         <Done id={id} at={request.at} />
       )}
       {request.role === "project" || declined ? null : saying ? (
-        <Decline id={id} at={request.at} onBack={() => setSaying(false)} />
+        <Decline id={id} at={request.at} buyer={request.role === "buyer"} onBack={() => setSaying(false)} />
       ) : (
         <button type="button" className="p-link a-reset" onClick={() => setSaying(true)}>
           ارفض بملاحظة
@@ -114,6 +121,20 @@ function PartnerAnswer({ email, partners, company }: { email: string; partners: 
       <Submit busy={pending}>وافق واربطه</Submit>
       {said}
       <p className="p-meta a-ask-note">مش لاقيه؟ ضيف الشريك على نوشن وافتح بوابته من «بوابات الشركاء» الأول.</p>
+    </form>
+  );
+}
+
+/** The yes makes their row in Notion, with this name, and opens their pages. */
+function BuyerAnswer({ id, name }: { id: string; name: string }) {
+  const { send, pending, said } = useAnswer(approveBuyer);
+  return (
+    <form onSubmit={send} className="a-inline">
+      <input type="hidden" name="id" value={id} />
+      <input name="name" className="field a-email" aria-label="اسم الميديا باير" defaultValue={name} maxLength={120} required />
+      <Submit busy={pending}>وافق وافتح صفحته</Submit>
+      {said}
+      <p className="p-meta a-ask-note">هيتضاف في جدول Partners على نوشن بالاسم ده، ويشوف فرصه وعمولاته هو بس.</p>
     </form>
   );
 }
@@ -156,9 +177,9 @@ function Done({ id, at }: { id: string; at: string }) {
   );
 }
 
-function Decline({ id, at, onBack }: { id: string; at: string; onBack: () => void }) {
+function Decline({ id, at, buyer, onBack }: { id: string; at: string; buyer: boolean; onBack: () => void }) {
   const { send, pending, said } = useAnswer(answerRequest);
-  const [reason, setReason] = useState("اكتب اسم الشركة كما ورد في العقد، من فضلك.");
+  const [reason, setReason] = useState(buyer ? "أضف رابط LinkedIn أو أعمالك، من فضلك." : "اكتب اسم الشركة كما ورد في العقد، من فضلك.");
   return (
     <form onSubmit={send} className="a-ask-no">
       <input type="hidden" name="id" value={id} />

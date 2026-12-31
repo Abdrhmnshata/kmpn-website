@@ -3,7 +3,8 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/app/auth-actions";
-import { DOOR, NEED, REQUEST_MAX, ROLES, isNeed, type DoorRequest, type Role } from "@/lib/portal/doors";
+import { phoneNumber, website } from "@/lib/partners/forms";
+import { DOOR, NEED, REQUEST_MAX, ROLES, isNeed, isWork, type DoorRequest, type Role } from "@/lib/portal/doors";
 import { doorsState } from "@/lib/portal/home";
 import { setRequest } from "@/lib/supabase/admin";
 import { getAuthClient, getUser, profileOf } from "@/lib/supabase/auth";
@@ -30,19 +31,29 @@ export async function sendRequest(_: FormState, form: FormData): Promise<FormSta
   const role = field(form, "role", 20) as Role;
   if (!ROLES.includes(role)) return { error: FAILED };
 
+  const work = field(form, "work", 20);
   const request: DoorRequest = {
     role,
-    company: field(form, "company", REQUEST_MAX.company),
-    contact: role === "team" || role === "project" ? "" : field(form, "contact", REQUEST_MAX.contact),
-    phone: role === "project" ? field(form, "phone", REQUEST_MAX.phone) : "",
+    company: role === "buyer" ? "" : field(form, "company", REQUEST_MAX.company),
+    contact: role === "client" || role === "partner" ? field(form, "contact", REQUEST_MAX.contact) : "",
+    phone: role === "project" || role === "buyer" ? field(form, "phone", REQUEST_MAX.phone) : "",
     needs: role === "project" ? [...new Set(form.getAll("need").filter(isNeed))] : [],
     more: role === "project" ? field(form, "more", REQUEST_MAX.more) : "",
+    work: role === "buyer" && isWork(work) ? work : null,
+    link: "",
     at: new Date().toISOString(),
     status: "sent",
     reason: "",
   };
   if (role === "project" && !request.needs.length) return { error: "اختر ما تحتاجه أولًا." };
-  if (!request.company) {
+  if (role === "buyer") {
+    const phone = phoneNumber(request.phone);
+    const link = website(field(form, "link", REQUEST_MAX.link));
+    if (!phone) return { error: "اكتب رقم واتساب صحيحًا لنتواصل معك." };
+    if (!request.work) return { error: "اختر أين تعمل." };
+    if (link === null) return { error: "الرابط غير صحيح." };
+    Object.assign(request, { phone, link });
+  } else if (!request.company) {
     return {
       error:
         role === "team"

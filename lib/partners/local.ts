@@ -1,7 +1,9 @@
 import "server-only";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { buyerDeal, today } from "./buyers";
 import { siteCover } from "./portfolio";
+import { buyerRates } from "./rates";
 import type { Client, Deal, Feedback, Partner } from "./types";
 
 /**
@@ -14,7 +16,7 @@ import type { Client, Deal, Feedback, Partner } from "./types";
 const DIR = path.join(process.cwd(), ".data", "partners");
 
 type Saved = { feedback: Record<string, Feedback>; referred: Deal[] };
-type Seed = Omit<Partner, "clients"> & { clients: Client[] };
+type Seed = Omit<Partner, "clients" | "kind"> & { kind?: Partner["kind"]; clients: Client[] };
 
 export const isLocal = () => process.env.NODE_ENV !== "production";
 
@@ -41,15 +43,18 @@ export async function getPartner(slug: string): Promise<Partner | null> {
   if (!(await localPartners()).includes(slug)) return null;
   const [seed, saved] = await Promise.all([readJson<Seed>(`${slug}.json`), readSaved(slug)]);
   if (!seed) return null;
+  const kind = seed.kind ?? "partner";
+  const deals = [...seed.deals, ...saved.referred];
   return {
     ...seed,
+    kind,
     clients: seed.clients.map((c) => {
       const feedback = saved.feedback[c.id] ?? null;
       return { ...c, feedback, stage: feedback ? "Under Review" : "Awaiting Feedback" };
     }),
     studio: seed.studio.map((s) => ({ ...s, cover: siteCover(s) })),
     shopify: seed.shopify.map((s) => ({ ...s, cover: siteCover(s) })),
-    deals: [...seed.deals, ...saved.referred],
+    deals: kind === "buyer" ? deals.map((d) => buyerDeal(d, buyerRates(), today())) : deals,
   };
 }
 

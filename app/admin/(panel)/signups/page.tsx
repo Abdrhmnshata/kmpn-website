@@ -42,7 +42,7 @@ export default async function SignupsPage({
     solutions: solutions.ofClient(c.id),
   });
   const choices = clients.map(choice);
-  const partners = portals.filter((p) => p.active).map(({ slug, name }) => ({ slug, name }));
+  const partners = portals.filter((p) => p.active && p.kind === "partner").map(({ slug, name }) => ({ slug, name }));
 
   return (
     <>
@@ -89,6 +89,7 @@ export default async function SignupsPage({
                   s.lastSignIn ? `آخر دخول ${formatDate(s.lastSignIn)}` : "ما دخلش لسه",
                 ].filter(Boolean),
                 partner: partnerOf(s.email)?.name ?? null,
+                buyer: partnerOf(s.email)?.kind === "buyer",
                 outside: outside(s),
                 request: s.request,
                 solutions:

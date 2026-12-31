@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { resendConfirmation, type FormState } from "@/app/auth-actions";
 import { enter, sendRequest } from "@/app/portal/door-actions";
 import { sendKept, useKeepDrawing } from "@/components/useKeepDrawing";
-import { DOOR, NEED, NEEDS, REQUEST_MAX, type DoorRequest, type Role } from "@/lib/portal/doors";
+import { DOOR, NEED, NEEDS, REQUEST_MAX, WORK, WORKS, type DoorRequest, type Role } from "@/lib/portal/doors";
 import type { DoorsState } from "@/lib/portal/home";
 import { formatDate } from "@/lib/portal/format";
 import { Status } from "./Bits";
@@ -14,7 +14,7 @@ import "@/app/doors.css";
 
 /**
  * «الأبواب»: the portal of a new account. It chooses a door (client, partner,
- * new project, KMPN's team), says which company it is with, and waits here
+ * media buyer, new project, KMPN's team), says which company it is with, and waits here
  * until the director lets it in. Everyone else goes straight to their page.
  */
 
@@ -159,7 +159,7 @@ function Welcome({ name, onPick }: { name: string; onPick: (role: Role) => void 
         <p>حسابك جاهز. كل باب يفتح لوحة مختلفة، ونحن نفتحه لك بعد مراجعة قصيرة.</p>
       </div>
       <ul className="dr-doors">
-        {(["client", "partner", "project"] as const).map((role) => (
+        {(["client", "partner", "buyer", "project"] as const).map((role) => (
           <li key={role}>
             <button type="button" className="dr-panel" data-of={role} data-picked={picked === role || undefined} onClick={() => setPicked(role)}>
               <Door of={role} />
@@ -190,6 +190,7 @@ function Welcome({ name, onPick }: { name: string; onPick: (role: Role) => void 
 const ASK: Record<Role, { title: string; lead: string }> = {
   client: { title: "أين نجد مشاريعك؟", lead: "نربط حسابك بمشاريع شركتك، فلا يراها أحد غيركم." },
   partner: { title: "ما اسم شركتك الشريكة؟", lead: "نربط حسابك باتفاقية الشراكة، فتتابع عملاءك وترشيحاتك." },
+  buyer: { title: "عرّفنا بعملك", lead: "نفتح لك صفحة تضيف منها عملاءك، وتتابع حالة كل فرصة وعمولتك." },
   team: { title: "أهلًا بك في الفريق", lead: "نفتح لك حساب الموظفين بعد التأكد من بياناتك." },
   project: { title: "ماذا نبني معك؟", lead: "أخبرنا بما تحتاجه، ونتواصل معك لتحديد موعد استشارة." },
 };
@@ -202,7 +203,9 @@ function Ask({ role, request, person, viewer, onDoors }: { role: Role; request: 
     contact: request?.contact ?? "",
     phone: request?.phone || person.phone,
     more: request?.more ?? "",
+    link: request?.link ?? "",
   });
+  const [work, setWork] = useState<string>(request?.work ?? "");
   const [needs, setNeeds] = useState<readonly string[]>(request?.needs ?? []);
   const input = (name: keyof typeof v) => ({
     name,
@@ -250,24 +253,48 @@ function Ask({ role, request, person, viewer, onDoors }: { role: Role; request: 
             ))}
           </div>
         ) : null}
-        <div className={role === "project" ? "dr-two" : "dr-one"}>
-          <label className="dr-label">
-            {role === "team" ? "القسم" : role === "project" ? "اسم نشاطك التجاري" : role === "partner" ? "اسم الشركة" : "اسم الشركة أو المتجر"}
-            <input {...input("company")} autoComplete={role === "team" ? "off" : "organization"} placeholder={role === "team" ? "مثال: التصميم" : undefined} />
-          </label>
-          {role === "project" ? (
+        {role === "buyer" ? (
+          <>
             <label className="dr-label">
-              رقم الجوال
+              رقم الواتساب
               <input {...input("phone")} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" />
             </label>
-          ) : null}
-          {role === "client" || role === "partner" ? (
+            <div className="dr-label" role="radiogroup" aria-label="أين تعمل؟">
+              <span>أين تعمل؟</span>
+              <div className="dr-picks">
+                {WORKS.map((w) => (
+                  <label key={w}>
+                    <input type="radio" name="work" value={w} checked={work === w} onChange={() => setWork(w)} />
+                    <span>{WORK[w]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
             <label className="dr-label">
-              من تتواصل معه في كامبين؟ (اختياري)
-              <input {...input("contact")} autoComplete="off" placeholder="اسم الشخص" />
+              رابط LinkedIn أو أعمالك (اختياري)
+              <input {...input("link")} inputMode="url" autoComplete="url" dir="ltr" placeholder="linkedin.com/in/…" />
             </label>
-          ) : null}
-        </div>
+          </>
+        ) : (
+          <div className={role === "project" ? "dr-two" : "dr-one"}>
+            <label className="dr-label">
+              {role === "team" ? "القسم" : role === "project" ? "اسم نشاطك التجاري" : role === "partner" ? "اسم الشركة" : "اسم الشركة أو المتجر"}
+              <input {...input("company")} autoComplete={role === "team" ? "off" : "organization"} placeholder={role === "team" ? "مثال: التصميم" : undefined} />
+            </label>
+            {role === "project" ? (
+              <label className="dr-label">
+                رقم الجوال
+                <input {...input("phone")} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" />
+              </label>
+            ) : null}
+            {role === "client" || role === "partner" ? (
+              <label className="dr-label">
+                من تتواصل معه في كامبين؟ (اختياري)
+                <input {...input("contact")} autoComplete="off" placeholder="اسم الشخص" />
+              </label>
+            ) : null}
+          </div>
+        )}
         {role === "project" ? (
           <label className="dr-label">
             تفاصيل أكثر (اختياري)
@@ -353,9 +380,9 @@ function Waiting({ request, email, viewer, onEdit }: { request: DoorRequest; ema
           <dd>{title}</dd>
         </div>
         <div>
-          <dt>{request.role === "team" ? "القسم" : "الشركة"}</dt>
+          <dt>{request.role === "team" ? "القسم" : request.work ? "أين تعمل" : "الشركة"}</dt>
           <dd>
-            <bdi>{request.company}</bdi>
+            <bdi>{request.work ? WORK[request.work] : request.company}</bdi>
           </dd>
         </div>
         <div>

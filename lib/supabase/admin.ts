@@ -101,7 +101,7 @@ export type PartnerRequest = {
   name: string;
   company: string;
   phone: string;
-  /** "شراكة إحالة" / "شراكة حلول". */
+  /** "شراكة إحالة" / "شراكة حلول" / "ميديا باير". */
   track: string;
   service: string;
   created: string;

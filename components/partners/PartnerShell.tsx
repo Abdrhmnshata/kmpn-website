@@ -4,34 +4,25 @@ import Link from "next/link";
 import { signOut } from "@/app/auth-actions";
 import { useTheme } from "@/components/ThemeProvider";
 import { Icon } from "@/components/portal/ShellIcons";
-import { SECTION_LABEL } from "@/lib/partners/labels";
-import type { Section } from "@/lib/partners/types";
 import "@/app/portal-shell.css";
 import "./partners.css";
 
 /** The client portal's frame (portal-shell.css) with the partner's own pages. */
 
-const ICON: Record<Section, React.ComponentProps<typeof Icon>["name"]> = {
-  overview: "home",
-  clients: "projects",
-  referrals: "finance",
-  portfolio: "deliverables",
-  meetings: "meetings",
-};
+export type ShellItem = { key: string; label: string; icon: React.ComponentProps<typeof Icon>["name"]; href: string };
 
 export function PartnerShell({
   name,
-  sections,
+  items,
   current,
-  hrefs,
   banner,
   account = false,
   children,
 }: {
   name: string;
-  sections: Section[];
-  current: Section;
-  hrefs: Record<Section, string>;
+  /** The first one is the home page. */
+  items: ShellItem[];
+  current: string;
   banner?: React.ReactNode;
   /** The partner's own visit: shows the sign-out button. */
   account?: boolean;
@@ -39,23 +30,24 @@ export function PartnerShell({
 }) {
   const { theme, toggle } = useTheme();
   const themeLabel = theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن";
-  const link = (s: Section, phone: boolean) => (
+  const home = items[0].href;
+  const link = ({ key, label, icon, href }: ShellItem, phone: boolean) => (
     <Link
-      key={s}
-      href={hrefs[s]}
+      key={key}
+      href={href}
       prefetch={false}
       className={phone ? "ps-tab" : "ps-item"}
-      data-current={s === current || undefined}
-      aria-current={s === current ? "page" : undefined}
+      data-current={key === current || undefined}
+      aria-current={key === current ? "page" : undefined}
     >
       {phone ? (
-        <Icon name={ICON[s]} />
+        <Icon name={icon} />
       ) : (
         <span className="ps-ico">
-          <Icon name={ICON[s]} />
+          <Icon name={icon} />
         </span>
       )}
-      <span className={phone ? undefined : "ps-lab"}>{SECTION_LABEL[s]}</span>
+      <span className={phone ? undefined : "ps-lab"}>{label}</span>
     </Link>
   );
 
@@ -63,16 +55,16 @@ export function PartnerShell({
     <div className="page ps-page pt">
       <div className="ps">
         <aside className="ps-rail">
-          <Link href={hrefs.overview} className="ps-logo" aria-label="بوابة شركاء كامبين">
+          <Link href={home} className="ps-logo" aria-label="بوابة شركاء كامبين">
             <span className="logo-mask" />
           </Link>
           <nav className="ps-items" aria-label="بوابة الشركاء">
-            {sections.map((s) => link(s, false))}
+            {items.map((i) => link(i, false))}
           </nav>
         </aside>
         <div className="ps-main">
           <header className="ps-top">
-            <Link href={hrefs.overview} className="ps-top-logo logo-mask" aria-label="بوابة شركاء كامبين" />
+            <Link href={home} className="ps-top-logo logo-mask" aria-label="بوابة شركاء كامبين" />
             <p className="pt-who">
               كامبين <span aria-hidden="true">×</span> <strong>{name}</strong>
             </p>
@@ -97,8 +89,8 @@ export function PartnerShell({
             </div>
           </main>
         </div>
-        <nav className="ps-tabbar" aria-label="بوابة الشركاء" style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(0, 1fr))` }}>
-          {sections.map((s) => link(s, true))}
+        <nav className="ps-tabbar" aria-label="بوابة الشركاء" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+          {items.map((i) => link(i, true))}
         </nav>
       </div>
     </div>

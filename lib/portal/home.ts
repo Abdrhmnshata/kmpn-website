@@ -45,7 +45,9 @@ export const doorsState = cache(async (): Promise<DoorsState | null> => {
   if (data.linked) return null;
   if (data.unread || partner === "unread") return { kind: "down" };
   if (partner) {
-    return (await asked()) ? { kind: "opened", role: "partner", linkedTo: partner.name, to: "/partner" } : null;
+    if (!(await asked())) return null;
+    // A media buyer's row is their own name: there is no company to say they are linked to.
+    return { kind: "opened", role: partner.kind, linkedTo: partner.kind === "buyer" ? "" : partner.name, to: "/partner" };
   }
   return { kind: "door", verified: true, request: await asked() };
 });

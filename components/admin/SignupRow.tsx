@@ -37,6 +37,8 @@ export type SignupPerson = {
   linked: { client: ClientChoice; access: AccountAccess | null }[];
   /** The partner whose portal it opens. */
   partner: string | null;
+  /** That portal is a media buyer's. */
+  buyer: boolean;
   /** Nothing of its own yet: it sees «الأبواب», and `request` is what it asked for there. */
   outside: boolean;
   request: DoorRequest | null;
@@ -148,7 +150,7 @@ export function SignupRow({
               ) : null}
               {partner ? (
                 <span className="p-meta">
-                  شريك · <bdi>{partner}</bdi>
+                  {person.buyer ? "ميديا باير" : "شريك"} · <bdi>{partner}</bdi>
                 </span>
               ) : null}
               {all || linked.length ? (
@@ -183,7 +185,7 @@ export function SignupRow({
       {seen ? (
         <div id={panel} className="a-person-panel" hidden={!open}>
           {request ? (
-            <RequestPanel key={request.at + request.status} id={id} email={email} request={request} partners={partners} matched={named && asked === named.id ? named.company : null} />
+            <RequestPanel key={request.at + request.status} id={id} name={name} email={email} request={request} partners={partners} matched={named && asked === named.id ? named.company : null} />
           ) : null}
           {/* One keyed list: the form just used to link stays in place, with its message. */}
           {[

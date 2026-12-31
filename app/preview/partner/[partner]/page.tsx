@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PartnerView, type PartnerQuery } from "@/components/partners/PartnerView";
 import { getPartner, isLocal, localPartners } from "@/lib/partners/local";
+import { buyerRates } from "@/lib/partners/rates";
 import { SAMPLE_DEALS } from "@/lib/partners/sample";
 import { referClient, sendFeedback } from "./actions";
 
@@ -35,6 +36,7 @@ export default async function PartnerPreview({
     <PartnerView
       partner={sample ? { ...real, deals: SAMPLE_DEALS } : real}
       q={q}
+      rates={buyerRates()}
       href={href}
       feedback={(clientId) => sendFeedback.bind(null, slug, clientId)}
       refer={sample ? undefined : referClient.bind(null, slug)}

@@ -12,7 +12,9 @@ import {
   postComment,
   type NotionPage,
 } from "@/lib/portal/notion";
-import { addPartnerCards, createReferralDeal, isPipedriveConfigured, referralStages, stageOf } from "./pipedrive";
+import { PACKAGES, buyerDeal, today, type Package, type Terms } from "./buyers";
+import { addBuyerCards, addPartnerCards, createReferralDeal, isPipedriveConfigured, referralStages, stageOf } from "./pipedrive";
+import { buyerRates } from "./rates";
 import { siteCover, siteStores, siteStudio } from "./portfolio";
 import {
   CURRENCIES,
@@ -25,6 +27,7 @@ import {
   type Direction,
   type Feedback,
   type Fit,
+  type Kind,
   type Meeting,
   type Partner,
   type Payment,
@@ -40,6 +43,8 @@ import {
  *   partners    one row per partner on "Partners Portal": who may open the
  *               portal (Portal Emails), the open sections, and the ids of the
  *               databases below that are the partner's own;
+ *               A media buyer is a row too, with the Type "Media Buyer": the
+ *               director's yes at /admin/signups makes it (addBuyer);
  *   clients     the partner's "Kampaign Portfolio ↔ Partners" database, where
  *               what the partner answers is written back;
  *   referrals   "Partner Referrals", shared by all, each row on one partner;
@@ -76,6 +81,7 @@ const pick = (page: Page, name: string) => notionChoice(notionProp(page, name)) 
 const title = (page: Page) => str(page, "title");
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
 const link = (page: Page, name: string) => web(notionProp(page, name)?.url);
+const day = (page: Page, name: string) => notionProp(page, name)?.date?.start?.slice(0, 10) ?? null;
 const file = (page: Page, name: string) => {
   const f = notionProp(page, name)?.files?.[0];
   return web(f?.external?.url ?? f?.file?.url);
@@ -97,6 +103,7 @@ export type PartnerRow = {
   id: string;
   slug: string;
   name: string;
+  kind: Kind;
   active: boolean;
   emails: string[];
   sections: Section[];
@@ -111,12 +118,17 @@ const OPTION: Record<Exclude<Section, "overview">, string> = {
   meetings: "Meetings",
 };
 
+const BUYER = "Media Buyer";
+
 function partnerRow(page: Page): PartnerRow {
-  const open = new Set(notionProp(page, "Sections")?.multi_select?.map((o) => o.name));
+  const kind = pick(page, "Type") === BUYER ? "buyer" : "partner";
+  // A media buyer's pages are always the same ones, and all come from the referrals.
+  const open = new Set(kind === "buyer" ? [OPTION.referrals] : notionProp(page, "Sections")?.multi_select?.map((o) => o.name));
   return {
     id: page.id,
     slug: str(page, "Slug").toLowerCase() || page.id,
     name: title(page),
+    kind,
     active: notionProp(page, "Active")?.checkbox === true,
     emails: emailsIn(str(page, "Portal Emails")),
     sections: SECTIONS.filter((s) => s === "overview" || open.has(OPTION[s])),
@@ -129,7 +141,7 @@ function partnerRow(page: Page): PartnerRow {
 export async function listPartners(): Promise<PartnerRow[]> {
   if (!isNotionConfigured()) return [];
   const { value } = await keepComplete(
-    ["partners-v1", DS.partners],
+    ["partners-v2", DS.partners],
     SECONDS,
     async () => ({ value: (await notionQuery(DS.partners)).map(partnerRow).filter((p) => p.name), complete: true }),
     [PARTNERS_TAG],
@@ -185,6 +197,12 @@ const dealRow = (page: Page): Deal => ({
   currency: pick(page, "Currency") ?? "EGP",
   rate: notionProp(page, "Commission Rate")?.number ?? null,
   payment: oneOf<Payment>(PAYMENTS, pick(page, "Commission Payment") ?? "") ?? "Not due yet",
+  terms: {
+    package: oneOf<Package>(PACKAGES, pick(page, "Package") ?? ""),
+    launch: day(page, "Launch Date"),
+    installments: notionProp(page, "Installments")?.checkbox === true,
+    lastPaid: day(page, "Last Installment"),
+  },
 });
 
 /** The team often writes the date in the title («… @2026-04-14») and leaves the column empty. */
@@ -286,17 +304,22 @@ export async function syncReferralStages(): Promise<void> {
   await followPipedrive((await notionQuery(DS.referrals)).map(dealRow));
 }
 
-/** Every open partner's card in Pipedrive, for the hourly run. */
+/** Every open partner's and media buyer's card in Pipedrive, for the hourly run. */
 export async function syncPartnerCards(): Promise<void> {
   if (!isPipedriveConfigured()) return;
-  await addPartnerCards((await listPartners()).filter((p) => p.active));
+  const open = (await listPartners()).filter((p) => p.active);
+  const buyers = open.filter((p) => p.kind === "buyer");
+  await addPartnerCards(open.filter((p) => p.kind === "partner"));
+  if (!buyers.length) return;
+  const sent = (await notionQuery(DS.referrals)).flatMap((r) => notionProp(r, "Partner")?.relation ?? []);
+  await addBuyerCards(buyers.map((b) => ({ ...b, referred: sent.some((r) => same(r.id, b.id)) })));
 }
 
-/** The same for the partner who has just opened the portal, looked up once an hour at most. */
-export async function partnerCard(row: PartnerRow): Promise<void> {
+/** The same for the one who has just opened the portal, looked up once an hour at most; `referred`: a media buyer who has just sent a client. */
+export async function partnerCard(row: PartnerRow, referred = false): Promise<void> {
   if (!isPipedriveConfigured()) return;
-  await keepComplete(["partner-card-v1", row.id, row.name], 3600, async () => {
-    await addPartnerCards([row]);
+  await keepComplete(["partner-card-v2", row.id, row.name, row.kind, String(referred)], 3600, async () => {
+    await (row.kind === "buyer" ? addBuyerCards([{ ...row, referred }]) : addPartnerCards([row]));
     return { value: true, complete: true };
   }).catch((err) => console.error("[partners] pipedrive card:", err instanceof Error ? err.message : err));
 }
@@ -304,7 +327,7 @@ export async function partnerCard(row: PartnerRow): Promise<void> {
 /** Only what this partner has open is read. */
 async function ownData(row: PartnerRow) {
   const { value } = await keepComplete(
-    ["partner-data-v3", row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
+    ["partner-data-v4", row.kind, row.id, row.sections.join(), row.clientsSource ?? "", row.meetingsSource ?? ""],
     SECONDS,
     async () => {
       const open = (s: Section, source: string | null) => (row.sections.includes(s) ? source : null);
@@ -323,7 +346,8 @@ async function ownData(row: PartnerRow) {
       return {
         value: {
           clients: clients.rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
-          deals: await followPipedrive(deals.rows),
+          // A media buyer sees only the clients they sent themselves.
+          deals: await followPipedrive(row.kind === "buyer" ? deals.rows.filter((d) => d.from === "partner") : deals.rows),
           meetings: meetings.rows.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
           unread,
         },
@@ -365,7 +389,10 @@ export async function getPartner(row: PartnerRow): Promise<Partner> {
     ownData(row),
     row.sections.includes("portfolio") ? portfolio() : { studio: [], shopify: [] },
   ]);
-  return { slug: row.slug, name: row.name, sections: row.sections, ...own, ...work };
+  const partner = { slug: row.slug, name: row.name, kind: row.kind, sections: row.sections, ...own, ...work };
+  if (row.kind === "partner") return partner;
+  const [rates, on] = [buyerRates(), today()];
+  return { ...partner, deals: own.deals.map((d) => buyerDeal(d, rates, on)) };
 }
 
 /* ------------------------------------------------------------ writing ---- */
@@ -420,7 +447,16 @@ export async function saveFeedback(row: PartnerRow, clientId: string, feedback: 
   return true;
 }
 
-export type DealInput = Pick<Deal, "client" | "store" | "service" | "stage" | "value" | "currency" | "rate" | "payment">;
+export type DealInput = Pick<Deal, "client" | "store" | "service" | "stage" | "value" | "currency" | "rate" | "payment" | "terms">;
+
+const date = (start: string | null) => ({ date: start ? { start } : null });
+/** Written for media buyers only: other partners' rows never need these columns. */
+const termsProperties = (terms: Terms) => ({
+  Package: select(terms.package),
+  "Launch Date": date(terms.launch),
+  Installments: { checkbox: terms.installments },
+  "Last Installment": date(terms.installments ? terms.lastPaid : null),
+});
 
 const dealProperties = (deal: DealInput) => ({
   Client: { title: [{ type: "text", text: { content: deal.client.slice(0, 200) } }] },
@@ -431,6 +467,7 @@ const dealProperties = (deal: DealInput) => ({
   Currency: select(oneOf(CURRENCIES, deal.currency)),
   "Commission Rate": { number: deal.rate },
   "Commission Payment": select(deal.payment),
+  ...(deal.terms ? termsProperties(deal.terms) : {}),
 });
 
 /** `tellFrom`: the partner's own account when it sent the client, so KMPN is notified and the client goes to Pipedrive. */
@@ -450,16 +487,50 @@ export async function addDeal(row: PartnerRow, from: Direction, deal: DealInput 
   let crm = "";
   if (isPipedriveConfigured()) {
     try {
-      crm = `\nعلى Pipedrive: ${await createReferralDeal({ pageId: page.id, partner: row.name, client: deal.client, phone: deal.phone, company: deal.company, service: deal.service, store: deal.store })}`;
+      const url = await createReferralDeal({
+        pageId: page.id,
+        partner: row.name,
+        buyer: row.kind === "buyer",
+        client: deal.client,
+        phone: deal.phone,
+        company: deal.company,
+        service: deal.service,
+        store: deal.store,
+        package: deal.terms?.package,
+      });
+      crm = `\nعلى Pipedrive: ${url}`;
     } catch (err) {
       console.error("[partners] pipedrive deal:", err instanceof Error ? err.message : err);
       crm = "\nماتأكدناش إنه نزل على Pipedrive. راجعوه هناك، ولو مش موجود ضيفوه بإيدكم.";
     }
   }
-  await tell(page.id, tellFrom, `${row.name} رشّحوا عميل جديد: ${deal.client}${crm}`);
+  const news = row.kind === "buyer" ? `فرصة جديدة من الميديا باير ${row.name}` : `${row.name} رشّحوا عميل جديد`;
+  await tell(page.id, tellFrom, `${news}: ${deal.client}${crm}`);
 }
 
-/* ---- the director's changes (/admin/partner-portal) ---- */
+/* ---- the director's changes (/admin/partner-portal, /admin/signups) ---- */
+
+/** Straight from Notion: who has this address already, open or not. */
+export async function holderOf(email: string): Promise<PartnerRow | null> {
+  const rows = (await notionQuery(DS.partners)).map(partnerRow).filter((p) => p.emails.includes(email));
+  return rows.find((p) => p.active) ?? rows[0] ?? null;
+}
+
+/** A media buyer's own row, open from now on. `about`: what they wrote about themselves, in the row's page. */
+export async function addBuyer(buyer: { slug: string; name: string; email: string; about: string[] }) {
+  await notionCall("pages", {
+    parent: { type: "data_source_id", data_source_id: DS.partners },
+    properties: {
+      Partner: { title: [{ type: "text", text: { content: buyer.name.slice(0, 200) } }] },
+      Type: select(BUYER),
+      Slug: notionRich(buyer.slug),
+      "Portal Emails": notionRich(buyer.email),
+      Sections: { multi_select: [{ name: OPTION.referrals }] },
+      Active: { checkbox: true },
+    },
+    children: buyer.about.map((line) => ({ type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: line.slice(0, 1000) } }] } })),
+  });
+}
 
 export async function saveDeal(row: PartnerRow, id: string, deal: DealInput): Promise<boolean> {
   const page = await dealOf(row, id);

@@ -6,6 +6,7 @@ import { PartnerView, type PartnerQuery } from "@/components/partners/PartnerVie
 import { signOut } from "@/app/auth-actions";
 import { isAdminEmail } from "@/lib/admin/auth";
 import { getPartner, partnerCard, partnerFor } from "@/lib/partners/notion";
+import { buyerRates } from "@/lib/partners/rates";
 import { requireUser } from "@/lib/supabase/auth";
 import { referClient, sendFeedback } from "./actions";
 
@@ -41,6 +42,7 @@ export default async function PartnerPage({ searchParams }: { searchParams: Prom
       account
       feedback={(clientId) => sendFeedback.bind(null, clientId)}
       refer={referClient}
+      rates={row.kind === "buyer" ? buyerRates() : undefined}
     />
   );
 }

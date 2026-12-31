@@ -6,19 +6,22 @@
  * request on their way in.
  */
 
-export const ROLES = ["client", "partner", "project", "team"] as const;
+export const ROLES = ["client", "partner", "buyer", "project", "team"] as const;
 export type Role = (typeof ROLES)[number];
 
 export type DoorRequest = {
   role: Role;
-  /** The company or the shop; the department for the team. */
+  /** The company or the shop; the department for the team; empty for a media buyer. */
   company: string;
   /** Who they deal with at KMPN, when they said. */
   contact: string;
-  /** For a new project. */
+  /** For a new project, and a media buyer's WhatsApp. */
   phone: string;
   needs: Need[];
   more: string;
+  /** A media buyer: where they work, and a page that shows it. */
+  work: Work | null;
+  link: string;
   /** ISO. */
   at: string;
   status: "sent" | "declined";
@@ -29,10 +32,14 @@ export type DoorRequest = {
 export const REQUEST_FLAG = "kmpn_request";
 
 /** They travel in the session's cookie, so they stay short. */
-export const REQUEST_MAX = { company: 120, contact: 80, phone: 40, more: 400, reason: 300 };
+export const REQUEST_MAX = { company: 120, contact: 80, phone: 40, more: 400, link: 300, reason: 300 };
 
 export const NEEDS = ["build", "launch", "grow"] as const;
 export type Need = (typeof NEEDS)[number];
+
+export const WORKS = ["freelance", "brand", "agency"] as const;
+export type Work = (typeof WORKS)[number];
+export const WORK: Record<Work, string> = { freelance: "فريلانسر", brand: "داخل براند", agency: "في أجنسي" };
 
 /** As the person reads it. */
 export const NEED: Record<Need, { verb: string; what: string; unit: string; logo: string }> = {
@@ -44,6 +51,7 @@ export const NEED: Record<Need, { verb: string; what: string; unit: string; logo
 export const DOOR: Record<Role, { title: string; about: string }> = {
   client: { title: "عميل", about: "أتابع مشاريعي وتسليماتي" },
   partner: { title: "شريك", about: "أتابع عملائي وترشيحاتي" },
+  buyer: { title: "ميديا باير", about: "أرشّح عملائي وأتابع عمولتي" },
   project: { title: "مشروع جديد", about: "لست عميلًا بعد" },
   team: { title: "فريق كامبين", about: "حسابات الموظفين" },
 };
@@ -52,6 +60,7 @@ export const DOOR: Record<Role, { title: string; about: string }> = {
 export const askLabel = (request: DoorRequest) => (request.role === "team" ? "موظف" : DOOR[request.role].title);
 
 const isRole = (v: unknown): v is Role => ROLES.includes(v as Role);
+export const isWork = (v: unknown): v is Work => WORKS.includes(v as Work);
 export const isNeed = (v: unknown): v is Need => NEEDS.includes(v as Need);
 
 /** The request in an account's app_metadata; null when there is none. */
@@ -66,6 +75,8 @@ export function requestIn(app: Record<string, unknown> | undefined | null): Door
     phone: str(raw.phone),
     needs: Array.isArray(raw.needs) ? raw.needs.filter(isNeed) : [],
     more: str(raw.more),
+    work: isWork(raw.work) ? raw.work : null,
+    link: str(raw.link),
     at: str(raw.at),
     status: raw.status === "declined" ? "declined" : "sent",
     reason: str(raw.reason),

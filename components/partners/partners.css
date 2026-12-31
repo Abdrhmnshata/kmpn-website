@@ -146,6 +146,43 @@
   gap: 8px 16px;
 }
 
+/* A media buyer's home: the one button beside the title. */
+.pt-title-add {
+  justify-content: space-between;
+}
+
+.pt-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 22px;
+  line-height: 1.8;
+}
+
+ol.pt-steps {
+  list-style: decimal;
+}
+
+ul.pt-steps {
+  list-style: disc;
+}
+
+.pt-means > div {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.pt-means dt {
+  flex: 0 0 150px;
+}
+
+.pt-means dd {
+  flex: 1 1 220px;
+  font-weight: 500;
+  text-align: start;
+}
+
 /* ---------- tabs, filters -------------------------------- */
 
 .pt-tabs {
@@ -353,6 +390,10 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.pt-fit.is-four {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
 }
 
 .pt-fit legend {

@@ -1,27 +1,30 @@
 import { notFound } from "next/navigation";
+import type { Rates } from "@/lib/partners/buyers";
 import { SECTION_LABEL } from "@/lib/partners/labels";
-import { SECTIONS, type Partner, type Section } from "@/lib/partners/types";
+import { type Partner, type Section } from "@/lib/partners/types";
 import { countryLabel } from "@/lib/portfolio";
-import { FeedbackForm, ReferForm, type PartnerAction } from "./Forms";
-import { PartnerShell } from "./PartnerShell";
+import { BUYER_TAB, BUYER_TABS, BuyerOverview, Commissions, Guide, Opportunities, type BuyerTab } from "./BuyerViews";
+import { FeedbackForm, OpportunityForm, ReferForm, type PartnerAction } from "./Forms";
+import { PartnerShell, type ShellItem } from "./PartnerShell";
 import { ClientPage, Clients, FeedbackRead, Meetings, Overview, Portfolio, Referrals, type Href } from "./Views";
 
 export type PartnerQuery = { tab?: string; client?: string; from?: string; show?: string };
 
-/**
- * The whole partner portal at one address, by ?tab=. The partner's own visit
- * (/partner), the director's "view as partner" and the local preview all show
- * this. Without the two actions it is read-only.
- */
-export function PartnerView({
-  partner: raw,
-  q,
-  href,
-  banner,
-  account,
-  feedback,
-  refer,
-}: {
+const ICON: Record<Section, ShellItem["icon"]> = {
+  overview: "home",
+  clients: "projects",
+  referrals: "finance",
+  portfolio: "deliverables",
+  meetings: "meetings",
+};
+const BUYER_ICON: Record<BuyerTab, ShellItem["icon"]> = {
+  overview: "home",
+  opportunities: "projects",
+  commissions: "finance",
+  guide: "support",
+};
+
+type Props = {
   partner: Partner;
   q: PartnerQuery;
   href: Href;
@@ -29,7 +32,52 @@ export function PartnerView({
   account?: boolean;
   feedback?: (clientId: string) => PartnerAction;
   refer?: PartnerAction;
-}) {
+  /** For a media buyer's guide. */
+  rates?: Rates;
+};
+
+const Unread = ({ what }: { what: string }) => (
+  <p role="alert" className="p-notice p-notice-err">
+    تعذّر تحميل: {what}. حدّث الصفحة بعد نصف دقيقة.
+  </p>
+);
+
+/** The same portal for a media buyer: their opportunities and commissions, and nothing of a partner's. */
+function BuyerView({ partner, q, href, banner, account, refer, rates }: Props) {
+  const tab = (q.tab ?? "overview") as BuyerTab;
+  if (!BUYER_TABS.includes(tab)) notFound();
+  return (
+    <PartnerShell
+      name={partner.name}
+      items={BUYER_TABS.map((t) => ({ key: t, label: BUYER_TAB[t], icon: BUYER_ICON[t], href: href(t === "overview" ? {} : { tab: t }) }))}
+      current={tab}
+      banner={banner}
+      account={account}
+    >
+      {partner.unread?.length ? <Unread what={BUYER_TAB.opportunities} /> : null}
+      {tab === "opportunities" ? (
+        <Opportunities partner={partner}>{refer ? <OpportunityForm action={refer} /> : null}</Opportunities>
+      ) : tab === "commissions" ? (
+        <Commissions partner={partner} />
+      ) : tab === "guide" ? (
+        <Guide rates={rates} />
+      ) : (
+        <BuyerOverview partner={partner} href={href} add={Boolean(refer)} />
+      )}
+    </PartnerShell>
+  );
+}
+
+/**
+ * The whole partner portal at one address, by ?tab=. The partner's own visit
+ * (/partner), the director's "view as partner" and the local preview all show
+ * this. Without the two actions it is read-only.
+ */
+export function PartnerView(props: Props) {
+  return props.partner.kind === "buyer" ? <BuyerView {...props} /> : <CompanyView {...props} />;
+}
+
+function CompanyView({ partner: raw, q, href, banner, account, feedback, refer }: Props) {
   const partner: Partner = { ...raw, clients: raw.clients.map((c) => ({ ...c, country: countryLabel(c.country) })) };
   const tab = (q.tab ?? "overview") as Section;
   if (!partner.sections.includes(tab)) notFound();
@@ -63,17 +111,12 @@ export function PartnerView({
   return (
     <PartnerShell
       name={partner.name}
-      sections={partner.sections}
+      items={partner.sections.map((s) => ({ key: s, label: SECTION_LABEL[s], icon: ICON[s], href: href(s === "overview" ? {} : { tab: s }) }))}
       current={tab}
-      hrefs={Object.fromEntries(SECTIONS.map((s) => [s, href(s === "overview" ? {} : { tab: s })])) as Record<Section, string>}
       banner={banner}
       account={account}
     >
-      {unread.length ? (
-        <p role="alert" className="p-notice p-notice-err">
-          تعذّر تحميل: {unread.map((s) => SECTION_LABEL[s]).join("، ")}. حدّث الصفحة بعد نصف دقيقة.
-        </p>
-      ) : null}
+      {unread.length ? <Unread what={unread.map((s) => SECTION_LABEL[s]).join("، ")} /> : null}
       {page()}
     </PartnerShell>
   );

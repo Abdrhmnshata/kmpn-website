@@ -30,7 +30,7 @@ import { ClientsTable } from "./ClientsTable";
 /** The partner portal's pages. `href` builds the address of another page. */
 export type Href = (params: Record<string, string>) => string;
 
-function Stat({ label, value, note, dark }: { label: string; value: React.ReactNode; note?: string; dark?: boolean }) {
+export function Stat({ label, value, note, dark }: { label: string; value: React.ReactNode; note?: string; dark?: boolean }) {
   return (
     <div className={`card pt-stat${dark ? " is-dark" : ""}`}>
       <p>{label}</p>
@@ -46,13 +46,13 @@ const Out = ({ href, children }: { href: string; children: React.ReactNode }) =>
   </a>
 );
 
-const Host = ({ url }: { url: string }) => (
+export const Host = ({ url }: { url: string }) => (
   <Out href={url}>
     <bdi dir="ltr">{displayHost(url)}</bdi>
   </Out>
 );
 
-const Money = ({ children }: { children: string }) => <bdi dir="ltr">{children}</bdi>;
+export const Money = ({ children }: { children: string }) => <bdi dir="ltr">{children}</bdi>;
 
 function Tabs({ items, label }: { items: { label: string; count: number; href: string; current: boolean }[]; label: string }) {
   return (

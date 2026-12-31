@@ -63,6 +63,7 @@ export async function submitContact(
 const TRACKS: Record<string, string> = {
   referral: "شراكة إحالة",
   solution: "شراكة حلول",
+  buyer: "ميديا باير",
 };
 
 /** Partnership program application from /partners; stored with the contact leads. */

@@ -2,8 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { NEW_DEAL, readFeedback, readReferral, type FormState } from "@/lib/partners/forms";
-import { PARTNERS_TAG, addDeal, partnerFor, saveFeedback, type PartnerRow } from "@/lib/partners/notion";
+import { after } from "next/server";
+import { NEW_DEAL, isEgyptian, readFeedback, readOpportunity, readReferral, type FormState } from "@/lib/partners/forms";
+import { PARTNERS_TAG, addDeal, partnerCard, partnerFor, saveFeedback, type PartnerRow } from "@/lib/partners/notion";
 import type { Section } from "@/lib/partners/types";
 import { getUser, profileOf, type Profile } from "@/lib/supabase/auth";
 
@@ -43,9 +44,16 @@ export async function sendFeedback(clientId: string, _: FormState, form: FormDat
 }
 
 export async function referClient(_: FormState, form: FormData): Promise<FormState> {
-  const referral = readReferral(form);
-  if ("error" in referral) return referral;
   return asPartner("referrals", async (partner, from) => {
+    if (partner.kind === "buyer") {
+      const opportunity = readOpportunity(form);
+      if ("error" in opportunity) return opportunity;
+      await addDeal(partner, "partner", { ...NEW_DEAL, ...opportunity, currency: isEgyptian(opportunity.phone) ? "EGP" : "SAR" }, from);
+      after(() => partnerCard(partner, true));
+      return { ok: `وصلتنا فرصتك: ${opportunity.client}. سجّلناها باسمك.` };
+    }
+    const referral = readReferral(form);
+    if ("error" in referral) return referral;
     await addDeal(partner, "partner", { ...NEW_DEAL, ...referral }, from);
     return { ok: `وصلنا ترشيحكم: ${referral.client}.` };
   });

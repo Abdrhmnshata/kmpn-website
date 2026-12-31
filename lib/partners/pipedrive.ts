@@ -1,4 +1,6 @@
 import "server-only";
+import type { Package } from "./buyers";
+import { isEgyptian } from "./forms";
 import type { Stage } from "./types";
 
 /**
@@ -7,6 +9,10 @@ import type { Stage } from "./types";
  * Referral and with the partner's name in its Partner field, and where that deal
  * gets to becomes the referral's status (./notion.ts keeps it on the referral's row). The client is the deal's
  * contact, with the phone, and the company its organization.
+ *
+ * A media buyer has a card in the Media Buyers pipeline instead, and the clients
+ * they send are labelled Media Buyer Referral; one outside Egypt goes to KMPN
+ * Commerce SA.
  *
  * A deal remembers its row in Notion in `channel_id`, so neither side needs a new
  * field (Pipedrive leaves `origin_id` empty). Commissions, deal values and
@@ -21,10 +27,15 @@ const PARTNER_TIE = "kmpn-partner:";
 
 /** KMPN Commerce, and its first stage: where a referred client starts. */
 const SALES = { pipeline_id: 1, stage_id: 1 };
+/** KMPN Commerce SA, at Qualified. */
+const SALES_SA = { pipeline_id: 3, stage_id: 11 };
 /** The label that says where such a deal came from. */
 const REFERRAL = "Referral";
-/** Partners, at Active: the partners themselves, once their portal is open. */
-const PARTNERS = { pipeline_id: 5, stage_id: 25 };
+const BUYER_REFERRAL = "Media Buyer Referral";
+/** Partners, at Listed: the partners themselves, once their portal is open. The team moves the card on. */
+const PARTNERS = { pipeline_id: 5, stage_id: 21 };
+/** Media Buyers. The ids of its stages go up in their order: Listed 16 … First Referral 20. */
+const BUYERS = { pipeline_id: 4, registered: 19, referred: 20 };
 
 /**
  * What the partner sees for each stage of the three sales pipelines (the ids
@@ -36,7 +47,7 @@ const STATUS: Record<number, Stage> = {
   2: "Client Contacted", // Contact Made
   3: "Meeting Scheduled", // Demo Scheduled
   4: "Meeting Scheduled", // Proposal Made
-  5: "Closed Won", // Done Deal: the team leaves these deals open
+  5: "Closed Won", // Contract Signed & Payment Paid
   // KMPN Digital.
   6: "Under Review", // Qualified
   7: "Client Contacted", // Contact Made
@@ -97,16 +108,16 @@ async function optionOf(field: Field, label: string, signal: AbortSignal): Promi
 }
 
 /**
- * Where the deal came from: the label "Referral", the same as its source channel
+ * Where the deal came from: its label, "Referral" as its source channel
  * when the company's list of channels has one, and the partner in the deal's own
  * field "Partner" (made the first time). Any of them that Pipedrive refuses is left
  * out: a deal without it is better than no deal.
  */
-async function sourceOf(partner: string, signal: AbortSignal) {
+async function sourceOf(partner: string, labelled: string, signal: AbortSignal) {
   const failed = (what: string) => (err: unknown) => void console.error(`[partners] pipedrive ${what}:`, why(err));
   const { data: fields } = await call<Field[]>("v2/dealFields?limit=500", signal);
   const labels = fields.find((f) => f.field_code === "label_ids");
-  const label = labels && (await optionOf(labels, REFERRAL, signal).catch(failed("label")));
+  const label = labels && (await optionOf(labels, labelled, signal).catch(failed("label")));
   const channel = fields.find((f) => f.field_code === "channel")?.options?.find((o) => sameName(o.label, REFERRAL))?.id;
   const custom = async () => {
     const field =
@@ -137,7 +148,7 @@ async function contactWith(phone: string, signal: AbortSignal): Promise<number |
   return found.data.items[0]?.item.id ?? null;
 }
 
-export type Referral = { pageId: string; partner: string; client: string; phone?: string; company?: string; service: string; store: string | null };
+export type Referral = { pageId: string; partner: string; client: string; phone?: string; company?: string; service: string; store: string | null; buyer?: boolean; package?: Package | null };
 
 /** The new deal's link. Throws when it was not made. */
 export async function createReferralDeal(r: Referral): Promise<string> {
@@ -146,7 +157,7 @@ export async function createReferralDeal(r: Referral): Promise<string> {
   const [org, known, source] = await Promise.all([
     r.company ? companyId(r.company, signal) : undefined,
     r.phone ? contactWith(r.phone, signal) : null,
-    sourceOf(r.partner, signal).catch((err) => void console.error("[partners] pipedrive source:", why(err))),
+    sourceOf(r.partner, r.buyer ? BUYER_REFERRAL : REFERRAL, signal).catch((err) => void console.error("[partners] pipedrive source:", why(err))),
   ]);
   const person =
     known ??
@@ -162,7 +173,7 @@ export async function createReferralDeal(r: Referral): Promise<string> {
     title: `${r.client} (via ${r.partner})`,
     person_id: person,
     org_id: org,
-    ...SALES,
+    ...(r.buyer && r.phone && !isEgyptian(r.phone) ? SALES_SA : SALES),
     ...source,
     channel_id,
   });
@@ -170,7 +181,12 @@ export async function createReferralDeal(r: Referral): Promise<string> {
   if (deal.channel_id !== channel_id) {
     await call(`v2/deals/${deal.id}`, signal, { channel_id }, "PATCH").catch((err) => console.error("[partners] pipedrive tie:", why(err)));
   }
-  const lines = [`ترشيح من بوابة الشركاء: ${r.partner}`, `محتاج: ${r.service}`, r.store ? `الموقع: ${r.store}` : ""];
+  const lines = [
+    `${r.buyer ? "ترشيح من ميديا باير" : "ترشيح من بوابة الشركاء"}: ${r.partner}`,
+    `محتاج: ${r.service}`,
+    r.package ? `الباقة المتوقعة: ${r.package}` : "",
+    r.store ? `الموقع: ${r.store}` : "",
+  ];
   try {
     await call("v1/notes", signal, { deal_id: deal.id, content: lines.filter(Boolean).map(html).join("<br>") });
   } catch (err) {
@@ -209,6 +225,40 @@ export async function addPartnerCards(partners: { id: string; name: string }[]):
     }
     if (!org_id) {
       await call(`v2/deals/${made.id}`, signal, { org_id: await makeCompany(p.name, signal) }, "PATCH");
+    }
+  }
+}
+
+/**
+ * Gives each of these media buyers one card in the Media Buyers pipeline, at
+ * Registered, or at First Referral once they have sent a client. A card the team
+ * made by hand before they signed up (their name, not tied to anyone) becomes
+ * theirs. An open card only moves forward; a won, lost or archived one stays.
+ */
+export async function addBuyerCards(buyers: { id: string; name: string; referred: boolean }[]): Promise<void> {
+  const signal = AbortSignal.timeout(20_000);
+  const { pipeline_id, registered, referred } = BUYERS;
+  const [cards, archived] = await Promise.all([
+    listDeals(`v2/deals?pipeline_id=${pipeline_id}&`, signal),
+    listDeals(`v2/deals/archived?pipeline_id=${pipeline_id}&`, signal),
+  ]);
+  for (const b of buyers) {
+    const channel_id = PARTNER_TIE + plainId(b.id);
+    const stage_id = b.referred ? referred : registered;
+    const tied = (c: PipedriveDeal) => c.channel_id === channel_id;
+    if (archived.some(tied)) continue;
+    const card = cards.find(tied) ?? cards.find((c) => !c.channel_id?.startsWith(PARTNER_TIE) && sameName(c.title, b.name));
+    if (card) {
+      const forward = card.status === "open" && card.stage_id < stage_id;
+      if (!forward && tied(card)) continue;
+      Object.assign(card, { channel_id, ...(forward ? { stage_id } : {}) });
+      await call(`v2/deals/${card.id}`, signal, { channel_id, ...(forward ? { stage_id } : {}) }, "PATCH");
+      continue;
+    }
+    const { data: made } = await call<{ id: number }>("v2/deals", signal, { title: b.name, pipeline_id, stage_id, channel_id });
+    // Two visits at once can both make one: the older stays (see addPartnerCards).
+    if ((await listDeals(`v2/deals?pipeline_id=${pipeline_id}&`, signal)).some((c) => c.id < made.id && tied(c))) {
+      await call(`v2/deals/${made.id}`, signal, undefined, "DELETE");
     }
   }
 }

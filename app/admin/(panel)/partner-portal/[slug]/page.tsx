@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Status, TryAgain } from "@/components/portal/Bits";
-import { PartnerDeal, PartnerEmails, PartnerOpening, PartnerStage } from "@/components/admin/PartnerForms";
+import { BuyerDeal, PartnerDeal, PartnerEmails, PartnerOpening, PartnerStage } from "@/components/admin/PartnerForms";
 import { requireAdmin } from "@/lib/admin/auth";
 import { FIT_LABEL, PAYMENT_LABEL, PAYMENT_TONE, SECTION_LABEL, STAGE_LABEL, STAGE_TONE } from "@/lib/partners/labels";
 import { getPartner, partnerBySlug } from "@/lib/partners/notion";
+import { buyerRates } from "@/lib/partners/rates";
 import { commission } from "@/lib/partners/types";
 import { formatMoney } from "@/lib/portal/format";
 
@@ -19,6 +20,8 @@ export default async function AdminPartner({ params }: { params: Promise<{ slug:
   if (row === undefined) return <TryAgain />;
   if (!row) notFound();
   const partner = await getPartner(row);
+  const buyer = row.kind === "buyer";
+  const rates = buyerRates();
   // Those with an answer to act on come first.
   const clients = [...partner.clients].sort((a, b) => Number(Boolean(b.feedback)) - Number(Boolean(a.feedback)));
 
@@ -47,29 +50,37 @@ export default async function AdminPartner({ params }: { params: Promise<{ slug:
         </div>
         <div className="a-block">
           <strong className="a-block-title">اللي يشوفه</strong>
-          <PartnerOpening slug={row.slug} active={row.active} sections={row.sections} />
+          <PartnerOpening slug={row.slug} active={row.active} sections={row.sections} choose={!buyer} />
         </div>
       </section>
 
       <section className="card p-card a-client">
-        <strong className="a-block-title">الترشيحات والعمولات</strong>
+        <strong className="a-block-title">{buyer ? "الفرص والعمولات" : "الترشيحات والعمولات"}</strong>
         {partner.deals.map((d) => (
           <details key={d.id} className="a-fold">
             <summary>
               <strong>{d.client}</strong>
-              <span className="p-meta">من {d.from === "kmpn" ? "كامبين" : row.name}</span>
+              <span className="p-meta">{buyer ? d.terms?.package : `من ${d.from === "kmpn" ? "كامبين" : row.name}`}</span>
               <Status label={STAGE_LABEL[d.stage]} tone={STAGE_TONE[d.stage]} />
               <Status label={PAYMENT_LABEL[d.payment]} tone={PAYMENT_TONE[d.payment]} />
               <bdi dir="ltr">{formatMoney(commission(d), d.currency)}</bdi>
             </summary>
-            <PartnerDeal slug={row.slug} partner={row.name} deal={d} />
+            {buyer ? (
+              <BuyerDeal key={JSON.stringify(d)} slug={row.slug} deal={d} rates={rates} />
+            ) : (
+              <PartnerDeal slug={row.slug} partner={row.name} deal={d} />
+            )}
           </details>
         ))}
         <details className="a-fold">
           <summary>
-            <strong className="p-link">+ ترشيح جديد</strong>
+            <strong className="p-link">{buyer ? "+ فرصة جديدة" : "+ ترشيح جديد"}</strong>
           </summary>
-          <PartnerDeal slug={row.slug} partner={row.name} clients={partner.clients.map((c) => c.name)} />
+          {buyer ? (
+            <BuyerDeal key={partner.deals.length} slug={row.slug} rates={rates} />
+          ) : (
+            <PartnerDeal slug={row.slug} partner={row.name} clients={partner.clients.map((c) => c.name)} />
+          )}
         </details>
       </section>
 

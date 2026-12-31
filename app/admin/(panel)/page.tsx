@@ -75,7 +75,13 @@ export default async function AdminHome() {
                     {s.request ? (
                       <span className="p-meta">
                         {" "}
-                        · {askLabel(s.request)} · <bdi>{s.request.company}</bdi>
+                        · {askLabel(s.request)}
+                        {s.request.company ? (
+                          <>
+                            {" "}
+                            · <bdi>{s.request.company}</bdi>
+                          </>
+                        ) : null}
                       </span>
                     ) : null}
                   </span>

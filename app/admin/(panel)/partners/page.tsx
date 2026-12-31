@@ -12,6 +12,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const TRACKS = [
   { key: "referral", label: "شراكة إحالة" },
   { key: "solution", label: "شراكة حلول" },
+  { key: "buyer", label: "ميديا باير" },
 ];
 
 /** wa.me wants digits only, with the country code; Egyptian 01… numbers get 20. */

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { submitPartner, type ContactState } from "@/app/actions";
@@ -10,7 +11,7 @@ type Key = "name" | "company" | "service" | "track" | "phone";
 /** The questions, asked one at a time. `{name}` / `{company}` fill from earlier answers. */
 const STEPS: { key: Key; label: string; q: string; ph?: string; type?: "text" | "tel" }[] = [
   { key: "name", label: "الاسم", q: "مرحبًا، ما اسمك؟", ph: "اكتب اسمك" },
-  { key: "company", label: "الشركة", q: "تشرّفنا يا {name}. ما اسم شركتك؟", ph: "اسم الشركة" },
+  { key: "company", label: "الشركة", q: "تشرّفنا يا {name}. ما اسم شركتك؟", ph: "اسم الشركة، أو اسمك إن كنت تعمل مستقلًا" },
   {
     key: "service",
     label: "مجال الخدمة",
@@ -90,6 +91,15 @@ export function PartnerForm() {
         </span>
         <h3>وصلنا طلبك يا {vals.name}!</h3>
         <p style={{ fontSize: 18, color: "var(--fg2)" }}>سنراجع الطلب ونتواصل معك قريبًا.</p>
+        {vals.track === "buyer" ? (
+          <p style={{ color: "var(--fg2)" }}>
+            ولتضيف عملاءك وتتابع عمولتك،{" "}
+            <Link href="/signup" className="p-link">
+              أنشئ حسابك
+            </Link>{" "}
+            واختر «ميديا باير».
+          </p>
+        ) : null}
       </div>
       </div>
     );

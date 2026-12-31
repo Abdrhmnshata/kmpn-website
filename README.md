@@ -234,9 +234,28 @@ organization, and tied to its Notion row by the deal's `channel_id`. From then o
 *Partner Status* follows the deal: when the partner's or the director's page is opened
 (within about two minutes), and with the hourly run. The stages and their statuses are
 in `STATUS` (`lib/partners/pipedrive.ts`); a lost deal is «غير مناسب». Each partner whose
-portal is on also gets one card in the *Partners* pipeline, at Active, when they open the
+portal is on also gets one card in the *Partners* pipeline, at Listed, when they open the
 portal or with the hourly run; a card already there is left alone. Referrals KMPN adds or sends
 itself stay in Notion only, and values, commissions and emails never go to Pipedrive.
+
+### Media buyers
+
+A media buyer runs a store's ads and refers the store to KMPN Commerce. They choose
+«ميديا باير» after signing up (`/portal`); the director's yes on `/admin/signups` makes
+their row in Notion's *Partners* (`addBuyer`) and opens `/partner` for them: opportunities,
+commissions and a guide, and nothing of a company partner's. Their rules are in
+`lib/partners/buyers.ts`.
+
+- **Notion** needs these columns first: in *Partners*, `Type` (select: Partner, Media
+  Buyer); in *Partner Referrals*, `Package` (select, the four names in `PACKAGES`),
+  `Launch Date` (date), `Installments` (checkbox) and `Last Installment` (date). Only
+  media buyers' rows use them: without them everything else works as before.
+- **Commission**: the package's rate (`MEDIA_BUYER_RATES`, private) on the value the
+  director writes. Due 30 days after the store's launch, or, for a client who pays in
+  installments, the day the last one is paid. Only the director marks it paid.
+- **Pipedrive**: their client becomes a deal like a partner's, labelled *Media Buyer
+  Referral*; one whose phone is not Egyptian goes to KMPN Commerce SA. They have one card
+  in *Media Buyers*, at Registered, then First Referral, and none in *Partners*.
 
 ## KMPN's own solutions (حلول كامبين)
 

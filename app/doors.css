@@ -100,6 +100,10 @@
   --glow: #bcd2f5;
 }
 
+.dr-door[data-of="buyer"] {
+  --glow: #bfe3c8;
+}
+
 .dr-door[data-of="project"] {
   --ink: #faf7f2;
   --glow: #5c211c;
@@ -245,7 +249,7 @@
 .dr-doors {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
@@ -295,6 +299,11 @@
 .dr-panel[data-of="partner"],
 .dr-side[data-of="partner"] {
   background: #e7effb;
+}
+
+.dr-panel[data-of="buyer"],
+.dr-side[data-of="buyer"] {
+  background: #e8f5ea;
 }
 
 .dr-panel[data-of="project"],
@@ -539,6 +548,43 @@
   font-weight: 600;
 }
 
+/* Where a media buyer works: one of three. */
+.dr-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dr-picks label {
+  position: relative;
+}
+
+.dr-picks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.dr-picks span {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border: 1.5px solid var(--line2);
+  border-radius: 14px;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.dr-picks input:checked + span {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--page);
+}
+
+.dr-picks input:focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .dr-needs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -718,7 +764,21 @@
 
 /* ---------- narrow -------------------------------------- */
 
+@container (max-width: 1280px) {
+  .dr-panel {
+    padding: 30px 22px 24px;
+  }
+
+  .dr-panel-text strong {
+    font-size: 30px;
+  }
+}
+
 @container (max-width: 1100px) {
+  .dr-doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .dr-head h1 {
     font-size: 42px;
   }

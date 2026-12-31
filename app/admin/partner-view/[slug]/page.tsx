@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PartnerView, type PartnerQuery } from "@/components/partners/PartnerView";
 import { TryAgain } from "@/components/portal/Bits";
 import { requireAdmin } from "@/lib/admin/auth";
+import { buyerRates } from "@/lib/partners/rates";
 import { getPartner, partnerBySlug } from "@/lib/partners/notion";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function ViewAsPartner({
     <PartnerView
       partner={await getPartner(row)}
       q={q}
+      rates={buyerRates()}
       href={(p) => (Object.keys(p).length ? `${base}?${new URLSearchParams(p)}` : base)}
       banner={
         <div className="container">

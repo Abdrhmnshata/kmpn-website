@@ -1,9 +1,13 @@
 import { formatMoney } from "@/lib/portal/format";
+import type { Terms } from "./buyers";
 
 /** The partner portal's data, as its pages read it. Money always carries its own currency. */
 
 export const SECTIONS = ["overview", "clients", "referrals", "portfolio", "meetings"] as const;
 export type Section = (typeof SECTIONS)[number];
+
+/** A company KMPN works with both ways, or a media buyer, who only refers clients (./buyers.ts). */
+export type Kind = "partner" | "buyer";
 
 export const STAGES = [
   "Awaiting Feedback",
@@ -58,6 +62,8 @@ export type Deal = {
   payment: Payment;
   /** It has a deal in Pipedrive, which sets `stage`. */
   linked?: boolean;
+  /** For a media buyer's commission. */
+  terms?: Terms;
 };
 
 /** A Notion or site image; sizes are known only for the site's own. */
@@ -90,6 +96,7 @@ export type Meeting = { id: string; name: string; date: string | null; status: s
 export type Partner = {
   slug: string;
   name: string;
+  kind: Kind;
   sections: Section[];
   clients: ClientRow[];
   deals: Deal[];

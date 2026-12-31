@@ -10,6 +10,7 @@ import { ToolAsClient } from "@/components/solutions/ToolAsClient";
 import { TeamPage } from "@/components/team/TeamPage";
 import { isAdminEmail, requireAdmin } from "@/lib/admin/auth";
 import { adminSnapshot, teamClients } from "@/lib/admin/data";
+import { buyerRates } from "@/lib/partners/rates";
 import { getPartner, partnerFor } from "@/lib/partners/notion";
 import { onlyTools } from "@/lib/portal/nav";
 import { getPortalData } from "@/lib/portal/notion";
@@ -122,6 +123,7 @@ export default async function ViewAsAccount({
       <PartnerView
         partner={await getPartner(partner)}
         q={search}
+        rates={buyerRates()}
         href={(p) => (Object.keys(p).length ? `${base}?${new URLSearchParams(p)}` : base)}
         banner={banner}
       />
