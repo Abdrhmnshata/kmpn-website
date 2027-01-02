@@ -41,7 +41,6 @@ export const PARTNER_STORIES: PartnerStory[] = [
     ours: ["الهوية الجديدة", "متجر Shopify", "الحملات الإعلانية"],
     theirs: ["نظام Odoo للمخزون والمبيعات والمحاسبة", "ربط Odoo بمتجر Shopify"],
     facts: [
-      { value: "~70", label: "فرعًا في كل المحافظات" },
       { value: "23,934", label: "طلبًا أونلاين على المتجر" },
     ],
     status: "2023 – 2026",
