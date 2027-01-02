@@ -172,7 +172,8 @@ export async function syncAccount(account: Account, deadline: number): Promise<S
     const { asked, left } = await saveDetails(db, account, due, deadline);
     await settleMissing(db, account, asked);
 
-    await db.patchAccount(account.id, { lastSyncAt: new Date().toISOString(), lastError: "" });
+    // The time shown with the numbers is when their newest days were read, not when this only filled in the rest.
+    await db.patchAccount(account.id, { ...(fresh ? {} : { lastSyncAt: new Date().toISOString() }), lastError: "" });
     // Nice to have on a card, never a reason for the sync to fail.
     if (room()) {
       await fillLengths(db, account, held, deadline).catch((err) =>

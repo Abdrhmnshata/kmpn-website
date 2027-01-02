@@ -2509,6 +2509,147 @@ li.a-tr:hover {
   object-fit: contain;
 }
 
+/* One at a time: it comes in softly, the rest wait in a strip under it. */
+.lib-now {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  animation: p-fade 0.25s ease both;
+}
+
+.lib-stage-many {
+  position: relative;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.lib-stage-many .lib-now {
+  min-height: min(66vh, 540px);
+}
+
+.lib-stage-many .lib-now img,
+.lib-stage-many .lib-now iframe {
+  max-height: min(66vh, 540px);
+}
+
+.lib-turn {
+  position: absolute;
+  top: calc((100% - 92px) / 2);
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.lib-turn:hover {
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.lib-turn.is-prev {
+  right: 10px;
+}
+
+.lib-turn.is-next {
+  left: 10px;
+}
+
+.lib-strip-all {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 92px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.lib-thumb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 58px;
+  height: 70px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lib-thumb:hover,
+.lib-thumb[aria-current="true"] {
+  opacity: 1;
+}
+
+.lib-thumb[aria-current="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Its number shows until its picture does. */
+.lib-thumb > * {
+  grid-area: 1 / 1;
+}
+
+.lib-stage .lib-thumb img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.page .lib-gone {
+  max-width: 300px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14.5px;
+  text-align: center;
+}
+
+.lib-waiting {
+  min-height: 320px;
+  border-radius: 16px;
+  background: var(--sunk);
+  opacity: 0.6;
+}
+
+.lib-dialog[open] {
+  animation: p-rise 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.lib-dialog[open]::backdrop {
+  animation: p-fade 0.2s ease both;
+}
+
+@keyframes p-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes p-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
 .lib-info {
   display: grid;
   align-content: start;
@@ -2789,8 +2930,29 @@ li.a-tr:hover {
     max-height: 62vh;
   }
 
+  .lib-stage-many .lib-now {
+    min-height: 46vh;
+  }
+
+  .lib-stage-many .lib-now img,
+  .lib-stage-many .lib-now iframe {
+    max-height: 52vh;
+  }
+
   .lib-info {
     padding: 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib-now,
+  .lib-dialog[open],
+  .lib-dialog[open]::backdrop {
+    animation: none;
+  }
+
+  .lib-card:hover .lib-cover img {
+    transform: none;
   }
 }
 

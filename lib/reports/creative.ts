@@ -55,7 +55,7 @@ const LABEL: Partial<Record<RangeId, string>> = {
 const inArabic = <T extends { id: RangeId; label: string }>(r: T): T => ({ ...r, label: LABEL[r.id] ?? r.label });
 
 /** A name without the "(Adv+)" our ads carry for the team. */
-const forClients = (name: string) =>
+export const forClients = (name: string) =>
   name
     .replace(/\(\s*adv\+\s*\)/gi, "")
     .replace(/\s+/g, " ")
