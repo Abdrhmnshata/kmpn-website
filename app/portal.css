@@ -1496,7 +1496,7 @@ a.pj-chip:focus-visible,
   color: var(--accent2);
 }
 
-/* Portal page loading (app/portal/loading.tsx) */
+/* Portal page loading (components/portal/PortalLoading.tsx) */
 .p-loading {
   display: flex;
   align-items: center;
