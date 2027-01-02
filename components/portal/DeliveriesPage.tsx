@@ -26,8 +26,9 @@ export async function DeliveriesPage({
   const access = await portalAccess();
   if (!pageOpen("deliverables", access.open)) return <Closed title="التسليمات" page="deliverables" access={access} />;
   const [client, data, { tab, type, range, report, d }] = await Promise.all([currentClient(), portalData(), searchParams]);
-  const view = asked ?? deliveryView(d);
-  const href = (v: DeliveryView) => PATHS[v] ?? (v === "ads" ? BASE : `${BASE}?d=${encodeURIComponent(v)}`);
+  // A sheet tab on its own (?tab=Dec-OT) is an older link to the performance sheet.
+  const view = asked ?? deliveryView(d) ?? (tab ? "ads" : undefined);
+  const href = (v: DeliveryView) => PATHS[v] ?? `${BASE}?d=${encodeURIComponent(v)}`;
 
   return (
     <>
@@ -37,7 +38,7 @@ export async function DeliveriesPage({
         view={view}
         href={href}
         sheet={tab}
-        sheetHref={(title) => `${href("ads")}?tab=${encodeURIComponent(title)}`}
+        sheetHref={(title) => `${href("ads")}&tab=${encodeURIComponent(title)}`}
         type={type}
         typeHref={(t) => (t ? `${href("library")}?type=${encodeURIComponent(t)}` : href("library"))}
         range={range}

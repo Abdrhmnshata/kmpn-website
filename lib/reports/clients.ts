@@ -19,6 +19,12 @@ export type ReportClient = {
   customerIds: string[];
   /** Also shows «أداء المحتوى الإعلاني», from the ad account with the same slug in Creative reporting. */
   creatives?: boolean;
+  /**
+   * This client's id in KMPN Performance's dashboard, which opens in the
+   * portal as «تقرير الأداء» (lib/performance/pass.ts). Until `live`, only the
+   * director and the team who open the clients' portals see it.
+   */
+  performance?: { client: string; live: boolean };
 };
 
 export const REPORT_CLIENTS: Record<string, ReportClient> = {
@@ -33,6 +39,7 @@ export const REPORT_CLIENTS: Record<string, ReportClient> = {
     ],
     customerIds: ["381c45aa-cc37-8045-803e-e170a3109eaf"], // Ottroja
     creatives: true,
+    performance: { client: "ottroja", live: false },
   },
 };
 
@@ -47,6 +54,10 @@ export function reportForCustomers(ids: string[]): ReportClient | null {
   const wanted = new Set(ids.map(bare));
   return Object.values(REPORT_CLIENTS).find((c) => c.customerIds.some((id) => wanted.has(bare(id)))) ?? null;
 }
+
+/** The client whose performance dashboard goes by this id. */
+export const reportForPerformance = (client: string): ReportClient | null =>
+  Object.values(REPORT_CLIENTS).find((c) => c.performance?.client === client) ?? null;
 
 export function reportPassword(slug: string): string | null {
   const value = process.env[`REPORT_PASSWORD_${slug.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`];

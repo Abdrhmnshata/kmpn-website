@@ -145,6 +145,7 @@ export async function ClientView({
                 report={report}
                 reportHref={(id) => `${deliveries}&view=ops&report=${id}`}
                 canRequest={false}
+                team
               />
             ) : tab === "contracts" ? (
               <ContractsView data={data} />

@@ -5,6 +5,8 @@ import { CreativeReport } from "@/components/report/CreativeReport";
 import { listClientReports } from "@/lib/portal/client-reports";
 import { deliveriesOf, listDeliveryComments } from "@/lib/portal/client-deliveries";
 import { reportForCustomers } from "@/lib/reports/clients";
+import { performanceReady } from "@/lib/performance/pass";
+import { PerformanceFrame } from "./PerformanceFrame";
 import { ReportFrame } from "./ReportFrame";
 import { ClientDeliveries } from "./ClientDeliveries";
 import { TabStrip } from "./TabStrip";
@@ -17,6 +19,8 @@ import { ComingSoon, DeliverablesView, SheetsView, isSheet } from "./V1Views";
  * deliverable the client actually has. None is fixed:
  *
  *   تقارير الإعلانات          section "reports", when the client has a performance sheet:
+ *     تقرير الأداء                  KMPN Performance's dashboard, creatives included, in place
+ *                                  (lib/performance); first, and only while it answers
  *     تقارير أداء الإعلانات         the live performance sheet (lib/reports)
  *     تقارير أداء المحتوى الإعلاني  how each creative performs (the creative-report artifact)
  *   تقارير التشغيل            section "reports": the team's operations reports, shown as is
@@ -31,10 +35,11 @@ import { ComingSoon, DeliverablesView, SheetsView, isSheet } from "./V1Views";
  * Shared by /portal/deliverables/* and the director's "view as client".
  */
 
-/** "ads", "content", "ops", "guides", "sheets", "library", or a tab key of lib/portal/client-deliveries.ts. */
+/** "performance", "ads", "content", "ops", "guides", "sheets", "library", or a tab key of lib/portal/client-deliveries.ts. */
 export type DeliveryView = string;
 
 const REPORTS: { key: DeliveryView; label: string }[] = [
+  { key: "performance", label: "تقرير الأداء" },
   { key: "ads", label: "تقارير أداء الإعلانات" },
   { key: "content", label: "تقارير أداء المحتوى الإعلاني" },
 ];
@@ -89,6 +94,7 @@ export async function Deliveries({
   report,
   reportHref,
   canRequest,
+  team = false,
 }: {
   data: PortalData;
   /** The tab asked for; unknown or missing: the client's first tab. */
@@ -107,6 +113,8 @@ export async function Deliveries({
   report?: string;
   reportHref: (id: string) => string;
   canRequest: boolean;
+  /** The director's and the team's view of a client: also what is not open to the client yet. */
+  team?: boolean;
 }) {
   const reportsOpen = data.open.includes("reports");
   const libraryOpen = data.open.includes("deliverables");
@@ -114,7 +122,9 @@ export async function Deliveries({
   const reportIds = customerIdsFor(data, "reports");
 
   // What this client has, kind by kind.
-  const hasAds = reportsOpen && data.linked && reportForCustomers(reportIds) !== null;
+  const adReport = reportsOpen && data.linked ? reportForCustomers(reportIds) : null;
+  const hasAds = adReport !== null;
+  const dashboard = adReport?.performance && (adReport.performance.live || team) ? adReport.performance.client : null;
   const custom = data.linked && (reportsOpen || libraryOpen) ? deliveriesOf(data) : [];
   // A row shown as a deliverable of its own (its tab above) is not listed again.
   const own = new Set(custom.flatMap((d) => (d.page ? [d.page] : [])));
@@ -123,23 +133,26 @@ export async function Deliveries({
   const sheets = rows.filter((d) => !isGuide(d) && isSheet(d));
   const others = rows.filter((d) => !isGuide(d) && !isSheet(d));
   const hasLibrary = libraryOpen && data.library.length + others.length > 0;
-  const [opsReports, comments] = await Promise.all([
+  const [hasPerformance, opsReports, comments] = await Promise.all([
+    dashboard ? performanceReady(dashboard) : false,
     reportsOpen && data.linked ? listClientReports(reportIds, "Operations") : [],
     custom.length ? listDeliveryComments(customerIds, custom) : {},
   ]);
 
   const tabs: { key: DeliveryView; label: string }[] = [];
-  if (hasAds) tabs.push({ key: "ads", label: "تقارير الإعلانات" });
+  const adReports = REPORTS.filter((r) => r.key !== "performance" || hasPerformance);
+  if (hasAds) tabs.push({ key: adReports[0].key, label: "تقارير الإعلانات" });
   if (opsReports.length) tabs.push({ key: "ops", label: "تقارير التشغيل" });
   for (const d of custom) if (!tabs.some((t) => t.key === d.tab.key)) tabs.push(d.tab);
   if (guides.length) tabs.push({ key: "guides", label: "الأدلة الإرشادية" });
   if (sheets.length) tabs.push({ key: "sheets", label: "الشيتات" });
   if (hasLibrary) tabs.push({ key: "library", label: "مكتبة المحتوى الإعلاني" });
 
-  // "content" is the ad tab's second report.
-  const wanted = asked === "content" && !hasAds ? undefined : asked;
-  const view = wanted === "content" || tabs.some((t) => t.key === wanted) ? wanted! : tabs[0]?.key;
-  const tabOf = view === "content" ? "ads" : view;
+  // The ad tab holds several reports; its key is its first one's.
+  const isAd = (v: DeliveryView | undefined) => hasAds && adReports.some((r) => r.key === v);
+  const view = isAd(asked) || tabs.some((t) => t.key === asked) ? asked! : tabs[0]?.key;
+  const onAds = isAd(view);
+  const tabOf = onAds ? adReports[0].key : view;
   const ops = opsReports.find((r) => r.id === report) ?? opsReports[0] ?? null;
   const items = custom.filter((d) => d.tab.key === view);
   // Comments sit on the Notion page of the thing itself, when it has one.
@@ -171,9 +184,9 @@ export async function Deliveries({
         </TabStrip>
       ) : null}
 
-      {tabOf === "ads" ? (
+      {onAds ? (
         <nav className="dl-seg" aria-label="تقارير الإعلانات">
-          {REPORTS.map((r) => (
+          {adReports.map((r) => (
             <Tab key={r.key} href={href(r.key)} label={r.label} current={view === r.key} className="dl-seg-item" />
           ))}
         </nav>
@@ -195,6 +208,8 @@ export async function Deliveries({
 
       {!view ? (
         <ComingSoon>لا توجد تسليمات لحسابك حتى الآن. أول ما نسلّمك شيئًا سيظهر هنا.</ComingSoon>
+      ) : view === "performance" ? (
+        <PerformanceFrame client={dashboard!} />
       ) : view === "ads" ? (
         <PortalReport customerIds={reportIds} tab={sheet} hrefFor={sheetHref} />
       ) : view === "content" ? (
