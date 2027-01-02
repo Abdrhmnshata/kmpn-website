@@ -96,10 +96,12 @@ function Story({ s }: { s: PartnerStory }) {
             ))}
           </dl>
         )}
-        <div className="p-story-foot">
-          <span>{s.status}</span>
-          {s.href && <Link href={s.href}>القصة كاملة ←</Link>}
-        </div>
+        {(s.status || s.href) && (
+          <div className="p-story-foot">
+            <span>{s.status}</span>
+            {s.href && <Link href={s.href}>القصة كاملة ←</Link>}
+          </div>
+        )}
       </div>
     </article>
   );

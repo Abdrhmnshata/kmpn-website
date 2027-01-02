@@ -23,8 +23,8 @@ export type PartnerStory = {
   theirs: string[];
   /** Numbers, up to three. Leave empty when there are no results yet. */
   facts: { value: string; label: string }[];
-  /** Where the project stands, in a few words. */
-  status: string;
+  /** Where the project stands, in a few words. Leave it out when there is nothing to say. */
+  status?: string;
   /** The full case study, when there is one. */
   href?: string;
 };
@@ -34,17 +34,27 @@ export const PARTNER_STORIES: PartnerStory[] = [
     slug: "tawheed-odoo",
     partner: "2b-business-solutions",
     client: "التوحيد والنور",
-    title: "متجر Shopify ومشروع ربطه بنظام Odoo",
+    title: "نقل التوحيد والنور إلى نظام Odoo",
     summary:
-      "سلسلة ريتيل مصرية تبيع في فروعها منذ 1975، ثم أونلاين. المشروع المشترك: نظام إدارة واحد يتصل بالمتجر الإلكتروني.",
+      "نقلنا التوحيد والنور مع شريكنا 2B من نظام ERP القديم إلى Odoo. تم التنفيذ بشكل منظم، وحققنا استقراراً قوياً في التشغيل.",
     image: { src: "/partners/stories/tawheed.webp", alt: "شعار التوحيد والنور الجديد على جدار" },
     ours: ["الهوية الجديدة", "متجر Shopify", "الحملات الإعلانية"],
     theirs: ["نظام Odoo للمخزون والمبيعات والمحاسبة", "ربط Odoo بمتجر Shopify"],
-    facts: [
-      { value: "23,934", label: "طلبًا أونلاين على المتجر" },
-    ],
+    facts: [],
     status: "2023 – 2026",
     href: "/success-stories/tawheed",
+  },
+  {
+    slug: "tawheed-app",
+    partner: "splendapp",
+    client: "التوحيد والنور",
+    title: "تطبيق التوحيد والنور على الموبايل",
+    summary:
+      "أطلقنا تطبيق التوحيد والنور مع شريكنا SplendApp على Google Play وApp Store، مربوطاً بمتجر Shopify.",
+    image: { src: "/partners/stories/tawheed-app.webp", alt: "تطبيق التوحيد والنور على الموبايل، صفحة الأقسام" },
+    ours: ["متجر Shopify"],
+    theirs: ["تطبيق الموبايل", "النشر على Google Play وApp Store"],
+    facts: [],
   },
   {
     slug: "melura",
@@ -57,6 +67,18 @@ export const PARTNER_STORIES: PartnerStory[] = [
     theirs: ["شريكنا في هذا المشروع"],
     facts: [],
     status: "2026",
+  },
+  {
+    slug: "cig-arba7",
+    partner: "arba7",
+    client: "مجموعة القاهرة للعوازل (CIG)",
+    title: "علامة تجارية جديدة، ونظام مبيعات ومحاسبة",
+    summary:
+      "بنينا لمجموعة القاهرة للعوازل (CIG) علامة تجارية جديدة، ونظام مبيعات بمراحل واضحة، ومحتوى سوشيال وتصوير. وشريكنا أرباح أسس نظام المحاسبة ومتابعة الأرقام والحسابات.",
+    image: { src: "/portfolio/studio/cig.webp", alt: "شعار مجموعة القاهرة للعوازل" },
+    ours: ["العلامة التجارية الجديدة", "نظام المبيعات ومراحله", "محتوى السوشيال والتصوير"],
+    theirs: ["نظام المحاسبة", "متابعة الأرقام والحسابات"],
+    facts: [],
   },
 ];
 
