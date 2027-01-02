@@ -45,18 +45,6 @@ export const PARTNER_STORIES: PartnerStory[] = [
     href: "/success-stories/tawheed",
   },
   {
-    slug: "tawheed-app",
-    partner: "splendapp",
-    client: "التوحيد والنور",
-    title: "تطبيق التوحيد والنور على الموبايل",
-    summary:
-      "أطلقنا تطبيق التوحيد والنور مع شريكنا SplendApp على Google Play وApp Store، مربوطاً بمتجر Shopify.",
-    image: { src: "/partners/stories/tawheed-app.webp", alt: "تطبيق التوحيد والنور على الموبايل، صفحة الأقسام" },
-    ours: ["متجر Shopify"],
-    theirs: ["تطبيق الموبايل", "النشر على Google Play وApp Store"],
-    facts: [],
-  },
-  {
     slug: "melura",
     partner: "optimizers",
     client: "MELURA",
@@ -78,6 +66,18 @@ export const PARTNER_STORIES: PartnerStory[] = [
     image: { src: "/portfolio/studio/cig.webp", alt: "شعار مجموعة القاهرة للعوازل" },
     ours: ["العلامة التجارية الجديدة", "نظام المبيعات ومراحله", "محتوى السوشيال والتصوير"],
     theirs: ["نظام المحاسبة", "متابعة الأرقام والحسابات"],
+    facts: [],
+  },
+  {
+    slug: "tawheed-app",
+    partner: "splendapp",
+    client: "التوحيد والنور",
+    title: "تطبيق التوحيد والنور على الموبايل",
+    summary:
+      "أطلقنا تطبيق التوحيد والنور مع شريكنا SplendApp على Google Play وApp Store، مربوطاً بمتجر Shopify.",
+    image: { src: "/partners/stories/tawheed-app.webp", alt: "تطبيق التوحيد والنور على الموبايل، أقسام المتجر" },
+    ours: ["متجر Shopify"],
+    theirs: ["تطبيق الموبايل", "النشر على Google Play وApp Store"],
     facts: [],
   },
 ];

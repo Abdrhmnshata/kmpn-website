@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { PartnerForm } from "@/components/partners/PartnerForm";
-import { PARTNER_LIST, PROGRAM_STEPS, PROGRAM_TRACKS, SHOPIFY_SERVICES, type Partner } from "@/lib/partners";
-import { PARTNER_FAQ, PARTNER_GAINS, PARTNER_STORIES, type PartnerStory } from "@/lib/partner-stories";
+import { PartnerLogo, StoryCard } from "@/components/partners/StoryCard";
+import { StoryLoop } from "@/components/partners/StoryLoop";
+import { PARTNER_LIST, PROGRAM_STEPS, PROGRAM_TRACKS, SHOPIFY_SERVICES } from "@/lib/partners";
+import { PARTNER_FAQ, PARTNER_GAINS, PARTNER_STORIES } from "@/lib/partner-stories";
 
 export const metadata: Metadata = {
   title: "برنامج الشركاء · كامبين",
@@ -13,30 +14,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/partners" },
 };
 
-/** Logos drawn inside a padded white square; the rest fill their tile. */
-const CONTAINED = new Set(["arba7"]);
-
 /** The partners named on the page. Shopify and Salla are platforms we build on, so they stay out. */
 const PARTNERS = PARTNER_LIST.filter((p) => p.slug !== "shopify" && p.slug !== "salla");
-
-function Logo({ p, size, radius }: { p: Partner; size: number; radius: number }) {
-  const contained = CONTAINED.has(p.slug);
-  return (
-    <span
-      role="img"
-      aria-label={p.name}
-      className="p-logo"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        backgroundImage: `url("${p.logo}")`,
-        backgroundSize: contained ? "contain" : "cover",
-        padding: contained ? Math.round(size * 0.16) : 0,
-      }}
-    />
-  );
-}
 
 const TrackIcon = ({ kind }: { kind: string }) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -50,62 +29,6 @@ const TrackIcon = ({ kind }: { kind: string }) => (
     )}
   </svg>
 );
-
-/** One joint project: the picture, who did what, and where it stands. */
-function Story({ s }: { s: PartnerStory }) {
-  const partner = PARTNER_LIST.find((p) => p.slug === s.partner)!;
-  const roles = [
-    { who: "كامبين", items: s.ours },
-    { who: partner.name, items: s.theirs },
-  ];
-  return (
-    <article className="p-story" id={s.slug}>
-      <div className="p-story-pic" style={{ background: s.image.bg }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={s.image.src} alt={s.image.alt} loading="lazy" style={s.image.fit ? { objectFit: s.image.fit } : undefined} />
-      </div>
-      <div className="p-story-body">
-        <div className="p-story-who">
-          <Logo p={partner} size={44} radius={12} />
-          <span>
-            <b dir="ltr" className="num">{partner.name}</b>
-            <small>مع {s.client}</small>
-          </span>
-        </div>
-        <h3>{s.title}</h3>
-        <p>{s.summary}</p>
-        <div className="p-story-roles">
-          {roles.map((r) => (
-            <div key={r.who}>
-              <h4>{r.who}</h4>
-              <ul>
-                {r.items.map((i) => (
-                  <li key={i}>{i}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-        {s.facts.length > 0 && (
-          <dl className="p-story-facts">
-            {s.facts.map((f) => (
-              <div key={f.label}>
-                <dd dir="ltr" className="num">{f.value}</dd>
-                <dt>{f.label}</dt>
-              </div>
-            ))}
-          </dl>
-        )}
-        {(s.status || s.href) && (
-          <div className="p-story-foot">
-            <span>{s.status}</span>
-            {s.href && <Link href={s.href}>القصة كاملة ←</Link>}
-          </div>
-        )}
-      </div>
-    </article>
-  );
-}
 
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="p-kick">{children}</h2>;
 
@@ -163,7 +86,7 @@ export default function PartnersPage() {
                         <div key={copy} className="p-marquee-set" aria-hidden={copy === 1 || undefined}>
                           {col.map((p, i) => (
                             <div key={i} className="p-marquee-cell" aria-hidden={i >= own.length || undefined}>
-                              <Logo p={p} size={68} radius={18} />
+                              <PartnerLogo p={p} size={68} radius={18} />
                               <span dir="ltr" className="num">{p.name}</span>
                             </div>
                           ))}
@@ -183,11 +106,11 @@ export default function PartnersPage() {
                 <h2>قصص نجاح مع شركائنا</h2>
                 <p>مشاريع عملنا عليها معًا، ودور كل طرف فيها.</p>
               </div>
-              <div className="p-stories">
+              <StoryLoop>
                 {PARTNER_STORIES.map((s) => (
-                  <Story key={s.slug} s={s} />
+                  <StoryCard key={s.slug} s={s} partner={PARTNER_LIST.find((p) => p.slug === s.partner)!} />
                 ))}
-              </div>
+              </StoryLoop>
             </section>
           )}
 
@@ -197,7 +120,7 @@ export default function PartnersPage() {
             <ul className="p-list">
               {PARTNERS.map((p) => (
                 <li key={p.slug}>
-                  <Logo p={p} size={52} radius={13} />
+                  <PartnerLogo p={p} size={52} radius={13} />
                   <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
                     <b dir="ltr" className="num" style={{ fontSize: 15, textAlign: "right" }}>
                       {p.name}
