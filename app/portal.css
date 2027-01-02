@@ -4825,6 +4825,17 @@ li.a-tr:hover {
   border-color: var(--line2);
 }
 
+/* Opened, it takes the whole line; the others close up around it. */
+.mt-item[data-open] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.p-list:has(> .mt-item[data-open]) {
+  grid-auto-flow: row dense;
+  align-items: start;
+}
+
 .page a.mt-row {
   border-radius: 20px;
   color: inherit;
@@ -4848,6 +4859,7 @@ li.a-tr:hover {
 }
 
 .mt-opened {
+  min-width: 0;
   max-width: 860px;
   margin: 0 20px;
   padding: 18px 0 22px;
