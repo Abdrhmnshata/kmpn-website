@@ -117,7 +117,7 @@ export default function PartnersPage() {
           {/* -------------------------------------------------- partners ---- */}
           <section style={{ paddingTop: "clamp(44px, 5vw, 64px)" }}>
             <H>شركاؤنا الحاليون</H>
-            <ul className="p-list">
+            <ul className="p-list p-mates">
               {PARTNERS.map((p) => (
                 <li key={p.slug}>
                   <PartnerLogo p={p} size={52} radius={13} />
@@ -130,6 +130,16 @@ export default function PartnersPage() {
                 </li>
               ))}
             </ul>
+            {/* On phones the same partners go round like the stories; globals.css shows one of the two. */}
+            <StoryLoop partners label="شركاؤنا الحاليون" item="الشريك">
+              {PARTNERS.map((p) => (
+                <div key={p.slug} className="p-mate">
+                  <PartnerLogo p={p} size={60} radius={15} />
+                  <b dir="ltr" className="num">{p.name}</b>
+                  <small>{p.vertical}</small>
+                </div>
+              ))}
+            </StoryLoop>
           </section>
 
           {/* ------------------------------------------------------ join ---- */}

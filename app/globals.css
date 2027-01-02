@@ -2187,6 +2187,24 @@ a.work-card:hover .work-media img {
 .p-loop-go, .is-stopped .p-loop-ii { display: none; }
 .is-stopped .p-loop-go { display: block; }
 
+/* The current partners, on phones only. */
+.p-loop-partners { display: none; margin-top: 18px; }
+.p-loop-partners .p-loop-set > li { width: 220px; }
+
+.p-mate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 20px;
+  background: #f5f5f5;
+  border-radius: 24px;
+}
+
+[data-tw="dark"] .p-mate { background: #171717; }
+.p-mate b { margin-top: 18px; font-size: 16px; line-height: 1.5; }
+.p-mate small { margin-top: 2px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+
 .p-story {
   display: flex;
   flex-direction: column;
@@ -2428,5 +2446,7 @@ a.work-card:hover .work-media img {
   .p-steps::before { display: none; }
   .p-steps li { padding-left: 0; }
   .p-list { grid-template-columns: 1fr; }
+  .p-list.p-mates { display: none; }
+  .p-loop-partners { display: block; }
   .p-hint { display: none; }
 }

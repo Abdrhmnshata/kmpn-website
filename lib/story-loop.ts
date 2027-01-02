@@ -67,7 +67,8 @@ export function startStoryLoop(root: HTMLElement): () => void {
     root.classList.remove("is-still");
     size = Math.abs(sets[1].offsetLeft - sets[0].offsetLeft);
     // With too few stories to fill the row the copies would show beside their originals.
-    loops = size >= track.clientWidth;
+    // And a row that is not on screen (size 0) has nothing to turn.
+    loops = size > 0 && size >= track.clientWidth;
     root.classList.toggle("is-still", !loops);
     nav.hidden = !loops;
     pos = loops ? size + was * size - lead : 0;
