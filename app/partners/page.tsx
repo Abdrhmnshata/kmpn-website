@@ -14,7 +14,10 @@ export const metadata: Metadata = {
 };
 
 /** Logos drawn inside a padded white square; the rest fill their tile. */
-const CONTAINED = new Set(["shopify", "salla", "arba7"]);
+const CONTAINED = new Set(["arba7"]);
+
+/** The partners named on the page. Shopify and Salla are platforms we build on, so they stay out. */
+const PARTNERS = PARTNER_LIST.filter((p) => p.slug !== "shopify" && p.slug !== "salla");
 
 function Logo({ p, size, radius }: { p: Partner; size: number; radius: number }) {
   const contained = CONTAINED.has(p.slug);
@@ -105,8 +108,6 @@ function Story({ s }: { s: PartnerStory }) {
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="p-kick">{children}</h2>;
 
 export default function PartnersPage() {
-  const shopify = PARTNER_LIST.find((p) => p.slug === "shopify")!;
-
   return (
     <div className="page">
       <Header />
@@ -116,31 +117,11 @@ export default function PartnersPage() {
           {/* ------------------------------------------------------ hero ---- */}
           <section className="p-hero" style={{ padding: "clamp(28px, 5vw, 56px) 0 clamp(20px, 3vw, 32px)" }}>
             <div>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 14,
-                  padding: "10px 18px 10px 10px",
-                  borderRadius: 18,
-                  background: "var(--hdr)",
-                  boxShadow: "0 0 0 1px var(--line)",
-                }}
-              >
-                <Logo p={shopify} size={46} radius={12} />
-                <div dir="ltr" className="num" style={{ display: "grid", gap: 2, textAlign: "left" }}>
-                  <b style={{ fontSize: 17 }}>KMPN Commerce</b>
-                  <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
-                    Shopify · <b style={{ color: "#5e8e3e" }}>Select Partner</b>
-                  </span>
-                </div>
-              </div>
               <h1
                 style={{
                   fontSize: "clamp(40px, 6vw, 70px)",
                   lineHeight: 1.25,
                   fontWeight: 700,
-                  marginTop: 28,
                   textWrap: "balance",
                 }}
               >
@@ -170,14 +151,16 @@ export default function PartnersPage() {
                 twice so the loop has no seam (the copy is hidden from screen readers). */}
             <div className="p-marquee" aria-label="شركاؤنا">
               {[0, 1, 2].map((c) => {
-                const col = PARTNER_LIST.filter((_, i) => i % 3 === c);
+                const own = PARTNERS.filter((_, i) => i % 3 === c);
+                // Two logos are shorter than the window, so that column goes round twice per set.
+                const col = own.length < 3 ? [...own, ...own] : own;
                 return (
                   <div key={c} className="p-marquee-col">
                     <div className={c === 1 ? "p-marquee-track down" : "p-marquee-track"} style={{ animationDuration: `${[34, 40, 30][c]}s` }}>
                       {[0, 1].map((copy) => (
                         <div key={copy} className="p-marquee-set" aria-hidden={copy === 1 || undefined}>
-                          {col.map((p) => (
-                            <div key={p.slug} className="p-marquee-cell">
+                          {col.map((p, i) => (
+                            <div key={i} className="p-marquee-cell" aria-hidden={i >= own.length || undefined}>
                               <Logo p={p} size={68} radius={18} />
                               <span dir="ltr" className="num">{p.name}</span>
                             </div>
@@ -210,7 +193,7 @@ export default function PartnersPage() {
           <section style={{ paddingTop: "clamp(44px, 5vw, 64px)" }}>
             <H>شركاؤنا الحاليون</H>
             <ul className="p-list">
-              {PARTNER_LIST.map((p) => (
+              {PARTNERS.map((p) => (
                 <li key={p.slug}>
                   <Logo p={p} size={52} radius={13} />
                   <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
