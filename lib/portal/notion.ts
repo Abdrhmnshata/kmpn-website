@@ -265,6 +265,13 @@ export type LibraryItem = {
   /** The final file on Google Drive. */
   url: string | null;
   driveId: string | null;
+  /** Every Drive file and folder on the row, in its order. */
+  driveIds: string[];
+  folderIds: string[];
+  /** Pictures on the Notion row itself ("Thumbnails" first); links that end within the hour. */
+  pictures: string[];
+  /** Whether `format` is written on the row or only assumed: then its files settle it (library-media.ts). */
+  formatKnown: boolean;
   /** Notion-hosted cover (short-lived URL), else null: the view falls back to Drive's thumbnail. */
   cover: string | null;
   caption: string;
@@ -1166,6 +1173,21 @@ function monthKey(raw: string): string | null {
 
 const DRIVE_FILE = /drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/;
 
+const DRIVE_FOLDER = /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]{10,})/;
+const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)(\?|$)/i;
+
+/**
+ * A library row's own pictures: its "Cover" or "Thumbnails", then any image
+ * among its files. Notion's links end within the hour; the data they are in
+ * is never older than two minutes (DATA_MAX_AGE_MS).
+ */
+function picturesOf(row: NotionPage): string[] {
+  const shown = [...filesOf(prop(row, "Cover")), ...filesOf(prop(row, "Thumbnails"))];
+  const files = ["Delivery", "Creatives", "Files & media"].flatMap((name) => filesOf(prop(row, name)));
+  const images = files.filter((f) => IMAGE_FILE.test(f.name) || IMAGE_FILE.test(f.url.split("?")[0]));
+  return [...new Set([...shown, ...images].map((f) => f.url))];
+}
+
 const FORMAT: Record<string, LibraryItem["format"]> = { video: "video", static: "static", carousel: "carousel" };
 
 async function readLibrary(customers: Customer[]): Promise<LibraryItem[]> {
@@ -1199,7 +1221,11 @@ async function readLibrary(customers: Customer[]): Promise<LibraryItem[]> {
         platforms: (prop(row, "Platform")?.multi_select ?? []).map((o) => o.name),
         url,
         driveId: url?.match(DRIVE_FILE)?.[1] ?? null,
-        cover: filesOf(prop(row, "Cover"))[0]?.url ?? null,
+        driveIds: url?.match(DRIVE_FILE)?.slice(1, 2) ?? [],
+        folderIds: url?.match(DRIVE_FOLDER)?.slice(1, 2) ?? [],
+        pictures: picturesOf(row),
+        formatKnown: Boolean(FORMAT[choice(prop(row, "Format")).toLowerCase()]),
+        cover: picturesOf(row)[0] ?? null,
         caption: text(prop(row, "Caption")),
         company: names.get(customerId) ?? "",
       } satisfies LibraryItem;
@@ -1246,7 +1272,27 @@ function linkLabel(url: string): string {
   return "رابط";
 }
 
-const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)(\?|$)/i;
+/** Copywrite -Tasks "Format": what the piece is. "GIF" moves, so it plays as a video does. */
+const COPY_FORMAT: Record<string, LibraryItem["format"]> = {
+  visuals: "static",
+  "ai video": "video",
+  "re-editing": "video",
+  video: "video",
+  ugc: "video",
+  gif: "video",
+};
+
+/** Rows without a "Format" often say it in their name ("Static Visuals - Batch 1"). */
+const STATIC_NAME = /\b(statics?|visuals?)\b|ستاتيك|تصميم|فيجوال/i;
+const VIDEO_NAME = /\b(videos?|reels?)\b|فيديو|ريلز/i;
+
+function copyFormat(row: NotionPage, stage: LibraryStage, name: string): LibraryItem["format"] | null {
+  const written = (prop(row, "Format")?.multi_select ?? []).map((o) => COPY_FORMAT[o.name.trim().toLowerCase()]).filter(Boolean);
+  if (written.length) return written.includes("video") ? "video" : written[0];
+  if (STATIC_NAME.test(name)) return "static";
+  if (VIDEO_NAME.test(name)) return "video";
+  return stage === "design" ? "static" : null;
+}
 
 async function readCopywrite(customers: Customer[]): Promise<LibraryItem[]> {
   if (!DS.copywrite || customers.length === 0) return [];
@@ -1275,7 +1321,9 @@ async function readCopywrite(customers: Customer[]): Promise<LibraryItem[]> {
         ...filesOf(prop(row, "Creatives")),
         ...filesOf(prop(row, "Files & media")),
       ];
-      const thumbs = filesOf(prop(row, "Thumbnails"));
+      const pictures = picturesOf(row);
+      const name = text(prop(row, "Task name"));
+      const format = copyFormat(row, stage, name);
       const driveFile = files.find((f) => DRIVE_FILE.test(f.url));
       const links = files
         .filter((f) => !IMAGE_FILE.test(f.url.split("?")[0]))
@@ -1287,19 +1335,23 @@ async function readCopywrite(customers: Customer[]): Promise<LibraryItem[]> {
         row.created_time;
       const item: LibraryItem = {
         id: row.id,
-        name: text(prop(row, "Task name")),
+        name,
         stage,
         links: links.filter((l, i) => links.findIndex((x) => x.url === l.url) === i),
         month: when ? monthKey(when) : null,
         live: status === "published",
-        format: stage === "design" ? "static" : "video",
+        format: format ?? "video",
+        formatKnown: format !== null,
         aspect: "",
         duration: "",
         angle: "",
         platforms: [],
         url: driveFile?.url ?? null,
         driveId: driveFile?.url.match(DRIVE_FILE)?.[1] ?? null,
-        cover: thumbs[0]?.url ?? files.find((f) => IMAGE_FILE.test(f.url.split("?")[0]))?.url ?? null,
+        driveIds: [...new Set(files.flatMap((f) => f.url.match(DRIVE_FILE)?.[1] ?? []))],
+        folderIds: [...new Set(files.flatMap((f) => f.url.match(DRIVE_FOLDER)?.[1] ?? []))],
+        pictures,
+        cover: pictures[0] ?? null,
         caption: "",
         company,
       };
@@ -1475,7 +1527,7 @@ function remembered(
   const outside = AsyncLocalStorage.snapshot();
   let walks: ReturnType<typeof walksOf> | undefined;
   const read = keepComplete(
-    ["portal-data-v18", key],
+    ["portal-data-v19", key],
     DATA_SECONDS,
     async () => {
       walks ??= outside(() => walksOf(key, homes));

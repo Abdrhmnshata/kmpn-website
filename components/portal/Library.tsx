@@ -1,20 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { LibraryItem, LibraryStage } from "@/lib/portal/notion";
+import type { LibraryMedia, LibraryPiece } from "@/lib/portal/library-media";
+import type { LibraryStage } from "@/lib/portal/notion";
 import { formatMonth } from "@/lib/portal/format";
 import { ItemComments } from "./ItemComments";
 
 /**
  * «مكتبة المحتوى»: the content KMPN makes for the client, grouped by month.
- * Finished pieces with a cover show as covers; pieces still on their way
- * (a script, a shoot, an edit) show as cards with the stage they are at.
- * Covers only in the grid (a Drive player per piece would be far too heavy);
- * a piece opens in a dialog with Drive's player or its script, and the way
- * it is made with KMPN, step by step.
+ * A piece with a picture shows it; one without (a script, an idea) shows as
+ * a card with the stage it is at. Covers only in the grid (a Drive player per
+ * piece would be far too heavy); a piece opens over the page with all its
+ * pictures or its videos, and the way it is made with KMPN, step by step.
  */
 
-const FORMAT_LABEL: Record<LibraryItem["format"], string> = {
+const FORMAT_LABEL: Record<LibraryPiece["format"], string> = {
   video: "فيديو",
   static: "تصميم",
   carousel: "كاروسيل",
@@ -32,32 +32,38 @@ const STAGE_LABEL: Record<LibraryStage, string> = {
 };
 
 /** How KMPN makes it, and which step each stage sits on. */
-const JOURNEY: Record<LibraryItem["format"], { steps: string[]; at: Partial<Record<LibraryStage, number>> }> = {
+const JOURNEY: Record<LibraryPiece["format"], { steps: string[]; at: Partial<Record<LibraryStage, number>> }> = {
   video: {
     steps: ["الفكرة", "السكريبت", "التصوير", "المونتاج", "النسخة النهائية"],
     at: { idea: 0, script: 1, shoot: 2, edit: 3, review: 3, done: 5 },
   },
   static: {
     steps: ["الفكرة", "الكوبي", "التصميم", "النسخة النهائية"],
-    at: { idea: 0, script: 1, design: 2, review: 2, done: 4 },
+    at: { idea: 0, script: 1, edit: 2, design: 2, review: 2, done: 4 },
   },
   carousel: {
     steps: ["الفكرة", "الكوبي", "التصميم", "النسخة النهائية"],
-    at: { idea: 0, script: 1, design: 2, review: 2, done: 4 },
+    at: { idea: 0, script: 1, edit: 2, design: 2, review: 2, done: 4 },
   },
 };
 
-type Filter = "all" | "done" | "progress" | LibraryItem["format"];
-
-const coverOf = (item: LibraryItem, width = 600) =>
-  item.cover ?? (item.driveId ? `https://drive.google.com/thumbnail?id=${item.driveId}&sz=w${width}` : null);
+type Filter = "all" | "done" | "progress" | LibraryPiece["format"];
 
 const monthLabel = (key: string | null) => (key ? formatMonth(`${key}-01T12:00:00`) : "بدون شهر");
 
-/** Steps done before the current one; -1 when paused (no step is current). */
-const stepOf = (item: LibraryItem) => JOURNEY[item.format].at[item.stage] ?? -1;
+/** "22 صورة", when a piece holds more than one. */
+function countOf(item: LibraryPiece) {
+  const n = item.media.length;
+  if (n < 2) return null;
+  const video = item.media.every((m) => m.kind === "video");
+  if (n === 2) return video ? "نسختان" : "صورتان";
+  return `${n} ${video ? (n < 11 ? "نسخ" : "نسخة") : n < 11 ? "صور" : "صورة"}`;
+}
 
-function Progress({ item }: { item: LibraryItem }) {
+/** Steps done before the current one; -1 when paused (no step is current). */
+const stepOf = (item: LibraryPiece) => JOURNEY[item.format].at[item.stage] ?? -1;
+
+function Progress({ item }: { item: LibraryPiece }) {
   const { steps } = JOURNEY[item.format];
   const at = stepOf(item);
   return (
@@ -69,10 +75,11 @@ function Progress({ item }: { item: LibraryItem }) {
   );
 }
 
-export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[]; canComment?: boolean }) {
+export function LibraryGrid({ items, canComment = false }: { items: LibraryPiece[]; canComment?: boolean }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [broken, setBroken] = useState<Record<string, true>>({});
+  // How many of a piece's covers failed to load: the next one is tried, then the card goes without.
+  const [failed, setFailed] = useState<Record<string, number>>({});
 
   const done = items.filter((i) => i.stage === "done");
   const formats = (["video", "static", "carousel"] as const).filter((f) => items.some((i) => i.format === f));
@@ -101,7 +108,7 @@ export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[
           ? i.stage !== "done"
           : i.format === filter,
   );
-  const months = new Map<string, LibraryItem[]>();
+  const months = new Map<string, LibraryPiece[]>();
   for (const item of list) {
     const key = item.month ?? "";
     months.set(key, [...(months.get(key) ?? []), item]);
@@ -133,7 +140,7 @@ export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[
           </h3>
           <ul className="lib-grid">
             {pieces.map((item) => {
-              const src = broken[item.id] ? null : coverOf(item);
+              const src = item.covers[failed[item.id] ?? 0] ?? null;
               return (
                 <li key={item.id}>
                   <button type="button" className="lib-card" onClick={() => setOpenId(item.id)}>
@@ -143,11 +150,12 @@ export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[
                           {/* Notion and Drive covers are external and short-lived; no next/image. */}
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
+                            key={src}
                             src={src}
                             alt=""
                             loading="lazy"
                             className={item.aspect === "16:9" ? undefined : "lib-img-fill"}
-                            onError={() => setBroken((b) => ({ ...b, [item.id]: true }))}
+                            onError={() => setFailed((f) => ({ ...f, [item.id]: (f[item.id] ?? 0) + 1 }))}
                           />
                           {item.format === "video" && item.stage === "done" ? (
                             <span className="lib-play" aria-hidden="true" />
@@ -165,7 +173,7 @@ export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[
                       </span>
                     )}
                     <span className="lib-meta">
-                      {[src ? STAGE_LABEL[item.stage] : FORMAT_LABEL[item.format], item.angle]
+                      {[src ? STAGE_LABEL[item.stage] : null, FORMAT_LABEL[item.format], countOf(item), item.angle]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -182,7 +190,114 @@ export function LibraryGrid({ items, canComment = false }: { items: LibraryItem[
   );
 }
 
-function PieceDialog({ item, canComment, onClose }: { item: LibraryItem | null; canComment: boolean; onClose: () => void }) {
+/** An image that moves on to its next address when one fails. */
+function Picture({ srcs, alt, lazy, onNone }: { srcs: string[]; alt: string; lazy?: boolean; onNone?: () => void }) {
+  const [at, setAt] = useState(0);
+  const src = srcs[at];
+  if (!src) return null;
+  return (
+    // Notion and Drive pictures are external and short-lived; no next/image.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      key={src}
+      src={src}
+      alt={alt}
+      loading={lazy ? "lazy" : undefined}
+      onError={() => {
+        if (at + 1 >= srcs.length) onNone?.();
+        setAt(at + 1);
+      }}
+    />
+  );
+}
+
+/** What the piece is: its pictures or videos one at a time, with the rest in a strip under it. */
+function Stage({ item }: { item: LibraryPiece }) {
+  const [at, setAt] = useState(0);
+  const [gone, setGone] = useState<Record<number, true>>({});
+  const strip = useRef<HTMLDivElement>(null);
+  const many = item.media.length > 1;
+  const now: LibraryMedia | undefined = item.media[at];
+  const go = (to: number) => setAt((to + item.media.length) % item.media.length);
+
+  useEffect(() => {
+    const line = strip.current;
+    const on = line?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!line || !on) return;
+    const l = line.getBoundingClientRect();
+    const t = on.getBoundingClientRect();
+    line.scrollBy({ left: t.left + t.width / 2 - (l.left + l.width / 2), behavior: "smooth" });
+  }, [at]);
+
+  useEffect(() => {
+    if (!many) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("textarea, input")) return;
+      // The page reads from the right: left goes forward.
+      if (e.key === "ArrowLeft") setAt((n) => (n + 1) % item.media.length);
+      if (e.key === "ArrowRight") setAt((n) => (n - 1 + item.media.length) % item.media.length);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [many, item.media.length]);
+
+  if (!now) {
+    return (
+      <div className="lib-stage lib-stage-text">
+        <div className={`lib-script lib-at-${item.stage}`}>
+          <span className="lib-stage-chip">{STAGE_LABEL[item.stage]}</span>
+          <strong>{item.name}</strong>
+          <Progress item={item} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`lib-stage lib-stage-${now.player ? "video" : "static"}${many ? " lib-stage-many" : ""}`}>
+      <div key={at} className="lib-now">
+        {now.player ? (
+          <iframe src={now.player} title={item.name} allow="autoplay; fullscreen" allowFullScreen />
+        ) : gone[at] ? (
+          <p className="lib-gone">تعذّر عرض هذه الصورة هنا. افتحها من رابط الملفات.</p>
+        ) : (
+          <Picture
+            srcs={now.full}
+            alt={many ? `${item.name}، ${at + 1} من ${item.media.length}` : item.name}
+            onNone={() => setGone((g) => ({ ...g, [at]: true }))}
+          />
+        )}
+      </div>
+      {many ? (
+        <>
+          <button type="button" className="lib-turn is-prev" onClick={() => go(at - 1)} aria-label="السابق">
+            ›
+          </button>
+          <button type="button" className="lib-turn is-next" onClick={() => go(at + 1)} aria-label="التالي">
+            ‹
+          </button>
+          <div ref={strip} className="lib-strip-all">
+            {item.media.map((m, i) => (
+              <button
+                key={i}
+                type="button"
+                className="lib-thumb"
+                aria-current={i === at}
+                aria-label={`${m.kind === "video" ? "نسخة" : "صورة"} ${i + 1}`}
+                onClick={() => setAt(i)}
+              >
+                <span className="num">{i + 1}</span>
+                <Picture srcs={m.thumbs} alt="" lazy />
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function PieceDialog({ item, canComment, onClose }: { item: LibraryPiece | null; canComment: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -204,9 +319,7 @@ function PieceDialog({ item, canComment, onClose }: { item: LibraryItem | null; 
     }
   };
 
-  const image = item ? coverOf(item, 1600) : null;
-  const player =
-    item?.driveId && item.format === "video" ? `https://drive.google.com/file/d/${item.driveId}/preview` : null;
+  const player = item?.media.some((m) => m.player) ?? false;
   const journey = item ? JOURNEY[item.format] : null;
   const at = item ? stepOf(item) : -1;
   // Drive's own link, unless the piece already lists it among its links.
@@ -233,20 +346,7 @@ function PieceDialog({ item, canComment, onClose }: { item: LibraryItem | null; 
           <button type="button" className="lib-close" onClick={onClose} aria-label="إغلاق">
             ×
           </button>
-          <div className={`lib-stage lib-stage-${player || image ? item.format : "text"}`}>
-            {player ? (
-              <iframe src={player} title={item.name} allow="autoplay; fullscreen" allowFullScreen />
-            ) : image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={image} alt={item.name} />
-            ) : (
-              <div className={`lib-script lib-at-${item.stage}`}>
-                <span className="lib-stage-chip">{STAGE_LABEL[item.stage]}</span>
-                <strong>{item.name}</strong>
-                <Progress item={item} />
-              </div>
-            )}
-          </div>
+          <Stage key={item.id} item={item} />
 
           <div className="lib-info">
             <div className="lib-tags">

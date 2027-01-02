@@ -15,7 +15,7 @@ import { Empty, PageHead, Status } from "./Bits";
 import { ProjectsTimeline } from "./ClientDeliveries";
 import { deliveryPlaces, type DeliveryView } from "./Deliveries";
 import { ItemComments } from "./ItemComments";
-import { resourceAnchor } from "./Views";
+import { meetingAnchor, resourceAnchor } from "./Views";
 
 /** Where the page's links go: the client's own pages, or the team's view of them. */
 export type ProjectLinks = {
@@ -29,7 +29,7 @@ export type ProjectLinks = {
 export const PORTAL_PROJECT_LINKS: ProjectLinks = {
   resources: "/portal/resources",
   meetings: "/portal/meetings",
-  meeting: (id) => `/portal/meetings/${id}`,
+  meeting: (id) => `/portal/meetings?open=${id}#${meetingAnchor(id)}`,
   delivery: (view) => (view === "library" ? "/portal/deliverables/library" : `/portal/deliverables?d=${view}`),
 };
 

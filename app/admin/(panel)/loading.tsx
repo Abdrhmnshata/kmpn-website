@@ -1,1 +1,1 @@
-export { default } from "@/app/portal/loading";
+export { PortalLoading as default } from "@/components/portal/PortalLoading";

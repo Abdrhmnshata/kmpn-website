@@ -561,6 +561,25 @@
   color: #ff7a72;
 }
 
+.home-ads-time {
+  white-space: nowrap;
+}
+
+.home-ads-time[data-busy] {
+  animation: home-ads-busy 1.4s ease-in-out infinite;
+}
+
+@keyframes home-ads-busy {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.page .home-ads .home-ads-note {
+  margin: -6px 0 0;
+  font-size: 12.5px;
+}
+
 .home-ads-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));

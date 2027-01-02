@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Contract, Deliverable, DeliverableFile, EditThread, PortalData } from "@/lib/portal/notion";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/lib/portal/format";
 import { Empty, PageHead, Status } from "./Bits";
 import { ItemComments } from "./ItemComments";
+import { withMedia } from "@/lib/portal/library-media";
 import { LibraryGrid } from "./Library";
 
 /**
@@ -153,6 +155,11 @@ export function SheetsView({
   );
 }
 
+/** The library with its pictures, which some pieces keep in a Drive folder. */
+async function Library({ items, canComment }: { items: PortalData["library"]; canComment: boolean }) {
+  return <LibraryGrid items={await withMedia(items)} canComment={canComment} />;
+}
+
 export function DeliverablesView({
   deliverables,
   library,
@@ -209,7 +216,9 @@ export function DeliverablesView({
       {showLibrary ? (
         <section className="lib-section">
           {list.length ? <h2 className="p-sub">مكتبة المحتوى</h2> : null}
-          <LibraryGrid items={library} canComment={canRequest} />
+          <Suspense fallback={<div className="lib-waiting" aria-hidden="true" />}>
+            <Library items={library} canComment={canRequest} />
+          </Suspense>
         </section>
       ) : null}
 

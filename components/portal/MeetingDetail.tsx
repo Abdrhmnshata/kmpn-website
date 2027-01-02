@@ -1,51 +1,33 @@
-import Link from "next/link";
-import type { Meeting, NoteBlock, NoteText } from "@/lib/portal/notion";
-import { formatDate, meetingLabel } from "@/lib/portal/format";
-import { Empty, Status } from "./Bits";
+import type { NoteBlock, NoteText } from "@/lib/portal/notion";
+import { Empty } from "./Bits";
 
 /**
- * One meeting's page: its title, date and status, then its Notion page as
- * the team wrote it, text only (see MEETING_OPEN in lib/portal/layer.ts).
- * Only a meeting whose notes are signed off ("Closed & Noted") gets here.
- * Shared by /portal/meetings/<id> and the director's view / the preview.
+ * A meeting opened in its place in the list (MeetingsView in ./Views.tsx):
+ * its Notion page as the team wrote it, text only (see MEETING_OPEN in
+ * lib/portal/layer.ts), then its comments. Only a meeting whose notes are
+ * signed off ("Closed & Noted") gets here. Shared by /portal/meetings and
+ * the director's view / the preview.
  */
-export function MeetingDetail({
-  meeting,
+export function MeetingNotes({
   notes,
-  back,
   comments,
 }: {
-  meeting: Meeting;
   /** null when Notion could not be read just now. */
   notes: NoteBlock[] | null;
-  /** The meetings list. */
-  back: string;
   /** «التعليقات» on the meeting, for the signed-in client. */
   comments?: React.ReactNode;
 }) {
-  const [label, tone] = meetingLabel(meeting.status, meeting.date);
   return (
-    <>
-      <Link href={back} prefetch={false} className="p-link mt-back">
-        → كل الاجتماعات
-      </Link>
-      <header className="p-head mt-head">
-        <h1>{meeting.name}</h1>
-        <div className="mt-meta">
-          {meeting.date ? <span className="p-meta">{formatDate(meeting.date)}</span> : null}
-          <Status label={label} tone={tone} />
-        </div>
-      </header>
-
+    <div className="mt-opened p-enter">
       {notes === null ? (
-        <div className="p-banner mt-body">تعذّر تحميل محضر الاجتماع الآن. حاول مرة أخرى بعد قليل.</div>
+        <p className="p-meta">تعذّر تحميل محضر الاجتماع الآن. حاول مرة أخرى بعد قليل.</p>
+      ) : notes.length ? (
+        <Notes blocks={notes} />
       ) : (
-        <article className="card p-card mt-body">
-          {notes.length ? <Notes blocks={notes} /> : <Empty>لم يُكتب شيء في صفحة هذا الاجتماع بعد.</Empty>}
-        </article>
+        <Empty>لم يُكتب شيء في صفحة هذا الاجتماع بعد.</Empty>
       )}
-      {comments ? <div className="card p-card mt-body">{comments}</div> : null}
-    </>
+      {comments ? <div className="mt-comments">{comments}</div> : null}
+    </div>
   );
 }
 

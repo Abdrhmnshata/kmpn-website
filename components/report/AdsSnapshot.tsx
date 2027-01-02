@@ -5,13 +5,30 @@ const fmtDay = (d: string) => day.format(new Date(`${d}T12:00:00Z`));
 const month = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", timeZone: "UTC" });
 const fmtMonth = (d: string) => month.format(new Date(`${d}T12:00:00Z`));
 import { reportForCustomers } from "@/lib/reports/clients";
-import { hasCreativeReport, loadCreativeSummary } from "@/lib/reports/creative";
+import { hasCreativeReport } from "@/lib/reports/creative";
+import { loadMonthToDate } from "@/lib/reports/month-to-date";
 import { change, fmtInt, fmtMoney, fmtPct, fmtRoas, metrics, roasTone } from "@/lib/reports/creative-metrics";
+import { todayIn } from "@/lib/creative/types";
+import { AdsRefresh } from "./AdsRefresh";
+
+/** "7:45 م", on the ad account's own clock, with the day when it was not today. */
+function fmtTime(at: string, timeZone: string) {
+  const when = new Date(at);
+  const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+  const today = dayOf(when) === dayOf(new Date());
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+    ...(today ? {} : { day: "numeric", month: "long" }),
+  }).format(when);
+}
 
 /**
- * The home's ad summary: this month so far against the same days of last
- * month, and the creatives that sold best, from the creative report
- * (lib/reports/creative.ts).
+ * The home's ad summary: this month up to now, its ended days against the
+ * same days of last month, and the creatives that sold best
+ * (lib/reports/month-to-date.ts). Read again every half hour while it is
+ * open (./AdsRefresh.tsx).
  * Nothing at all for a client without one, or when it can't be read.
  */
 export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: string[]; reportHref: string }) {
@@ -20,7 +37,7 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
 
   let s;
   try {
-    s = await loadCreativeSummary(client.slug, "tm");
+    s = await loadMonthToDate(client.slug);
   } catch (err) {
     console.error(`[ads-snapshot:${client.slug}]`, err);
     return null;
@@ -29,13 +46,16 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
   if (!s) return null;
 
   const now = metrics(s.total);
-  const was = s.prevTotal ? metrics(s.prevTotal) : null;
+  // The change is counted on the days that have ended, on both sides.
+  const done = s.ended ? metrics(s.ended.total) : null;
+  const was = s.ended ? metrics(s.ended.before.total) : null;
+  const today = s.to === todayIn(s.timezone);
   const money = s.currency === "EGP" ? "ج.م" : s.currency;
   const tiles = [
-    { label: "الإنفاق", value: fmtMoney(now.spend), unit: money, c: change(now.spend, was?.spend ?? null), better: 0 },
-    { label: "قيمة المبيعات", value: fmtMoney(now.value), unit: money, c: change(now.value, was?.value ?? null), better: 1 },
-    { label: "العائد على الإنفاق", value: fmtRoas(now.roas), c: change(now.roas, was?.roas ?? null), better: 1, tone: roasTone(now.roas, s.target, s.floor) },
-    { label: "الطلبات", value: fmtInt(now.purchases), c: change(now.purchases, was?.purchases ?? null), better: 1 },
+    { label: "الإنفاق", value: fmtMoney(now.spend), unit: money, c: done ? change(done.spend, was?.spend ?? null) : null, better: 0 },
+    { label: "قيمة المبيعات", value: fmtMoney(now.value), unit: money, c: done ? change(done.value, was?.value ?? null) : null, better: 1 },
+    { label: "العائد على الإنفاق", value: fmtRoas(now.roas), c: done ? change(done.roas, was?.roas ?? null) : null, better: 1, tone: roasTone(now.roas, s.target, s.floor) },
+    { label: "الطلبات", value: fmtInt(now.purchases), c: done ? change(done.purchases, was?.purchases ?? null) : null, better: 1 },
   ];
 
   // Best sellers: ROAS among creatives with a real share of the spend.
@@ -51,8 +71,19 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
         <div>
           <h2>ملخص الإعلانات</h2>
           <p className="p-meta">
-            من أول الشهر حتى <bdi>{fmtDay(s.range.to)}</bdi>
-            {s.prevRange ? <>، مقارنة بالفترة نفسها من {fmtMonth(s.prevRange.from)}</> : null}
+            من أول الشهر حتى {today ? "اليوم، " : null}
+            <bdi>{fmtDay(s.to)}</bdi>
+            {s.syncedAt ? (
+              <>
+                {" · "}
+                <AdsRefresh
+                  slug={client.slug}
+                  syncedAt={s.syncedAt}
+                  age={Date.now() - Date.parse(s.syncedAt)}
+                  time={fmtTime(s.syncedAt, s.timezone)}
+                />
+              </>
+            ) : null}
           </p>
         </div>
         <Link href={reportHref} className="p-link">
@@ -82,6 +113,12 @@ export async function AdsSnapshot({ customerIds, reportHref }: { customerIds: st
           </div>
         ))}
       </div>
+      {s.ended ? (
+        <p className="p-meta home-ads-note">
+          نسبة التغيّر محسوبة على الأيام المكتملة حتى <bdi>{fmtDay(s.ended.to)}</bdi>، مقارنة بالأيام نفسها من{" "}
+          {fmtMonth(s.ended.before.from)}.
+        </p>
+      ) : null}
       {best.length ? (
         <div className="home-best">
           <h3>الأعلى عائدًا هذا الشهر</h3>

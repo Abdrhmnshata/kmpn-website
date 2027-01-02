@@ -154,6 +154,11 @@ The live list comes from the `success_stories` table, not from `SEED_STORIES`. A
     Each deliverable takes
     comments: *Portal - Support Tickets* rows titled «تعليق على «…»», kept
     out of الدعم الفني; the team answers in *Reply*.
+  - the content library's pictures (`lib/portal/library-media.ts`): the row's
+    *Thumbnails* or *Cover*, then its Drive files and folders, which only show
+    when they are already open to anyone with the link. The portal never
+    changes who can open a file: a private one needs its picture in
+    *Thumbnails*.
   *Portal - Invoices* lives on the Notion page *Client Portal - بوابة
   العملاء*, private to the agency director (invoices and amounts), which
   also explains the workflow. *Portal - Support Tickets* sits on *Operation
@@ -278,8 +283,11 @@ creative performs, per ad account.
   day (`lib/creative/sync.ts`): by itself every hour (`vercel.json`; some
   time within the hour on the Hobby plan), or with «حدّث دلوقتي». The last 9 days
   are read again each time, because Meta adds purchases to past days. Today's
-  hours show under «النهارده» only; every other period ends with the last whole
-  day. Covers are copied to the private
+  hours show under «النهارده», and in the ad summary on the client's home
+  (`lib/reports/month-to-date.ts`), which runs up to now and compares ended days
+  only; every other period ends with the last whole day. That home also asks for
+  a new read when the numbers are half an hour old, as long as someone is looking
+  at it (`components/report/AdsRefresh.tsx`, `app/api/portal/ads-refresh`). Covers are copied to the private
   `creative-media` bucket; videos play from Meta. Meta's link to a file is kept
   for a few hours (`lib/creative/video.ts`), because Meta answers the whole app
   about 200 such questions an hour; each run also asks for a few videos' lengths.
