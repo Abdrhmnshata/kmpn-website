@@ -4119,6 +4119,22 @@ li.a-tr:hover {
   background: var(--sunk);
 }
 
+/* «تقرير الأداء»: KMPN Performance's dashboard, on the page's own background */
+.perf-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: light;
+  transition: height 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perf-frame {
+    transition: none;
+  }
+}
+
 /* ---------- «التسليمات»: deliverables from lib/portal/client-deliveries.ts */
 
 .cd-list {

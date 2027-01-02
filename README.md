@@ -243,6 +243,24 @@ portal is on also gets one card in the *Partners* pipeline, at Active, when they
 portal or with the hourly run; a card already there is left alone. Referrals KMPN adds or sends
 itself stay in Notion only, and values, commissions and emails never go to Pipedrive.
 
+## KMPN Performance's report in the portal
+
+«التسليمات» ← «تقارير الإعلانات» ← **تقرير الأداء** is KMPN Performance's
+dashboard (its own app and private repository) shown in place, creatives
+included. It is one page: its tabs, dates and details change where they are.
+
+- **Who sees whose figures.** The portal signs a two-minute pass for one client
+  (`lib/performance/pass.ts`) after checking who asks
+  (`/api/performance/pass`). The dashboard checks it with the public key at
+  `/api/performance/key` and answers with that client's figures only, whatever
+  the address says. No password or shared secret is set up by hand.
+- **Turning it on.** A client has it when `performance` is set on its entry in
+  `lib/reports/clients.ts`. With `live: false` only the director and the team
+  who open the clients' portals see it. The tab also stays hidden while the
+  dashboard does not answer for that client.
+- **What the client sees** (which pages, live or after review) is set in the
+  dashboard's own settings, per client.
+
 ## KMPN's own solutions (حلول كامبين)
 
 `/team/solutions`: a tab for each solution, with the open one under it. A
