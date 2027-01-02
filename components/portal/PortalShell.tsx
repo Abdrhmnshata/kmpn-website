@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { signOut } from "@/app/auth-actions";
 import { onPath, pageOpen, previewHref, railCurrent, railFor, type NavItem, type RailItem, type ToolsLink } from "@/lib/portal/nav";
 import { Bell } from "./Bell";
+import { NavProgress } from "./NavProgress";
 import { Icon } from "./ShellIcons";
 import type { BellNotice } from "@/lib/portal/notices";
 import "@/app/portal-shell.css";
@@ -298,6 +299,9 @@ export function PortalShell({
           </div>
         </header>
         <main className="ps-content">
+          <Suspense fallback={null}>
+            <NavProgress />
+          </Suspense>
           {banner}
           {children}
         </main>

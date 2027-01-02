@@ -4,6 +4,7 @@ import {
   DashboardView,
   InvoicesView,
   MeetingsView,
+  meetingAnchor,
   ResourcesView,
   TicketsList,
   type Tab,
@@ -13,7 +14,7 @@ import { ContractsView } from "@/components/portal/V1Views";
 import { Deliveries, deliveryView } from "@/components/portal/Deliveries";
 import { NotLinked, PageHead } from "@/components/portal/Bits";
 import { ProjectsView } from "@/components/portal/Projects";
-import { MeetingDetail } from "@/components/portal/MeetingDetail";
+import { MeetingNotes } from "@/components/portal/MeetingDetail";
 import { getMeetingNotes, meetingOf, type PortalData } from "@/lib/portal/notion";
 import { pageOpen } from "@/lib/portal/nav";
 import { noticesAs } from "@/lib/portal/notices-data";
@@ -104,7 +105,7 @@ export async function ClientView({
         banner={banner}
       >
         <div className="container portal portal-wide">
-          <div className="portal-main">
+          <div key={tool ? asked : tab} className="portal-main p-enter">
             {tab === "dashboard" && !tool ? home?.note : null}
             {!data.linked && !tool && !closed && tab !== "dashboard" && tab !== "support" ? (
               <NotLinked verified={verified} unread={data.unread} support={href("support")} />
@@ -123,7 +124,7 @@ export async function ClientView({
                 links={{
                   resources: href("resources"),
                   meetings,
-                  meeting: (id) => `${meetings}&meeting=${id}`,
+                  meeting: (id) => `${meetings}&meeting=${id}#${meetingAnchor(id)}`,
                   delivery: (v) => `${deliveries}&view=${v}`,
                 }}
               />
@@ -153,11 +154,11 @@ export async function ClientView({
             ) : tab === "resources" ? (
               <ResourcesView data={data} receive={receive} />
             ) : tab === "meetings" ? (
-              meeting ? (
-                <MeetingDetail meeting={meeting} notes={notes} back={meetings} />
-              ) : (
-                <MeetingsView data={data} href={(id) => `${meetings}&meeting=${id}`} />
-              )
+              <MeetingsView
+                data={data}
+                href={(id) => (id ? `${meetings}&meeting=${id}` : meetings)}
+                open={meeting && { id: meeting.id, body: <MeetingNotes notes={notes} /> }}
+              />
             ) : (
               <>
                 <PageHead title="الدعم الفني" />

@@ -1525,6 +1525,64 @@ a.pj-chip:focus-visible,
   }
 }
 
+/* A page, or what opens inside one, comes in softly. Only while it plays:
+   a transform left behind would move the fixed parts inside it. */
+.p-enter {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-width: 0;
+}
+
+.p-enter,
+.dl-tabs ~ :not(nav) {
+  animation: p-rise 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* The line over the page between a click and the page it opens. */
+.ps-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ps-progress[data-on] {
+  opacity: 1;
+  animation: ps-progress 9s cubic-bezier(0.1, 0.7, 0.2, 1) 0.12s forwards;
+}
+
+@keyframes ps-progress {
+  to {
+    transform: scaleX(0.94);
+  }
+}
+
+.ps-progress ~ .portal .portal-main {
+  transition: opacity 0.2s ease;
+}
+
+.ps-progress[data-on] ~ .portal .portal-main {
+  opacity: 0.55;
+  transition-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-enter,
+  .dl-tabs ~ :not(nav) {
+    animation: none;
+  }
+
+  .ps-progress[data-on] {
+    animation-duration: 0.01s;
+  }
+}
+
 
 /* ------------------------------------------- director dashboard (/admin) ---- */
 
@@ -4754,44 +4812,46 @@ li.a-tr:hover {
   font-size: 15px;
 }
 
-/* ---------- «الاجتماعات»: a signed-off meeting opens its page (MeetingDetail) */
+/* ---------- «الاجتماعات»: a signed-off meeting opens in its place (MeetingDetail) */
 
-.page a.mt-row {
-  color: inherit;
-  text-decoration: none;
+.mt-item {
+  /* Lands under the top bar when a link points at it. */
+  scroll-margin-top: 84px;
   transition: border-color 0.15s;
 }
 
-.page a.mt-row:hover {
-  border-color: var(--accent);
+.mt-item:hover,
+.mt-item[data-open] {
+  border-color: var(--line2);
+}
+
+.page a.mt-row {
+  border-radius: 20px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .mt-open {
-  color: var(--muted);
-  font-size: 17px;
-}
-
-.page .mt-back {
-  display: inline-block;
-  margin-bottom: 14px;
-  font-size: 14.5px;
-}
-
-.mt-head {
   display: grid;
-  gap: 10px;
+  color: var(--muted);
+  transition: transform 0.2s ease;
 }
 
-.mt-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
+.mt-item[data-open] .mt-open {
+  transform: rotate(-90deg);
 }
 
-.mt-body {
-  margin-top: 22px;
+@media (prefers-reduced-motion: reduce) {
+  .mt-open {
+    transition: none;
+  }
+}
+
+.mt-opened {
   max-width: 860px;
+  margin: 0 20px;
+  padding: 18px 0 22px;
+  border-top: 1px solid var(--line);
 }
 
 .mt-notes {

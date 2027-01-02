@@ -432,18 +432,25 @@ export function ResourcesView({
 
 /* ------------------------------------------------------------ meetings ---- */
 
+/** The meeting's place in the list, for a link from another page. */
+export const meetingAnchor = (id: string) => `meeting-${id.replace(/-/g, "")}`;
+
 /**
  * Every meeting is listed; one whose notes are signed off ("Closed & Noted",
- * meetingOpens) opens its page (components/portal/MeetingDetail.tsx) at `href(id)`,
- * where its comments are; any other takes comments here (`canComment`).
+ * meetingOpens) opens in its place, one at a time (`open`, its address is
+ * `href(id)`, and `href(null)` closes it), with its comments; any other
+ * takes comments here (`canComment`).
  */
 export function MeetingsView({
   data,
   href,
+  open,
   canComment = false,
 }: {
   data: PortalData;
-  href: (id: string) => string;
+  href: (id: string | null) => string;
+  /** The opened meeting and what shows in it (components/portal/MeetingDetail.tsx). */
+  open?: { id: string; body: React.ReactNode } | null;
   canComment?: boolean;
 }) {
   return (
@@ -453,6 +460,8 @@ export function MeetingsView({
         <div className="p-list">
           {data.meetings.map((m) => {
             const [label, tone] = meetingLabel(m.status, m.date);
+            const opens = meetingOpens(m.status);
+            const isOpen = open?.id === m.id;
             const body = (
               <>
                 <div className="p-row-main">
@@ -461,18 +470,27 @@ export function MeetingsView({
                 </div>
                 <div className="p-row-side">
                   <Status label={label} tone={tone} />
-                  {meetingOpens(m.status) ? (
+                  {opens ? (
                     <span className="mt-open" aria-hidden="true">
-                      ←
+                      <Icon name="chevron" size={18} />
                     </span>
                   ) : null}
                 </div>
               </>
             );
-            return meetingOpens(m.status) ? (
-              <Link key={m.id} href={href(m.id.replace(/-/g, ""))} prefetch={false} className="card p-row mt-row">
-                {body}
-              </Link>
+            return opens ? (
+              <article key={m.id} id={meetingAnchor(m.id)} className="card mt-item" data-open={isOpen || undefined}>
+                <Link
+                  href={href(isOpen ? null : m.id.replace(/-/g, ""))}
+                  prefetch={false}
+                  scroll={false}
+                  className="p-row mt-row"
+                  aria-expanded={isOpen}
+                >
+                  {body}
+                </Link>
+                {isOpen ? open?.body : null}
+              </article>
             ) : (
               <article key={m.id} className="card p-row">
                 {body}
